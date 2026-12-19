@@ -12,6 +12,10 @@ on it as windows that you can move, resize, and arrange, and the desk pans and
 zooms around them. The Launcher knows which ROMs are available and starts their
 servers, and the Deck Host can open ROMs in their own real windows.
 
+![The ROM DECK Surface with the ROM menu open, showing recent and all ROMs](screenshot.png)
+
+![The ROM Launcher shelf with four ROM carts](screenshot-2.png)
+
 ROM DECK is also where the shared Pocket ROM resources live. Its `.mypi/` folder
 holds the libraries that ROMs share (such as the `accounts` helper and the
 `colorpick` color picker), and its `skins/` folder holds the `.dsc` skins that
