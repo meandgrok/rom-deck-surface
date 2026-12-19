@@ -1404,6 +1404,27 @@ def skin_set(code: str) -> dict[str, Any]:
     return {"ok": True, "skin": skin_public(s)}
 
 
+_SKIN_DATA_IMAGE_DQ_RE = re.compile(r'url\(\s*"data:image/[a-z0-9.+-]+[^)"]*"\s*\)', re.I)
+_SKIN_DATA_IMAGE_SQ_RE = re.compile(r"url\(\s*'data:image/[a-z0-9.+-]+[^)']*'\s*\)", re.I)
+_SKIN_DATA_IMAGE_NQ_RE = re.compile(r"url\(\s*data:image/[a-z0-9.+-]+[^)\s]*\s*\)", re.I)
+
+
+def _strip_data_images(css: str) -> str:
+    """Blank out inline data:image/... url() values (quotes inside them, e.g. SVG xmlns, are fine)."""
+    for rx in (_SKIN_DATA_IMAGE_DQ_RE, _SKIN_DATA_IMAGE_SQ_RE, _SKIN_DATA_IMAGE_NQ_RE):
+        css = rx.sub("url(data-image)", css)
+    return css
+
+
+def _skin_license_file(rel: str) -> bool:
+    """Font license text files may ship inside a .dsc: *.txt under fonts/, or LICENSE*/OFL* anywhere."""
+    p = Path(rel)
+    if p.suffix.lower() != ".txt":
+        return False
+    name = p.name.lower()
+    return (len(p.parts) > 1 and p.parts[0].lower() == "fonts") or name.startswith(("license", "licence", "ofl"))
+
+
 def _skin_check(folder: Path) -> str:
     """'' when the unpacked skin is only css/fonts/images + dsc.manifest, else why not."""
     if _skin_manifest(folder) is None:
@@ -1416,13 +1437,15 @@ def _skin_check(folder: Path) -> str:
         rel = f.relative_to(folder).as_posix()
         if rel == "dsc.manifest":
             continue
-        if f.suffix.lower() not in SKIN_FILE_SUFFIXES:
+        if f.suffix.lower() not in SKIN_FILE_SUFFIXES and not _skin_license_file(rel):
             return f"not allowed in a skin: {rel}"
-        if rel.startswith("roms/") and not SKIN_CODE_RE.fullmatch(f.stem):
-            return f"roms/ files are named <romcode>.css: {rel}"
+        if rel.startswith("roms/") and rel != "roms/_all.css" and not SKIN_CODE_RE.fullmatch(f.stem):
+            return f"roms/ files are named <romcode>.css (or roms/_all.css): {rel}"
         if f.suffix.lower() == ".css":
             css = f.read_text(encoding="utf-8", errors="replace")
-            if re.search(r"@import|url\(\s*['\"]?\s*(?:[a-z]+:|//)", css, re.I):
+            # inline data:image/... URIs (e.g. SVG patterns) belong to the skin, not a remote fetch
+            probe = _strip_data_images(css)
+            if re.search(r"@import|url\(\s*['\"]?\s*(?:[a-z]+:|//)", probe, re.I):
                 return f"{rel} reaches outside the skin (@import or remote url)"
     return ""
 
