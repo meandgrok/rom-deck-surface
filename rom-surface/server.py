@@ -1,0 +1,1887 @@
+#!/usr/bin/env python3
+"""
+ROM Surface Desk · cc.srf
+An infinite canvas for the deck. Roms open as windows on the surface.
+
+Load / install / link / the installed list all come from the ROM Launcher
+(cc.lch): this server imports rom-launcher/prod/launch_sys/server.py and
+calls its functions (merge_tiles, install_cart, link_cart, find_seated,
+shared_glass_spec, health_up ...). Nothing about carts is re-written here.
+The one thing the surface adds: start a rom's server quietly and hand back
+its local URL + normal window size, so the canvas can seat it in an iframe.
+
+stdlib only.
+"""
+
+from __future__ import annotations
+
+import http.client
+import importlib.util
+import json
+import re
+import mimetypes
+import os
+import platform
+import shlex
+import shutil
+import socket
+import subprocess
+import sys
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any
+from urllib.parse import quote, unquote, urlparse
+
+import dictation  # dictation: local whisper.cpp speech to text (same folder; dictation.local.yaml)
+import lan_gate  # lan-p1 (same folder)
+import updater  # update button + code feed (same folder; update.cfg / update.local)
+import fragments  # frag: right-click desk text blocks (self-contained module)
+import deskstyle  # deskstyle-p1: per-mindset design tokens (self-contained module)
+import tints  # mindset-tint 20261120: per-mindset colorway overrides (data/tints.json)
+import colorpick_favs  # colorpick-s1: read-only CLR CAT favorites for the desk-style picker
+
+# acct-p1: shared accounts helper (.mypi/libs/accounts)
+_DECK = Path(__file__).resolve().parent.parent  # rom-surface -> ROM_DECK (the repo root)
+
+
+def _find_mypi(deck: Path) -> Path:
+    """Shared .mypi: a parent .mypi above the repo first (when ROM DECK sits inside a wider
+    Pocket ROMs tree), else the repo's own .mypi (a standalone clone)."""
+    for p in deck.parents:
+        if (p / ".mypi").is_dir():
+            return p / ".mypi"
+    return deck / ".mypi"
+
+
+_MYPI = _find_mypi(_DECK)
+sys.path.insert(0, str(_MYPI / "libs"))
+import accounts  # noqa: E402
+
+HERE = Path(__file__).resolve().parent
+ROM = HERE / "rom"
+DATA = Path(os.environ.get("SURFACE_DATA_DIR") or (HERE / "data"))  # env override: tests only
+CONFIG = HERE / "config.json"
+CONFIG_LOCAL = Path(os.environ.get("SURFACE_CONFIG_LOCAL") or (HERE / "config.local.json"))  # this machine only, git-ignored
+LAYOUT = DATA / "layout.json"
+LOG = DATA / "launch.log"
+LAUNCHER_PY = HERE.parent / "rom-launcher" / "prod" / "launch_sys" / "server.py"
+HOST = "127.0.0.1"  # where the desk reaches roms and the launcher (always this PC)
+SKU = "cc.srf"
+LAN_LOCAL = Path(os.environ.get("SURFACE_LAN_FILE") or (HERE / "lan.local"))  # lan-p1: opt-in LAN switch, git-ignored (*.local)
+LAUNCHER_PORT = 43170  # skins / fonts relay target (the ROM Deck launcher)
+CAB_DIR = HERE.parent.parent / "CAB"  # cc.cab (Maker_CC/CAB): the cabinet writer in the side dock
+CAB_PORT = 43189
+FIND_DIR = HERE.parent.parent / "FIND"  # cc.fnd (Maker_CC/FIND): one search over everything, the FIND dock button
+FIND_PORT = 43188
+
+
+def _lan_settings() -> tuple[bool, str]:
+    """lan.local KEY=value lines: SURFACE_LAN=on, SURFACE_LAN_PASS=<passphrase>.
+    No file / not on / no passphrase = today's local-only desk."""
+    vals: dict[str, str] = {}
+    try:
+        for line in LAN_LOCAL.read_text(encoding="utf-8-sig").splitlines():
+            line = line.strip()
+            if line and not line.startswith("#") and "=" in line:
+                k, v = line.split("=", 1)
+                vals[k.strip()] = v.strip()
+    except OSError:
+        pass
+    on = vals.get("SURFACE_LAN", "").lower() in ("on", "1", "yes", "true")
+    secret = vals.get("SURFACE_LAN_PASS", "")
+    return (on and bool(secret)), secret
+
+
+LAN_ON, LAN_PASS = _lan_settings()
+BIND = "0.0.0.0" if LAN_ON else HOST
+LOCK = threading.Lock()
+deskstyle.configure(DATA)  # data/styles/<profile>.css
+tints.configure(DATA)  # data/tints.json
+
+# acct-p1: owner/guest accounts. Off until the one-time bootstrap succeeds (owner record +
+# session secret in lan.local); until then (or with SURFACE_ACCOUNTS=off) the old shared
+# passphrase gate is the fallback. Never print the passphrase or the secret.
+USERS = Path(os.environ.get("SURFACE_USERS_DIR") or (_MYPI / "users"))  # env override: tests only
+accounts.configure(USERS)
+ACCOUNTS_ON, SESS_SECRET = accounts.bootstrap(LAN_LOCAL, LAN_PASS, USERS)
+
+# mindsets without accounts: a single-user desk (accounts off, LAN off) keeps one passwordless local owner with
+# several mindsets, in its own folder (never the real users dir). Same record, same switch, same layouts per mindset.
+LOCAL_ROOT = DATA / "local-desk"
+LOCAL_MINDSETS = not ACCOUNTS_ON and not LAN_ON
+
+
+def _local_owner() -> dict[str, Any]:
+    """The one local owner record, made on first use: no password, one mindset ("Studio" = data/layout.json).
+    Kept here (not in the accounts lib) so it arrives with Surface itself; it only uses the lib's load/save."""
+    have = accounts.load_account(accounts.OWNER_SLUG, LOCAL_ROOT)
+    if have:
+        return have
+    accounts.save_account(accounts.OWNER_SLUG, {
+        "display": accounts.OWNER_DISPLAY, "role": "owner", "created": int(time.time()), "last_profile": "host",
+        "password": {}, "profiles": [{"id": "host", "display": "Studio", "skin": "", "roms": []}],
+    }, LOCAL_ROOT)
+    return accounts.load_account(accounts.OWNER_SLUG, LOCAL_ROOT) or {}
+
+
+def _local_delete_profile(raw: str) -> tuple[bool, str]:
+    """Delete a local mindset (accounts off). Never the one on screen, never the last one, never Studio (host = data/layout.json).
+    Its own desk file data/layouts/<id>.json goes with it; data/layout.json is never touched."""
+    pid = accounts.clean_name(raw)
+    acct = _local_owner()
+    profiles = acct.get("profiles") or []
+    if accounts.find_profile(acct, pid) is None:
+        return False, "no such mindset"
+    if pid == (acct.get("last_profile") or "host"):
+        return False, "switch to another mindset first; the one on screen can't be deleted"
+    if len(profiles) <= 1:
+        return False, "the last mindset can't be deleted"
+    if pid == "host":
+        return False, "Studio is the original desk and stays"
+    acct["profiles"] = [q for q in profiles if q.get("id") != pid]
+    accounts.save_account(accounts.OWNER_SLUG, acct, LOCAL_ROOT)
+    try:
+        (DATA / "layouts" / f"{pid}.json").unlink()
+    except OSError:
+        pass
+    return True, ""
+
+
+def _local_ident() -> Any:
+    """The active local mindset (an accounts.Identity)."""
+    acct = _local_owner()
+    return accounts.identity_from(accounts.OWNER_SLUG, acct.get("last_profile") or "host", LOCAL_ROOT)
+
+# Deck Host profile sizes (deck_host.py apply_profile, "standard" rung),
+# used only when a rom has no width/height of its own.
+PROFILE_SIZE = {
+    "desk": (1024, 768),
+    "office": (1280, 800),
+    "datbox": (960, 520),
+    "companion": (368, 740),
+    "rail": (368, 740),
+}
+CAPTION_H = 36  # deck_host.py _CAPTION_H
+CAPTION_JS = HERE.parent / "shell" / "caption.js"  # the launcher's caption, read-only
+DESK_PORT = 43177  # set in main()
+
+
+# ---------- desk embed: the launcher's caption inside each rom iframe ----------
+
+_HEAD_RE = re.compile(rb"<head\b[^>]*>", re.I)
+
+
+def desk_inject(html: bytes, rid: str) -> bytes:
+    """Put the desk embed shim first in <head>; it loads shell/caption.js."""
+    root = "" if LAN_ON else f"http://{HOST}:{DESK_PORT}"  # lan-p1: same door when seated via /rom/
+    tag = (
+        f'<script src="{root}/__desk/embed.js'
+        f'?id={quote(rid)}&h={CAPTION_H}&v=20261210-dictate"></script>'
+    ).encode("utf-8")
+    m = _HEAD_RE.search(html)
+    if m:
+        return html[: m.end()] + tag + html[m.end():]
+    return tag + html
+
+
+_HOP = {
+    "connection", "keep-alive", "proxy-authenticate", "proxy-authorization",
+    "te", "trailers", "transfer-encoding", "upgrade", "content-length",
+}
+PROXIES: dict[int, int] = {}  # rom port -> desk proxy port
+
+
+def proxy_for(target: int, rid: str) -> int:
+    """A same-root reverse proxy for a port-served rom (paths stay as-is),
+    so the desk can add its embed shim to HTML pages without touching the rom."""
+    with LOCK:
+        if target in PROXIES:
+            return PROXIES[target]
+        up_host = f"{HOST}:{target}"
+
+        class Proxy(BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.0"
+
+            def log_message(self, fmt: str, *args: Any) -> None:
+                pass
+
+            def _go(self) -> None:
+                me = f"{HOST}:{self.server.server_address[1]}"
+                try:
+                    n = int(self.headers.get("Content-Length") or 0)
+                except ValueError:
+                    n = 0
+                body = self.rfile.read(n) if n > 0 else None
+                hdrs = {}
+                for k, v in self.headers.items():
+                    lk = k.lower()
+                    if lk in _HOP or lk in ("host", "accept-encoding") or lk.startswith("x-surface-"):
+                        continue
+                    if lk in ("origin", "referer"):
+                        v = v.replace(me, up_host)
+                    hdrs[k] = v
+                hdrs["Host"] = up_host
+                hdrs["Accept-Encoding"] = "identity"
+                conn = http.client.HTTPConnection(HOST, target, timeout=300)
+                try:
+                    conn.request(self.command, self.path, body=body, headers=hdrs)
+                    r = conn.getresponse()
+                except OSError:
+                    self.send_error(502, "rom server did not answer")
+                    return
+                try:
+                    ctype = (r.getheader("Content-Type") or "").lower()
+                    inject = self.command == "GET" and "text/html" in ctype and 200 <= r.status < 300
+                    raw = desk_inject(r.read(), rid) if inject else None
+                    self.send_response(r.status, r.reason)
+                    for k, v in r.getheaders():
+                        lk = k.lower()
+                        if lk in _HOP or lk == "cache-control" and inject:
+                            continue
+                        if lk == "location":
+                            v = v.replace(up_host, me)
+                        self.send_header(k, v)
+                    if raw is not None:
+                        self.send_header("Content-Length", str(len(raw)))
+                        self.send_header("Cache-Control", "no-store")
+                        self.end_headers()
+                        self.wfile.write(raw)
+                        return
+                    clen = r.getheader("Content-Length")
+                    if clen:
+                        self.send_header("Content-Length", clen)
+                    self.end_headers()
+                    if self.command == "HEAD":
+                        return
+                    while True:
+                        chunk = r.read1(65536) if hasattr(r, "read1") else r.read(65536)
+                        if not chunk:
+                            break
+                        self.wfile.write(chunk)
+                        self.wfile.flush()
+                except (OSError, http.client.HTTPException):
+                    pass
+                finally:
+                    conn.close()
+
+            do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = do_HEAD = do_OPTIONS = _go
+
+        srv = ThreadingHTTPServer((HOST, 0), Proxy)
+        srv.daemon_threads = True
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        PROXIES[target] = srv.server_address[1]
+        return PROXIES[target]
+
+
+def load_json(path: Path) -> dict[str, Any]:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8-sig"))
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _about() -> dict[str, str]:
+    """System menu > About: the plain facts (commit this Surface started on, and the platform)."""
+    try:
+        commit = subprocess.run(["git", "-C", str(updater.ROOT), "rev-parse", "--short", "HEAD"], capture_output=True, text=True,
+                                timeout=5, creationflags=0x08000000 if sys.platform == "win32" else 0).stdout.strip()
+    except Exception:  # noqa: BLE001 - no git here: fall back to the build Update recorded
+        commit = ""
+    if not commit:  # a copy with no .git (an archive, or an updated install): the build Update last applied
+        try:
+            commit = str(json.loads((DATA / "update.json").read_text(encoding="utf-8")).get("build") or "")[:7]
+        except (OSError, ValueError):
+            commit = ""
+    return {"commit": commit, "platform": {"Darwin": "macOS"}.get(platform.system(), platform.system())}
+
+
+ABOUT = _about()
+
+
+def config() -> dict[str, Any]:
+    cfg = {"os_label": "IOX OS", "port": 43177}
+    cfg.update(load_json(CONFIG))
+    cfg.update(load_json(CONFIG_LOCAL))  # per-machine overrides (git-ignored), e.g. {"os_label": "MyPI"}
+    return cfg
+
+
+def _skin_tokens_css(code: str) -> str:
+    """Read-only tokens.css text for a skin on the shelf (used to advertise colorways)."""
+    try:
+        s = L.skin_find(code)
+    except Exception:  # noqa: BLE001
+        return ""
+    folder = (s or {}).get("_dir") if isinstance(s, dict) else None
+    if not folder:
+        return ""
+    path = Path(folder) / "tokens.css"
+    try:
+        return path.read_text(encoding="utf-8")
+    except OSError:
+        return ""
+
+
+def _skin_public(code: str) -> dict[str, Any] | None:
+    """acct-p3: a skin's public card by code (read-only; never touches active.json)."""
+    code = str(code or "").strip()
+    if not code:
+        return None
+    try:
+        s = L.skin_find(code)
+    except Exception:  # noqa: BLE001  a bad skins shelf must not break the desk
+        return None
+    pub = L.skin_public(s) if s else None
+    # ARS-7: include declared colorways so a client does not have to guess from computed CSS
+    return tints.enrich(pub, _skin_tokens_css(code)) if pub else None
+
+
+def _load_launcher():
+    spec = importlib.util.spec_from_file_location("rom_launcher_core", LAUNCHER_PY)
+    if spec is None or spec.loader is None:
+        raise RuntimeError(f"ROM Launcher missing: {LAUNCHER_PY}")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+L = _load_launcher()  # the ROM Launcher's own logic (cc.lch)
+
+sys.path.insert(0, str(HERE.parent / "shell"))
+import rom_restart  # noqa: E402  shared real "Restart server"
+
+RECIPE: dict[str, tuple[int, list[str], Path]] = {}  # rom id -> (port, spawn, cwd)
+STAMP: dict[str, float] = {}  # rom id -> last restart time; desk windows poll it
+
+
+# ---------- opening a rom on the surface ----------
+
+def _size_from(man: dict[str, Any], fallback: tuple[int, int] | None = None) -> tuple[int, int]:
+    prof = str(man.get("profile") or "desk").strip().lower()
+    w, h = fallback or PROFILE_SIZE.get(prof, PROFILE_SIZE["desk"])
+    try:
+        if man.get("width"):
+            w = int(man["width"])
+        if man.get("height"):
+            h = int(man["height"])
+    except (TypeError, ValueError):
+        pass
+    return max(240, w), max(180, h)
+
+
+def _argv(spawn: Any) -> list[str]:
+    if isinstance(spawn, list):
+        return _posix_argv([str(x) for x in spawn])
+    s = str(spawn or "").strip()
+    if not s:
+        return []
+    if os.name != "nt":
+        # Linux: manifests keep Windows paths like prod\gtd_sys\server.py
+        s = s.replace("\\", "/")
+    parts = shlex.split(s, posix=(os.name != "nt"))
+    return _posix_argv([p.strip('"') for p in parts])
+
+
+def _posix_argv(argv: list[str]) -> list[str]:
+    """Linux only: backslash paths to forward slashes, and python/python.exe to this python3."""
+    if os.name == "nt" or not argv:
+        return argv
+    argv = [a.replace("\\", "/") for a in argv]
+    head = argv[0].rsplit("/", 1)[-1].lower()
+    if head in ("python", "python.exe", "python3", "python3.exe", "pythonw.exe", "py", "py.exe"):
+        argv[0] = sys.executable
+    return argv
+
+
+def _rom_env() -> dict[str, str]:
+    """Environment for every rom server Surface starts or restarts: this process's env plus the shared .mypi,
+    found from this install (setdefault: a value already set wins). Same paths the repo walk gives on CS9."""
+    env = dict(os.environ)
+    env.setdefault("MYPI_ROOT", str(_MYPI))
+    env.setdefault("FIND_LIB", str(_MYPI / "libs" / "find"))
+    return env
+
+
+def _start_quiet(argv: list[str], cwd: Path, title: str) -> int | None:
+    DATA.mkdir(parents=True, exist_ok=True)
+    log_f = open(LOG, "a", encoding="utf-8", errors="replace")
+    log_f.write(f"\n--- surface start {title} ---\n{argv}  cwd={cwd}\n")
+    log_f.flush()
+    kw: dict[str, Any] = {"cwd": str(cwd), "stdout": log_f, "stderr": subprocess.STDOUT, "env": _rom_env()}
+    if sys.platform == "win32":
+        kw["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(
+            subprocess, "CREATE_NEW_PROCESS_GROUP", 0
+        )
+    else:
+        kw["start_new_session"] = True
+    return subprocess.Popen(argv, **kw).pid
+
+
+def _tile(rid: str) -> dict[str, Any]:
+    for t in L.merge_tiles():
+        if str(t.get("id")) == rid:
+            return t
+    return {}
+
+
+# ---------- external roms (manifest "window": "external") ----------
+# Some roms can't sit in an iframe (e.g. grok.com refuses framing). The desk
+# launches their run script detached as a real Deck Host window instead.
+_FOCUS_PS = r"""
+Add-Type @"
+using System; using System.Runtime.InteropServices;
+public class XW {
+ [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, uint f, UIntPtr e);
+ [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);
+ [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
+ [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+}
+"@
+# the Deck Host window retitles itself to the page title, so find it by its --title arg
+$t = $env:XW_TITLE
+$ids = Get-CimInstance Win32_Process -Filter "Name like 'python%'" | Where-Object { $_.CommandLine -like "*deck_host.py*--title $t *" } | ForEach-Object ProcessId
+$w = Get-Process -Id $ids -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+if (-not $w) { 'none'; exit }
+$h = $w.MainWindowHandle
+# Alt tap lets a background process take the foreground (Windows focus-steal rule)
+if ($env:XW_DO -eq '1') { if ([XW]::IsIconic($h)) { [void][XW]::ShowWindow($h, 9) }; [XW]::keybd_event(0x12,0,0,[UIntPtr]::Zero); [XW]::keybd_event(0x12,0,2,[UIntPtr]::Zero); [void][XW]::SetForegroundWindow($h) }
+'found'
+"""
+
+
+def focus_window(title: str, do: bool = True) -> bool:
+    """Find the Deck Host window launched with --title <title>; bring it to the front if do."""
+    if os.name != "nt" or not title:
+        return False
+    env = dict(os.environ, XW_TITLE=title, XW_DO="1" if do else "0")
+    try:
+        out = subprocess.run(
+            ["powershell", "-NoProfile", "-NonInteractive", "-Command", _FOCUS_PS],
+            env=env, capture_output=True, text=True, timeout=15,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        ).stdout
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return "found" in out
+
+
+_DECK_WINS_PS = r"""
+$ErrorActionPreference = 'SilentlyContinue'
+$rows = Get-CimInstance Win32_Process -Filter "Name like 'python%'" | Where-Object { $_.CommandLine -like '*deck_host.py*' }
+$out = foreach ($r in $rows) {
+  $p = Get-Process -Id $r.ProcessId
+  if ($p) { [pscustomobject]@{ pid = $r.ProcessId; hwnd = [int64]$p.MainWindowHandle; cmd = $r.CommandLine } }
+}
+ConvertTo-Json -Compress -InputObject @($out)
+"""
+_EXT_LOCK = threading.Lock()
+_EXT_CACHE: dict[str, Any] = {"t": 0.0, "wins": None}
+_TITLE_ARG = re.compile(r'--title\s+(?:"([^"]+)"|(\S+))')
+
+
+def _deck_windows() -> dict[str, bool] | None:
+    """{--title arg: has a live window} for every running Deck Host, from ONE live
+    process query (pid alive + deck_host.py command line now, no stored pids).
+    None when the query failed (callers keep the last answer instead of flipping off)."""
+    if os.name != "nt":
+        return {}
+    try:
+        res = subprocess.run(
+            ["powershell", "-NoProfile", "-NonInteractive", "-Command", _DECK_WINS_PS],
+            capture_output=True, text=True, timeout=12,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+        rows = json.loads((res.stdout or "").strip() or "[]")
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+    if isinstance(rows, dict):
+        rows = [rows]
+    wins: dict[str, bool] = {}
+    for r in rows or []:
+        m = _TITLE_ARG.search(str((r or {}).get("cmd") or ""))
+        if m:
+            t = m.group(1) or m.group(2)
+            wins[t] = wins.get(t, False) or int((r or {}).get("hwnd") or 0) != 0
+    return wins
+
+
+def _ping_up(port: int) -> bool:
+    try:
+        c = http.client.HTTPConnection("127.0.0.1", int(port), timeout=0.8)
+        c.request("GET", "/api/ping")
+        ok = c.getresponse().status == 200
+        c.close()
+        return ok
+    except (OSError, ValueError, http.client.HTTPException):
+        return False
+
+
+def external_running() -> list[dict[str, Any]]:
+    """External-window roms and whether their Deck Host window is up (for desk chips).
+    manifest ping_port (webxoi 43363) -> /api/ping; otherwise the live Deck Host
+    window list matched on --title. One process query per 2 s for all roms."""
+    with _EXT_LOCK:
+        now = time.time()
+        if _EXT_CACHE["wins"] is None or now - _EXT_CACHE["t"] > 2.0:
+            wins = _deck_windows()
+            if wins is not None:
+                _EXT_CACHE["wins"] = wins
+            _EXT_CACHE["t"] = now
+        wins = _EXT_CACHE["wins"] or {}
+    out = []
+    for t in L.merge_tiles():
+        folder = Path(str(t.get("folder") or ""))
+        man = load_json(folder / "rom.manifest") if t.get("folder") else {}
+        if str(man.get("window") or "").lower() != "external":
+            continue
+        title = str(man.get("window_title") or man.get("title") or t.get("id"))
+        running = bool(wins.get(title))
+        if not running and man.get("ping_port"):
+            running = _ping_up(int(man["ping_port"]))
+        out.append({"id": t.get("id"), "title": title, "running": running})
+    return out
+
+
+def grok_pill_ok() -> bool:
+    """The dock's Grok pill only shows where its helper works: Linux with wmctrl on PATH."""
+    return os.name != "nt" and bool(shutil.which("wmctrl"))
+
+
+def bring_grok_bot() -> dict[str, Any]:
+    """Linux: raise the Grok Bot desktop window (wmctrl), or start it (its .desktop entry) if it isn't running."""
+    if not grok_pill_ok():
+        return {"ok": False, "error": "Grok pill works on Linux with wmctrl only"}
+    env = dict(os.environ)
+    env.setdefault("DISPLAY", ":0")
+    try:
+        listed = subprocess.run(["wmctrl", "-lx"], env=env, capture_output=True, text=True, timeout=5).stdout
+        if any(len(ln.split()) > 2 and ln.split()[2] == "grok-bot.grok-bot" for ln in listed.splitlines()):
+            subprocess.run(["wmctrl", "-x", "-a", "grok-bot.grok-bot"], env=env, timeout=5)
+            return {"ok": True, "action": "focused"}
+        subprocess.Popen(["gtk-launch", "grok-bot"], env=env, start_new_session=True,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return {"ok": True, "action": "launched"}
+    except (OSError, subprocess.SubprocessError) as e:
+        return {"ok": False, "error": f"grok bot: {e}"}
+
+
+def _external_url(folder: Path) -> str:
+    """Linux: the page an external rom shows. Its run-in-deck-host.py names it (--url), else config.yaml `home:`."""
+    for rs in sorted(folder.glob("**/run-in-deck-host.py")):
+        m = re.search(r'"--url"\s*,\s*"(https?://[^"]+)"', rs.read_text(encoding="utf-8", errors="replace"))
+        if m:
+            return m.group(1)
+    cfg = folder / "config.yaml"
+    if cfg.is_file():
+        m = re.search(r'^home:\s*"?([^"\s]+)"?', cfg.read_text(encoding="utf-8", errors="replace"), re.M)
+        if m:
+            return m.group(1)
+    return ""
+
+
+def open_external(rid: str, folder: Path, man: dict[str, Any]) -> dict[str, Any]:
+    title = str(man.get("window_title") or man.get("title") or rid)
+    if focus_window(title):
+        return {"ok": True, "id": rid, "external": True, "title": title, "focused": True}
+    if os.name != "nt":
+        # Linux: no Deck Host here, so an external rom opens its page in a plain Epiphany window
+        url = _external_url(folder)
+        if not url:
+            return {"ok": False, "error": f"no web address found for {rid}"}
+        pid = _start_quiet(["epiphany", "--new-window", url], folder, title)
+        _log(f"{rid}: plain Epiphany window {url} pid={pid}")
+        return {"ok": True, "id": rid, "external": True, "title": title, "launched": bool(pid), "pid": pid}
+    script = folder / str(man.get("run_script") or "")
+    if not script.is_file():
+        return {"ok": False, "error": f"run script missing: {script}"}
+    pid = _start_quiet([sys.executable, script.name], script.parent, title)
+    _log(f"{rid}: external window launched pid={pid}")
+    return {"ok": True, "id": rid, "external": True, "title": title, "launched": bool(pid), "pid": pid}
+
+
+def open_spec(rid: str, start: bool = True) -> dict[str, Any]:
+    """Where a rom lives on the surface: its server (started quietly if cold),
+    its local URL and its normal deck-host window size."""
+    rid = L.slugify(rid)
+    tile = _tile(rid)
+    if tile.get("coming_soon") or tile.get("broken"):
+        return {"ok": False, "error": "that rom is not launchable yet"}
+    recipes = (L.load_json(L.LAUNCHES).get("recipes") or {})
+    rec = recipes.get(rid) or {}
+    spawn: list[str] = []
+    cwd: Path | None = None
+    port: Any = rec.get("port")
+    man: dict[str, Any] = {}
+    size: tuple[int, int] | None = None
+    title = str(tile.get("name") or rid)
+    static_dir: Path | None = None
+    if rec.get("run_script"):
+        script = L.ALICE / rec["run_script"]
+        if not script.is_file():
+            return {"ok": False, "error": f"run script missing: {script}"}
+        glass = L.shared_glass_spec(script, port, rid)
+        if glass:
+            spawn, cwd = list(glass["spawn"]), Path(glass["cwd"])
+            size = (int(glass["width"]), int(glass["height"]))
+            man = L._manifest_in(script.parent) or L._manifest_in(cwd)
+        else:
+            # run-in-deck-host.py beside server.py + rom.manifest (ABUJO, MEM-DECK-TECH shape)
+            folder = script.parent
+            man = L._manifest_in(folder) or {}
+            if (folder / "server.py").is_file():
+                spawn, cwd = [sys.executable, "server.py"], folder
+            else:
+                spawn = _argv(man.get("spawn"))
+                if spawn and spawn[0].lower() in ("python", "python3", "py"):
+                    spawn[0] = sys.executable
+                if spawn:
+                    cwd = folder
+                else:
+                    return {"ok": False, "error": "this rom only opens in its own window", "own_window": True}
+        port = port or man.get("port")
+    else:
+        seated = L.find_seated(rid)
+        if not seated:
+            return {"ok": False, "error": "no such rom on this deck"}
+        folder, man = seated
+        if str(man.get("window") or "").lower() == "external":
+            return open_external(rid, folder, man) if start else {"ok": False, "error": "external window rom"}
+        man = L._launch_view(folder, man)
+        port = man.get("port")
+        if str(man.get("run_script") or "").strip():
+            script = folder / str(man["run_script"])
+            glass = L.shared_glass_spec(script, port, rid) if script.is_file() else None
+            if not glass:
+                return {"ok": False, "error": "this rom only opens in its own window", "own_window": True}
+            spawn, cwd = list(glass["spawn"]), Path(glass["cwd"])
+        elif str(man.get("spawn") or "").strip():
+            spawn, cwd = _argv(man["spawn"]), folder
+        elif str(man.get("url") or "").strip():
+            pass
+        else:
+            rd = str(man.get("rom_dir") or "").strip()
+            static_dir = folder if rd in ("", ".") else (folder / rd)
+            if not (static_dir / "index.html").is_file():
+                return {"ok": False, "error": "no index.html to show"}
+        title = str(man.get("title") or title)
+    w, h = _size_from(man, size)
+    try:
+        port_i = int(port) if port else None
+    except (TypeError, ValueError):
+        port_i = None
+    health = ""
+    if static_dir is not None:
+        url = f"/cart/{rid}/"
+        started = None
+    elif str(man.get("url") or "").strip() and not spawn:
+        url, started = str(man["url"]), None
+    else:
+        if not port_i:
+            return {"ok": False, "error": "that rom has no stable port"}
+        url = f"http://127.0.0.1:{port_i}/"
+        started = None
+        if spawn:
+            RECIPE[rid] = (port_i, list(spawn), Path(cwd or HERE))
+        if start and not L.health_up(port_i):
+            started = _start_quiet(spawn, cwd or HERE, title)
+            if started:
+                STARTED[port_i] = started
+        if LAN_ON:  # lan-p1: one door; every rom window goes through /rom/<id>/ on the desk port
+            url = f"/rom/{rid}/"
+            health = url + "api/health"
+        else:
+            health = url + "api/health"  # warm check goes straight to the rom
+            url = f"http://{HOST}:{proxy_for(port_i, rid)}/"  # seated through the desk proxy
+    if port_i:
+        OPEN[rid] = port_i
+    if not health and url.startswith("http"):
+        health = url.rstrip("/") + "/api/health"
+    return {
+        "ok": True,
+        "id": rid,
+        "title": str(man.get("title") or title),
+        "chip": str(tile.get("chip_code") or man.get("sku") or ""),
+        "url": url,
+        "health": health,
+        "port": port_i,
+        "width": w,
+        "height": h,
+        "caption": CAPTION_H,
+        "started_pid": started,
+    }
+
+
+def static_cart_dir(rid: str) -> Path | None:
+    seated = L.find_seated(rid)
+    if not seated:
+        return None
+    folder, man = seated
+    rd = str(man.get("rom_dir") or "").strip()
+    d = folder if rd in ("", ".") else folder / rd
+    return d if (d / "index.html").is_file() else None
+
+
+# ---------- lifecycle: release what the desk started ----------
+
+STARTED: dict[int, int] = {}   # rom port -> pid of the server the desk started
+OPEN: dict[str, int] = {}      # rom id open on the desk -> its port
+ALIVE = {"ping": 0.0, "bye": 0.0, "boot": time.time()}
+IDLE_S = 150    # no desk page ping for this long -> shut down
+BOOT_S = 300    # never had a desk page at all -> shut down (no hand-started orphans)
+BYE_S = 4       # page said goodbye and nothing came back (a reload pings again)
+TICK_S = 2      # watchdog loop step
+WAKE_GAP_S = 30  # a step that took this much longer than TICK_S = the computer slept (lid shut) or stalled
+_NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+
+
+def _launcher_window_uses(port: int) -> bool:
+    """Is a Deck Host (launcher) window showing this rom? Then it is theirs too."""
+    needle = f"127.0.0.1:{port}/"
+    if sys.platform == "win32":
+        cmd = ["powershell", "-NoProfile", "-Command",
+               "Get-CimInstance Win32_Process -Filter \"Name like 'python%'\" | % { $_.CommandLine }"]
+    else:
+        cmd = ["ps", "-eo", "args"]
+    try:
+        out = subprocess.run(cmd, capture_output=True, text=True, timeout=15, creationflags=_NOWIN).stdout
+    except (OSError, subprocess.SubprocessError):
+        return True  # can't tell: leave it running
+    return any("deck_host" in ln and needle in ln for ln in out.splitlines())
+
+
+def _kill_tree(pid: int) -> None:
+    try:
+        if sys.platform == "win32":
+            subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True,
+                           timeout=15, creationflags=_NOWIN)
+        else:
+            os.killpg(os.getpgid(pid), 15)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
+def release_port(port: int) -> str:
+    """Stop a rom server the desk started, unless still open here or in a launcher window."""
+    with LOCK:
+        if port not in STARTED:
+            return "not started by the desk"
+        if port in OPEN.values():
+            return "still open on the desk"
+        if _launcher_window_uses(port):
+            STARTED.pop(port, None)  # the launcher window shares it now; never ours to kill
+            return "in use by a launcher window"
+        pid = STARTED.pop(port)
+    _kill_tree(pid)
+    _log(f"released rom server port={port} pid={pid}")
+    return "stopped"
+
+
+def release(rid: str) -> str:
+    port = OPEN.pop(L.slugify(rid), None)
+    return release_port(port) if port else "not open"
+
+
+def _log(msg: str) -> None:
+    try:
+        DATA.mkdir(parents=True, exist_ok=True)
+        with open(LOG, "a", encoding="utf-8") as f:
+            f.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {msg}\n")
+    except OSError:
+        pass
+
+
+def shutdown(why: str) -> None:
+    _log(f"desk server shutting down: {why}")
+    OPEN.clear()
+    for port in list(STARTED):
+        release_port(port)
+    os._exit(0)
+
+
+def _woke(prev: float, now: float) -> bool:
+    """sleep-fix: the wall clock runs on while a laptop is suspended, the loop does not.
+    One step that took far longer than TICK_S means the computer slept (or stalled); same test on Windows and Linux."""
+    return now - prev > TICK_S + WAKE_GAP_S
+
+
+def _watchdog() -> None:
+    prev = time.time()
+    wake = 0.0  # last time the computer came back from sleep: sleep never counts as idle
+    while True:
+        time.sleep(TICK_S)
+        now, a = time.time(), ALIVE
+        if _woke(prev, now):
+            wake = now  # the page gets a fresh IDLE_S (BOOT_S with no page yet) to check in again
+            _log(f"desk server: computer woke after {now - prev:.0f}s; idle clock restarts")
+        prev = now
+        if LAN_ON:  # lan host: stays up for other devices even when no desk page is open on this PC
+            continue
+        if a["bye"] and a["ping"] <= a["bye"] and now - a["bye"] > BYE_S:
+            shutdown("desk page closed")
+        if a["ping"] and now - max(a["ping"], wake) > IDLE_S:
+            shutdown("no desk page for a while")
+        if not a["ping"] and now - max(a["boot"], wake) > BOOT_S:
+            shutdown("no desk page ever opened")
+
+
+def leave_fullscreen() -> dict[str, Any]:
+    """sleep-fix: Rosewood's run-surface.sh makes the Epiphany window full screen with wmctrl (the window
+    manager's full screen, which the page itself cannot leave). Undo just that, on this computer's Surface
+    window only. Linux only; Windows has no such window state to clear."""
+    if not sys.platform.startswith("linux"):
+        return {"ok": False, "error": "only on Linux"}
+    try:
+        out = subprocess.run(["wmctrl", "-l"], capture_output=True, text=True, timeout=5).stdout
+    except (OSError, subprocess.SubprocessError):
+        return {"ok": False, "error": "wmctrl is not installed"}
+    ids = [ln.split()[0] for ln in out.splitlines() if "ROM Surface Desk" in ln and ln.split()]
+    for wid in ids:
+        try:
+            subprocess.run(["wmctrl", "-i", "-r", wid, "-b", "remove,fullscreen"], capture_output=True, timeout=5)
+        except (OSError, subprocess.SubprocessError):
+            pass
+    return {"ok": bool(ids), "windows": len(ids)} if ids else {"ok": False, "error": "no Surface window found"}
+
+
+# ---------- window memory ----------
+
+def layout_path(who: str = "host") -> Path:
+    """lan-p1: this PC keeps data/layout.json; each LAN guest gets data/layouts/<name>.json."""
+    return LAYOUT if who == "host" else DATA / "layouts" / f"{lan_gate.clean_name(who)}.json"
+
+
+def read_layout(who: str = "host") -> dict[str, Any]:
+    data = load_json(layout_path(who))
+    if not isinstance(data.get("windows"), dict):
+        data["windows"] = {}
+    return data
+
+
+def _clean_cabdock(c: Any) -> dict[str, Any]:
+    """The side dock's state: which edge, open or collapsed to its tab, popped out."""
+    c = c if isinstance(c, dict) else {}
+    return {"side": "left" if c.get("side") == "left" else "right",
+            "open": bool(c.get("open", True)), "pop": bool(c.get("pop", False))}
+
+
+def _normalize(doc: dict[str, Any]) -> dict[str, Any]:
+    keep = {
+        "view": doc.get("view") if isinstance(doc.get("view"), dict) else {},
+        "windows": {},
+        "dock": [L.slugify(str(x)) for x in (doc.get("dock") or []) if str(x).strip()][:64]
+        if isinstance(doc.get("dock"), list) else [],
+        "settings": {
+            "edgeScroll": True if not isinstance(doc.get("settings"), dict) else bool(doc["settings"].get("edgeScroll", True)),
+            "cabdock": _clean_cabdock((doc.get("settings") or {}).get("cabdock") if isinstance(doc.get("settings"), dict) else None),
+        },
+    }
+    for k, v in (doc.get("windows") or {}).items():
+        if not isinstance(v, dict):
+            continue
+        row = {}
+        for f in ("x", "y", "w", "h", "z"):
+            try:
+                row[f] = round(float(v.get(f, 0)), 1)
+            except (TypeError, ValueError):
+                row[f] = 0
+        try:
+            wz = float(v.get("wz", 1) or 1)
+        except (TypeError, ValueError):
+            wz = 1.0
+        row["wz"] = round(min(4.0, max(0.25, wz)), 3)
+        row["open"] = bool(v.get("open"))
+        layer = str(v.get("layer") or "")
+        if layer in ("pin", "bg"):
+            row["layer"] = layer
+            path = str(v.get("path") or "")
+            if path.startswith("/pop.html") and "\\" not in path and "//" not in path:
+                row["path"] = path[:500]
+            title = str(v.get("title") or "").replace("\n", " ")[:120]
+            if title:
+                row["title"] = title
+            parent = re.sub(r"[^a-zA-Z0-9._~-]+", "-", str(v.get("parent") or "")).strip("-._")[:96]
+            if parent:
+                row["parent"] = parent
+            chip = str(v.get("chip") or "")[:40]
+            if chip:
+                row["chip"] = chip
+            fit = str(v.get("fit") or "")
+            if fit in ("center", "fill", "stretch", "tile"):
+                row["fit"] = fit
+        key = re.sub(r"[^a-zA-Z0-9._~-]+", "-", str(k)).strip("-._")[:96] or "win"
+        keep["windows"][key] = row
+    keep["groups"] = {}
+    for k, v in (doc.get("groups") or {}).items() if isinstance(doc.get("groups"), dict) else []:
+        g = _clean_group(v)
+        key = _slug_id(k)
+        if g is not None and key:
+            keep["groups"][key] = g
+    return keep
+
+
+def _slug_id(k: Any) -> str:
+    return re.sub(r"[^a-zA-Z0-9._~-]+", "-", str(k or "")).strip("-._")[:96]
+
+
+def _clean_group(v: Any) -> dict[str, Any] | None:
+    """groups-p1: a titled frame on the canvas holding roms (members' x/y are inside it)."""
+    if not isinstance(v, dict):
+        return None
+    g: dict[str, Any] = {}
+    for f, dflt in (("x", 0.0), ("y", 0.0), ("w", 640.0), ("h", 400.0)):
+        try:
+            g[f] = round(float(v.get(f, dflt)), 1)
+        except (TypeError, ValueError):
+            g[f] = dflt
+    g["w"] = max(120.0, g["w"])
+    g["h"] = max(80.0, g["h"])
+    try:
+        s = float(v.get("s", 1) or 1)
+    except (TypeError, ValueError):
+        s = 1.0
+    g["s"] = round(min(3.0, max(0.2, s)), 3)
+    g["title"] = str(v.get("title") or "Group").replace("\n", " ")[:80] or "Group"
+    mem = v.get("members") if isinstance(v.get("members"), list) else []
+    g["members"] = list(dict.fromkeys(m for m in (_slug_id(x) for x in mem) if m))[:64]
+    g["c"] = bool(v.get("c"))
+    return g
+
+
+def _save_layout(keep: dict[str, Any], who: str) -> None:
+    """Atomic write. Caller holds LOCK."""
+    dest = layout_path(who)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dest.with_suffix(".tmp")
+    tmp.write_text(json.dumps(keep, indent=2) + "\n", encoding="utf-8")
+    tmp.replace(dest)
+
+
+def write_layout(doc: dict[str, Any], who: str = "host") -> None:
+    keep = _normalize(doc)
+    with LOCK:
+        _save_layout(keep, who)
+
+
+# ---------- sync-p2: per-item ops + push to every desk window (SSE) ----------
+# A window sends only what it touched: {src, ops:[{t:"win",id,row} | {t:"win-del",id} |
+# {t:"dock",dock} | {t:"settings",settings} | {t:"view",view}]}. The server applies them to
+# layout.json under LOCK and pushes the cleaned ops to the other windows. "view" (the main
+# window's camera) is saved but never pushed: pan/zoom is per window.
+
+SUBS: list[tuple[str, Any]] = []  # (who, queue.Queue)
+SUBS_LOCK = threading.Lock()
+
+
+def apply_ops(ops: list, who: str) -> list[dict[str, Any]]:
+    done: list[dict[str, Any]] = []
+    with LOCK:
+        cur = read_layout(who)
+        cur.setdefault("view", {})
+        cur.setdefault("dock", [])
+        cur.setdefault("settings", {"edgeScroll": True})
+        if not isinstance(cur.get("groups"), dict):
+            cur["groups"] = {}
+        for op in ops[:200]:
+            if not isinstance(op, dict):
+                continue
+            t = op.get("t")
+            if t == "win" and isinstance(op.get("row"), dict):
+                one = _normalize({"windows": {str(op.get("id") or ""): op["row"]}})["windows"]
+                for k, row in one.items():
+                    cur["windows"][k] = row
+                    done.append({"t": "win", "id": k, "row": row})
+            elif t == "win-del":
+                k = re.sub(r"[^a-zA-Z0-9._~-]+", "-", str(op.get("id") or "")).strip("-._")[:96]
+                if k and cur["windows"].pop(k, None) is not None:
+                    done.append({"t": "win-del", "id": k})
+            elif t == "group":
+                k, g = _slug_id(op.get("id")), _clean_group(op.get("row"))
+                if k and g is not None:
+                    # a rom sits in one group at most
+                    for ok, og in cur["groups"].items():
+                        if ok != k and isinstance(og, dict) and isinstance(og.get("members"), list):
+                            og["members"] = [m for m in og["members"] if m not in g["members"]]
+                    cur["groups"][k] = g
+                    done.append({"t": "group", "id": k, "row": g})
+            elif t == "group-del":
+                k = _slug_id(op.get("id"))
+                if k and cur["groups"].pop(k, None) is not None:
+                    done.append({"t": "group-del", "id": k})
+            elif t == "dock" and isinstance(op.get("dock"), list):
+                cur["dock"] = _normalize({"dock": op["dock"]})["dock"]
+                done.append({"t": "dock", "dock": cur["dock"]})
+            elif t == "settings" and isinstance(op.get("settings"), dict):
+                cur["settings"] = _normalize({"settings": op["settings"]})["settings"]
+                done.append({"t": "settings", "settings": cur["settings"]})
+            elif t == "view" and isinstance(op.get("view"), dict):
+                try:
+                    cur["view"] = {f: float(op["view"].get(f, 0)) for f in ("x", "y", "z")}
+                except (TypeError, ValueError):
+                    pass
+        _save_layout(cur, who)
+    return done
+
+
+def broadcast(who: str, src: str, ops: list[dict[str, Any]]) -> None:
+    if not ops:
+        return
+    msg = json.dumps({"src": src, "ops": ops}, ensure_ascii=False)
+    with SUBS_LOCK:
+        for w, q in SUBS:
+            if w == who:
+                q.put(msg)
+
+
+# ---------- lan-p1: one door (/rom/<id>/ + launcher relays) ----------
+
+_ROM_PATH_RE = re.compile(r"^/rom/([^/?#]+)(.*)$")
+_REF_ROM_RE = re.compile(r"^/rom/([^/?#]+)/")
+# lanzoom: keep desk-global /skins/ /fonts/ /mypi/ /__desk/ /__lan/ on the desk origin
+_ATTR_RE = re.compile(
+    rb"""((?:src|href|action|poster)\s*=\s*["'])/(?!/|skins/|fonts/|mypi/|__desk/|__lan/)""",
+    re.I,
+)
+_CSSURL_RE = re.compile(
+    rb"""(url\(\s*["']?)/(?!/|skins/|fonts/|mypi/|__desk/|__lan/)""",
+    re.I,
+)
+HOST_ONLY_POST = {"/api/install", "/api/link", "/api/release", "/api/own-window", "/api/bye", "/api/grok", "/api/update/check", "/api/update/apply", "/api/window/leave-fullscreen"}
+HOST_ONLY_RE = re.compile(r"^/api/rom/[^/]+/(restart|focus)$")
+
+
+def rom_port(rid: str) -> int | None:
+    if rid == L.slugify("cc.cab"):
+        return CAB_PORT  # the side dock's rom: not a launcher tile
+    if rid == L.slugify("cc.fnd"):
+        return FIND_PORT  # the FIND dock button's rom
+    port = OPEN.get(rid) or (RECIPE.get(rid) or (None,))[0]
+    if not port:
+        spec = open_spec(rid, start=False)
+        port = spec.get("port") if spec.get("ok") else None
+    try:
+        return int(port) if port else None
+    except (TypeError, ValueError):
+        return None
+
+
+def rom_rewrite(raw: bytes, rid: str, port: int, ctype: str) -> bytes:
+    """Point a rom page's root paths and 127.0.0.1 links at the desk's one door."""
+    pre = f"/rom/{quote(rid)}".encode("utf-8")
+    if "html" in ctype:
+        raw = _ATTR_RE.sub(lambda m: m.group(1) + pre + b"/", raw)
+    if "html" in ctype or "css" in ctype:
+        raw = _CSSURL_RE.sub(lambda m: m.group(1) + pre + b"/", raw)
+    for h in (b"127.0.0.1", b"localhost"):
+        raw = raw.replace(b"http://" + h + b":" + str(port).encode() + b"/", pre + b"/")
+        raw = raw.replace(b"http://" + h + b":" + str(LAUNCHER_PORT).encode() + b"/", b"/")
+        raw = raw.replace(b"http://" + h + b":" + str(DESK_PORT).encode() + b"/", b"/")
+    return raw
+
+
+def _strip_desk_cookies(raw: str) -> str:
+    """The desk's own login cookies stay at the desk; roms get the rest."""
+    keep = []
+    for part in str(raw or "").split(";"):
+        name = part.split("=", 1)[0].strip()
+        if name in (accounts.COOKIE, accounts.OLD_COOKIE) or not part.strip():
+            continue
+        keep.append(part.strip())
+    return "; ".join(keep)
+
+
+def _launcher_up() -> bool:
+    """True when the ROM Deck launcher answers on its port (a connect only, no request)."""
+    try:
+        socket.create_connection((HOST, LAUNCHER_PORT), timeout=0.3).close()
+        return True
+    except OSError:
+        return False
+
+
+def forward(h: Any, port: int, upath: str, rid: str | None) -> None:
+    """Relay one request to a local server. rid set = a seated rom (rewrite + embed)."""
+    try:
+        n = int(h.headers.get("Content-Length") or 0)
+    except ValueError:
+        n = 0
+    body = h.rfile.read(n) if n > 0 else None
+    up_host = f"{HOST}:{port}"
+    me = str(h.headers.get("Host") or f"{HOST}:{DESK_PORT}")
+    hdrs = {}
+    for k, v in h.headers.items():
+        lk = k.lower()
+        if lk in _HOP or lk in ("host", "accept-encoding") or lk.startswith("x-surface-"):
+            continue  # acct-p4: a client can never hand a rom its own X-Surface-* identity
+        if lk == "cookie":
+            v = _strip_desk_cookies(v)
+            if not v:
+                continue
+        if lk in ("origin", "referer"):
+            v = v.replace(me, up_host)
+            if rid:
+                v = v.replace(f"{up_host}/rom/{quote(rid)}/", f"{up_host}/")
+        hdrs[k] = v
+    hdrs["Host"] = up_host
+    hdrs["Accept-Encoding"] = "identity"
+    ident = getattr(h, "ident", None)
+    if ACCOUNTS_ON and SESS_SECRET and ident is not None:
+        hdrs.update(accounts.signed_headers(ident.account, ident.profile, ident.role, SESS_SECRET))
+    conn = http.client.HTTPConnection(HOST, port, timeout=300)
+    try:
+        conn.request(h.command, upath or "/", body=body, headers=hdrs)
+        r = conn.getresponse()
+    except OSError:
+        h.send_error(502, "rom server did not answer")
+        return
+    h.close_connection = True
+    try:
+        ctype = (r.getheader("Content-Type") or "").lower()
+        ok = 200 <= r.status < 300 and h.command == "GET"
+        text = rid and ok and any(t in ctype for t in ("html", "css", "javascript"))
+        raw = None
+        if text:
+            raw = rom_rewrite(r.read(), rid, port, ctype)
+            if "html" in ctype:
+                raw = desk_inject(raw, rid)
+        h.send_response(r.status, r.reason)
+        pre = f"/rom/{quote(rid)}" if rid else ""
+        for k, v in r.getheaders():
+            lk = k.lower()
+            if lk in _HOP or (lk == "cache-control" and raw is not None):
+                continue
+            if lk == "location" and rid:
+                v = v.replace(f"http://{up_host}/", pre + "/").replace(f"http://localhost:{port}/", pre + "/")
+                if v.startswith("/") and not v.startswith("//") and not v.startswith(pre + "/"):
+                    v = pre + v
+            h.send_header(k, v)
+        if raw is not None:
+            h.send_header("Content-Length", str(len(raw)))
+            h.send_header("Cache-Control", "no-store")
+            h.end_headers()
+            h.wfile.write(raw)
+            return
+        clen = r.getheader("Content-Length")
+        if clen:
+            h.send_header("Content-Length", clen)
+        h.end_headers()
+        if h.command == "HEAD":
+            return
+        while True:
+            chunk = r.read1(65536) if hasattr(r, "read1") else r.read(65536)
+            if not chunk:
+                break
+            h.wfile.write(chunk)
+            h.wfile.flush()
+    except (OSError, http.client.HTTPException):
+        pass
+    finally:
+        conn.close()
+
+
+# ---------- http ----------
+
+class Handler(SimpleHTTPRequestHandler):
+    def __init__(self, *a: Any, **k: Any) -> None:
+        super().__init__(*a, directory=str(ROM), **k)
+
+    def log_message(self, fmt: str, *args: Any) -> None:
+        if sys.stderr is None:  # surface-fix: pythonw spawn (launcher tile) has no stderr
+            return
+        sys.stderr.write("%s - %s\n" % (self.address_string(), fmt % args))
+
+    def end_headers(self) -> None:
+        self.send_header("Cache-Control", "no-store")
+        super().end_headers()
+
+    # lan-p1: who is asking ("host" = this PC), the passphrase gate, and the one door
+    # acct-p1/p2: with accounts on, who = the active profile (mindset) id and role decides
+    # host-only actions; loopback is trusted as the owner but follows the profile cookie or
+    # the owner's last-used mindset instead of a fixed "host" desk.
+    who = "host"
+    role = "owner"
+    ident: Any = None
+    lid: Any = None  # accounts off: the active local mindset
+
+    def parse_request(self) -> bool:
+        if not super().parse_request():
+            return False
+        self.who, self.role, self.ident, self.lid = "host", "owner", None, None
+        feed_path = urlparse(self.path).path
+        if feed_path.startswith("/__code/"):  # code feed: its own HMAC lock (update.local), before the desk's door
+            updater.serve_feed(self, feed_path)
+            self.close_connection = True
+            return False
+        if feed_path.startswith("/api/dictate") and not lan_gate.is_local(self):  # dictation: another Surface, signed only
+            dictation.handle_remote(self, feed_path)
+            self.close_connection = True
+            return False
+        if ACCOUNTS_ON:
+            if not accounts.gate(self, SESS_SECRET, "ROM Surface", USERS):
+                return False
+            ident = accounts.identify(self, SESS_SECRET, USERS)
+            if ident is None:  # gate passed, so this is only a race with a deleted account
+                self._json(401, {"ok": False, "error": "sign in needed"})
+                return False
+            self.ident, self.who, self.role = ident, ident.profile, ident.role
+            return True
+        if LOCAL_MINDSETS:
+            try:
+                lid = _local_ident()
+            except OSError:
+                lid = None
+            if lid is not None:
+                self.who = lid.profile  # layouts, desk style and fragments follow the mindset
+                self.lid = lid
+            return True
+        if not LAN_ON:
+            return True
+        if not lan_gate.gate(self, LAN_PASS, "srf_lan", "ROM Surface"):
+            return False
+        self.who = lan_gate.viewer(self, LAN_PASS, "srf_lan") or "guest"
+        self.role = "owner" if self.who == "host" else "guest"
+        return True
+
+    def _rom_ok(self, rid: str) -> bool:
+        """acct-p4: may this profile see / open / reach this rom? Owner default = all."""
+        if not ACCOUNTS_ON:
+            return True
+        return accounts.rom_allowed(self.ident, L.slugify(rid), USERS)
+
+    def _deny_rom(self, rid: str) -> None:
+        self._json(403, {"ok": False, "error": f"{rid}: not on this desk's rom list"})
+
+    def _profile_info(self) -> dict[str, Any]:
+        if not ACCOUNTS_ON or self.ident is None:
+            out = {"accounts": False, "who": self.who, "role": self.role}
+            if self.lid is not None:  # accounts off: the local owner's mindsets
+                acct = accounts.load_account(accounts.OWNER_SLUG, LOCAL_ROOT) or {}
+                out.update({"mindsets": True, "profile": self.lid.profile, "display": self.lid.display, "local": True,
+                            "profiles": accounts.public_profiles(acct)})
+            return out
+        acct = accounts.load_account(self.ident.account, USERS) or {}
+        prof = accounts.find_profile(acct, self.ident.profile) or {}
+        code = str(prof.get("skin") or "")
+        skin = _skin_public(code) if code else None
+        if skin is not None:
+            skin = tints.attach(skin, self.ident.account, self.ident.profile)
+        out = {
+            "accounts": True,
+            "who": self.who,
+            "account": self.ident.account,
+            "account_display": self.ident.account_display,
+            "profile": self.ident.profile,
+            "display": self.ident.display,
+            "role": self.role,
+            "skin": skin,
+            "local": lan_gate.is_local(self),
+            "profiles": accounts.public_profiles(acct) if self.role == "owner" else [],
+            "limited": bool(prof.get("roms")) or self.role != "owner",
+        }
+        return out
+
+    def _style(self, method: str, path: str, data: dict[str, Any]) -> bool:
+        """deskstyle-p1: this desk's own style only (profile with accounts on, else who)."""
+        if not path.startswith("/api/deskstyle"):
+            return False
+        if ACCOUNTS_ON and self.ident is not None:
+            prof, title = self.ident.profile, self.ident.display or self.ident.profile
+        else:
+            prof, title = self.who, ("Studio" if self.who == "host" else self.who)
+        return deskstyle.handle(self, method, path, data, prof, self.role, title)
+
+    def _routed(self) -> bool:
+        """/rom/<id>/..., /skins/ + /fonts/ relays, and rom pages' stray root paths."""
+        path = urlparse(self.path).path
+        if path.startswith(("/skins/", "/fonts/", "/mypi/")):  # relays work with LAN on or off
+            if ACCOUNTS_ON and self._profile_skin_route(path):
+                return True
+            if self.command not in ("GET", "HEAD") and self.role != "owner":
+                self._json(403, {"ok": False, "error": "host only"})
+                return True
+            if self.command in ("GET", "HEAD") and path in ("/skins/active", "/skins/list", "/skins/rev") \
+                    and not _launcher_up():
+                self._skins_without_launcher(path)  # fresh install with no launcher running: answer here, no 502
+                return True
+            forward(self, LAUNCHER_PORT, self.path, None)
+            return True
+        if not LAN_ON:
+            return False
+        m = _ROM_PATH_RE.match(self.path)
+        if m:
+            rid = L.slugify(unquote(m.group(1)))
+            rest = m.group(2)
+            if not rest.startswith("/"):
+                self.send_response(301)
+                self.send_header("Location", f"/rom/{quote(rid)}/{rest}")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return True
+            if not self._rom_ok(rid):
+                self._deny_rom(rid)
+                return True
+            port = rom_port(rid)
+            if not port:
+                self._json(404, {"ok": False, "error": f"{rid}: no server to reach"})
+                return True
+            forward(self, port, rest, rid)
+            return True
+        if not path.startswith(("/__desk/", "/__lan/", "/api/rom/", "/cart/")):
+            ref = urlparse(str(self.headers.get("Referer") or "")).path
+            r = _REF_ROM_RE.match(ref)
+            if r:
+                rid = L.slugify(unquote(r.group(1)))
+                if not self._rom_ok(rid):
+                    self._deny_rom(rid)
+                    return True
+                port = rom_port(rid)
+                if port:
+                    forward(self, port, self.path, rid)
+                    return True
+        return False
+
+    def _skins_without_launcher(self, path: str) -> None:
+        """The same three answers the launcher gives, from the launcher code this process already loads (L)."""
+        if path == "/skins/rev":
+            self._json(200, {"ok": True, "rev": 0})
+        elif path == "/skins/active":
+            self._json(200, {"ok": True, "skin": L.skin_active()})
+        else:
+            self._json(200, {"ok": True, "active": L.skin_active(), "skins": [L.skin_public(x) for x in L.skin_list()]})
+
+    def _profile_skin_route(self, path: str) -> bool:
+        """acct-p3: skins are per profile. Reads of the active skin and Use go to the
+        profile; the machine-wide active.json (launcher) is never written from here.
+        mindset-tint 20261120: colorway overrides live per mindset in data/tints.json."""
+        if path == "/skins/tint" and self.command == "POST":
+            body = self._body()
+            stored, err = tints.set_tint(
+                self.ident.account, self.ident.profile,
+                str(body.get("code") or ""), body.get("tint") if "tint" in body else "")
+            if err:
+                self._json(400, {"ok": False, "error": err})
+                return True
+            code = tints.clean_skin(str(body.get("code") or ""))
+            pub = _skin_public(code) if code else None
+            skin = tints.attach(pub, self.ident.account, self.ident.profile) if pub else None
+            self._json(200, {"ok": True, "tint": stored, "skin": skin, "profile": self.ident.profile})
+            return True
+        if path == "/skins/tint/migrate" and self.command == "POST":
+            body = self._body()
+            legacy = body.get("tints") if isinstance(body.get("tints"), dict) else {}
+            self._json(200, tints.migrate(legacy, self._tint_identities()))
+            return True
+        if path == "/skins/active" and self.command == "POST":
+            code = str(self._body().get("code") or "").strip()
+            pub = _skin_public(code)
+            if pub is None:
+                self._json(400, {"ok": False, "error": f"no skin {code}"})
+                return True
+            accounts.set_profile_skin(self.ident.account, self.ident.profile, code, USERS)
+            skin = tints.attach(pub, self.ident.account, self.ident.profile)
+            self._json(200, {"ok": True, "skin": skin, "profile": self.ident.profile})
+            return True
+        if path in ("/skins/active", "/skins/list") and self.command in ("GET", "HEAD"):
+            acct = accounts.load_account(self.ident.account, USERS) or {}
+            prof = accounts.find_profile(acct, self.ident.profile) or {}
+            mine = _skin_public(str(prof.get("skin") or "")) if prof.get("skin") else None
+            active = mine or L.skin_active()
+            active = tints.attach(active, self.ident.account, self.ident.profile)
+            if path == "/skins/active":
+                self._json(200, {"ok": True, "skin": active, "profile": self.ident.profile})
+            else:
+                skins = [tints.enrich(L.skin_public(x), _skin_tokens_css(str(x.get("code") or "")))
+                         for x in L.skin_list()]
+                self._json(200, {"ok": True, "active": active, "profile": self.ident.profile,
+                                 "skins": skins})
+            return True
+        return False
+
+    def _tint_identities(self) -> list[tuple[str, str]]:
+        """Every account/profile in this users dir, for first-load color seeding.
+
+        Read-only: never writes account.yaml. Scratch tests point USERS at a temp dir.
+        """
+        out: list[tuple[str, str]] = []
+        seen: set[tuple[str, str]] = set()
+        slugs: list[str] = []
+        if USERS.is_dir():
+            slugs = [p.name for p in USERS.iterdir() if p.is_dir()]
+        if self.ident is not None and self.ident.account not in slugs:
+            slugs.append(self.ident.account)
+        for slug in slugs:
+            acct = accounts.load_account(slug, USERS) or {}
+            for prof in acct.get("profiles") or []:
+                pid = str(prof.get("id") or "")
+                row = (slug, pid)
+                if pid and row not in seen:
+                    seen.add(row)
+                    out.append(row)
+        return out
+
+    def _host_only(self) -> bool:
+        if self.role == "owner":
+            return False
+        path = urlparse(self.path).path
+        if path == "/api/external" or (self.command == "POST" and (path in HOST_ONLY_POST or HOST_ONLY_RE.match(path))):
+            self._json(403, {"ok": False, "error": "host only"})
+            return True
+        return False
+
+    def _update(self, what: str) -> None:
+        """Update button: check what the source has, or apply it (code only) and restart Surface."""
+        s = updater.settings()
+        if not updater.button_on(s):
+            self._json(400, {"ok": False, "error": "no update source on this machine"})
+            return
+        try:
+            res = updater.check(DATA, s) if what == "check" else updater.apply(DATA, s)
+        except ValueError as e:
+            self._json(502, {"ok": False, "error": str(e)})
+            return
+        except OSError as e:
+            self._json(500, {"ok": False, "error": f"could not write the update ({type(e).__name__})"})
+            return
+        if what == "apply":
+            res["restarting"] = bool(res.get("changed"))
+            _log(f"update: {res.get('changed')} files, build {str(res.get('build'))[:12]}")
+        self._json(200, res)
+        if what == "apply" and res.get("changed"):
+            updater.restart(s)
+
+    def _other(self) -> None:
+        if self._routed():
+            return
+        self._json(405, {"ok": False, "error": "method not allowed"})
+
+    do_PUT = do_PATCH = do_DELETE = do_OPTIONS = _other
+
+    def do_HEAD(self) -> None:
+        if self._routed():
+            return
+        super().do_HEAD()
+
+    def _json(self, code: int, obj: Any) -> None:
+        raw = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(raw)))
+        if self.path.startswith("/api/rom/") or self.path.split("?")[0] == "/skins/active":
+            self.send_header("Access-Control-Allow-Origin", "*")  # rom iframes sit on their own ports (they read the active skin)
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def _events(self) -> None:
+        """sync-p2: server-sent events, one stream per desk window."""
+        import queue
+        q: Any = queue.Queue()
+        me = (self.who, q)
+        with SUBS_LOCK:
+            SUBS.append(me)
+        try:
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+            self.send_header("Connection", "keep-alive")
+            self.end_headers()
+            self.wfile.write(b": hi\n\n")
+            self.wfile.flush()
+            while True:
+                try:
+                    msg = q.get(timeout=15)
+                    out = ("data: " + msg + "\n\n").encode("utf-8")
+                except queue.Empty:
+                    out = b": ping\n\n"
+                self.wfile.write(out)
+                self.wfile.flush()
+        except (OSError, ValueError):
+            pass
+        finally:
+            with SUBS_LOCK:
+                if me in SUBS:
+                    SUBS.remove(me)
+            self.close_connection = True
+
+    def _body(self) -> dict[str, Any]:
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            n = 0
+        if n <= 0 or n > 2_000_000:
+            return {}
+        try:
+            data = json.loads(self.rfile.read(n).decode("utf-8"))
+        except ValueError:
+            return {}
+        return data if isinstance(data, dict) else {}
+
+    def do_GET(self) -> None:
+        if self._routed() or self._host_only():
+            return
+        path = urlparse(self.path).path
+        if dictation.handle_local(self, path):
+            return
+        if fragments.handle(self, "GET", path, {}, self.who):
+            return
+        if self._style("GET", path, {}):
+            return
+        if path == "/api/health":
+            self._json(200, {"ok": True, "sku": SKU, "service": "rom-surface"})
+            return
+        if path == "/api/colorpick/favorites":  # colorpick-s1: read-only; never writes her favorites.json
+            self._json(200, {"ok": True, **colorpick_favs.read_clr_favorites()})
+            return
+        if path == "/api/config":
+            cfg = config()
+            self._json(200, {"ok": True, "os_label": str(cfg.get("os_label") or "IOX OS"), "sku": SKU,
+                             "grok": grok_pill_ok(), "update": updater.button_on(),
+                             "about": ABOUT, **self._profile_info()})
+            return
+        if path == "/api/profile":
+            self._json(200, {"ok": True, **self._profile_info()})
+            return
+        if path == "/api/accounts":
+            if self.role != "owner" or not ACCOUNTS_ON:
+                self._json(403, {"ok": False, "error": "owner only"})
+                return
+            acct = accounts.load_account(accounts.OWNER_SLUG, USERS) or {}
+            self._json(200, {"ok": True,
+                             "profiles": [{"id": p["id"], "display": p["display"], "skin": p.get("skin") or "",
+                                           "veil": p.get("veil") or "", "roms": list(p.get("roms") or [])}
+                                          for p in acct.get("profiles") or []],
+                             "guests": [dict(g, style=deskstyle.guest_allowed(str(g.get("name") or "")))
+                                        for g in accounts.list_guests(USERS)],
+                             "roms": [{"id": t.get("id"), "title": t.get("title") or t.get("name") or t.get("id")}
+                                      for t in L.merge_tiles() if t.get("id") and t.get("id") != "rom-surface"]})
+            return
+        if path == "/api/cabdock":
+            # the side dock's cc.cab: start it quietly if it is down (host only); the desk does
+            # not own it, so release/shutdown never stop it
+            rid = L.slugify("cc.cab")
+            if not self._rom_ok(rid):
+                self._json(200, {"ok": False, "blocked": True, "id": rid, "error": "cab is not on this desk's rom list"})
+                return
+            up = bool(L.health_up(CAB_PORT))
+            if not up and self.role == "owner" and (CAB_DIR / "prod" / "cab_sys" / "server.py").is_file():
+                _start_quiet([sys.executable, "server.py"], CAB_DIR / "prod" / "cab_sys", "CAB")
+            url = f"/rom/{rid}/" if LAN_ON else f"http://{HOST}:{proxy_for(CAB_PORT, rid)}/"
+            self._json(200, {"ok": True, "id": rid, "url": url, "up": up})
+            return
+        if path == "/api/finddock":
+            # the dock's FIND button: cc.fnd, started quietly if down (host only); read-only, the desk
+            # does not own it, so release/shutdown never stop it
+            rid = L.slugify("cc.fnd")
+            if not self._rom_ok(rid):
+                self._json(200, {"ok": False, "blocked": True, "id": rid, "error": "FIND is not on this desk's rom list"})
+                return
+            up = bool(L.health_up(FIND_PORT))
+            if not up and self.role == "owner" and (FIND_DIR / "prod" / "fnd_sys" / "server.py").is_file():
+                _start_quiet([sys.executable, "server.py"], FIND_DIR / "prod" / "fnd_sys", "FIND")
+            url = f"/rom/{rid}/" if LAN_ON else f"http://{HOST}:{proxy_for(FIND_PORT, rid)}/"
+            self._json(200, {"ok": True, "id": rid, "url": url, "up": up})
+            return
+        if path == "/api/tiles":
+            tiles = [t for t in L.merge_tiles() if t.get("id") != "rom-surface" and self._rom_ok(str(t.get("id") or ""))]
+            for t in tiles:
+                t["warm"] = bool(t.get("port")) and L.health_up(int(t["port"]))
+            self._json(200, {"ok": True, "tiles": tiles})
+            return
+        if path == "/api/external":
+            self._json(200, {"ok": True, "roms": external_running()})
+            return
+        if path == "/api/alive":
+            if not LAN_ON or lan_gate.is_local(self):  # lan-p1: only this PC keeps the desk alive
+                ALIVE["ping"] = time.time()
+            self._json(200, {"ok": True})
+            return
+        if path == "/api/layout":
+            self._json(200, {"ok": True, **read_layout(self.who)})
+            return
+        if path == "/api/events":
+            self._events()
+            return
+        m = re.match(r"^/api/rom/([^/]+)/stamp$", path)
+        if m:
+            self._json(200, {"ok": True, "stamp": STAMP.get(L.slugify(unquote(m.group(1))), 0)})
+            return
+        if path in ("/__desk/embed.js", "/__desk/caption.js"):
+            f = (ROM / "desk-embed.js") if path.endswith("embed.js") else CAPTION_JS
+            try:
+                raw = f.read_bytes()
+            except OSError:
+                self.send_error(404)
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", "text/javascript; charset=utf-8")
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+            return
+        if path.startswith("/cart/"):
+            bits = path.split("/", 3)
+            rid = L.slugify(unquote(bits[2])) if len(bits) > 2 else ""
+            if rid and not self._rom_ok(rid):
+                self._deny_rom(rid)
+                return
+            base = static_cart_dir(rid) if rid else None
+            rest = unquote(bits[3]) if len(bits) > 3 else ""
+            if base is None:
+                self.send_error(404)
+                return
+            target = (base / (rest or "index.html")).resolve()
+            try:
+                target.relative_to(base.resolve())
+            except ValueError:
+                self.send_error(403)
+                return
+            if target.is_dir():
+                target = target / "index.html"
+            if not target.is_file():
+                self.send_error(404)
+                return
+            raw = target.read_bytes()
+            if target.suffix.lower() in (".html", ".htm"):
+                raw = desk_inject(raw, rid)
+            self.send_response(200)
+            self.send_header("Content-Type", mimetypes.guess_type(target.name)[0] or "application/octet-stream")
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+            return
+        return super().do_GET()
+
+    def _accounts_post(self, path: str, data: dict[str, Any]) -> bool:
+        """acct-p1/p2/p4/p5: switch mindset, add or rename a mindset, guests, rom lists. Never echoes a password."""
+        if not ACCOUNTS_ON and self.lid is not None:  # accounts off: switch and new only
+            if path == "/api/profile/switch":
+                ident = accounts.set_last_profile(accounts.OWNER_SLUG, str(data.get("profile") or "").strip(), LOCAL_ROOT)
+                if ident is None:
+                    self._json(404, {"ok": False, "error": "no such mindset"})
+                    return True
+                self._json(200, {"ok": True, "profile": ident.profile, "display": ident.display})
+                _log(f"profile switch -> {ident.profile}")
+                return True
+            if path == "/api/profile/new":
+                prof, err = accounts.add_owner_profile(str(data.get("name") or ""), LOCAL_ROOT)
+                self._json(200 if prof else 400, {"ok": bool(prof), "error": err, "profile": prof and prof["id"]})
+                return True
+            if path == "/api/profile/rename":
+                prof, err = accounts.rename_owner_profile(str(data.get("profile") or ""), str(data.get("name") or ""), LOCAL_ROOT)
+                if prof:
+                    self._json(200, {"ok": True, "error": "", "profile": prof["id"], "display": prof["display"]})
+                else:
+                    self._json(404 if err == "no such mindset" else 400, {"ok": False, "error": err, "profile": "", "display": ""})
+                return True
+            if path == "/api/profile/veil":
+                raw = str(data.get("veil") or "").strip()
+                color = accounts.clean_veil(raw)
+                if raw and not color:
+                    self._json(400, {"ok": False, "error": "pick a color like #1b1a17", "veil": ""})
+                    return True
+                pid = accounts.clean_name(str(data.get("profile") or ""))
+                ident = accounts.set_profile_veil(accounts.OWNER_SLUG, pid, color, LOCAL_ROOT)
+                self._json(200 if ident else 404, {"ok": bool(ident), "error": "" if ident else "no such mindset",
+                                                   "profile": pid, "veil": color})
+                return True
+            if path == "/api/profile/delete":
+                ok, err = _local_delete_profile(str(data.get("profile") or ""))
+                self._json(200 if ok else (404 if err == "no such mindset" else 409), {"ok": ok, "error": err})
+                if ok:
+                    _log(f"mindset deleted: {accounts.clean_name(str(data.get('profile') or ''))}")
+                return True
+        if not ACCOUNTS_ON or self.ident is None:
+            self._json(409, {"ok": False, "error": "accounts are not on yet"})
+            return True
+        if path == "/api/profile/switch":
+            if self.role != "owner":
+                self._json(403, {"ok": False, "error": "guests have one desk"})
+                return True
+            pid = str(data.get("profile") or "").strip()
+            ident = accounts.set_last_profile(self.ident.account, pid, USERS)
+            if ident is None:
+                self._json(404, {"ok": False, "error": "no such mindset"})
+                return True
+            val = accounts.issue_cookie(ident.account, ident.profile, SESS_SECRET)
+            raw = json.dumps({"ok": True, "profile": ident.profile, "display": ident.display}).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(raw)))
+            self.send_header("Set-Cookie", accounts.cookie_header(val))
+            self.end_headers()
+            self.wfile.write(raw)
+            _log(f"profile switch -> {ident.profile}")
+            return True
+        if self.role != "owner":
+            self._json(403, {"ok": False, "error": "owner only"})
+            return True
+        if path == "/api/profile/new":
+            prof, err = accounts.add_owner_profile(str(data.get("name") or ""), USERS)
+            self._json(200 if prof else 400, {"ok": bool(prof), "error": err, "profile": prof and prof["id"]})
+            return True
+        if path == "/api/profile/rename":
+            prof, err = accounts.rename_owner_profile(str(data.get("profile") or ""), str(data.get("name") or ""), USERS)
+            if prof:
+                self._json(200, {"ok": True, "error": "", "profile": prof["id"], "display": prof["display"]})
+            else:
+                self._json(404 if err == "no such mindset" else 400, {"ok": False, "error": err, "profile": "", "display": ""})
+            return True
+        if path == "/api/profile/veil":
+            # the mindset's loading-screen color ("" = follow the skin's desk color)
+            raw = str(data.get("veil") or "").strip()
+            color = accounts.clean_veil(raw)
+            if raw and not color:
+                self._json(400, {"ok": False, "error": "pick a color like #1b1a17", "veil": ""})
+                return True
+            pid = accounts.clean_name(str(data.get("profile") or ""))
+            ident = accounts.set_profile_veil(accounts.OWNER_SLUG, pid, color, USERS)
+            self._json(200 if ident else 404, {"ok": bool(ident), "error": "" if ident else "no such mindset",
+                                               "profile": pid, "veil": color})
+            return True
+        if path == "/api/profile/roms":
+            acct_name = accounts.clean_name(str(data.get("account") or accounts.OWNER_SLUG))
+            pid = accounts.clean_name(str(data.get("profile") or acct_name))
+            roms = data.get("roms") if isinstance(data.get("roms"), list) else []
+            ident = accounts.set_profile_roms(acct_name, pid, [L.slugify(str(r)) for r in roms if str(r).strip()], USERS)
+            self._json(200 if ident else 404, {"ok": bool(ident), "error": "" if ident else "no such desk"})
+            return True
+        if path == "/api/accounts/guest":
+            roms = data.get("roms") if isinstance(data.get("roms"), list) else []
+            acct, err = accounts.create_guest(str(data.get("name") or ""), str(data.get("password") or ""),
+                                              [L.slugify(str(r)) for r in roms if str(r).strip()], USERS)
+            self._json(200 if acct else 400, {"ok": bool(acct), "error": err,
+                                              "name": accounts.clean_name(str(data.get("name") or "")) if acct else ""})
+            if acct:
+                _log("guest account added")
+            return True
+        if path == "/api/accounts/delete":
+            ok = accounts.delete_account(str(data.get("name") or ""), USERS)
+            self._json(200 if ok else 400, {"ok": ok, "error": "" if ok else "no such guest"})
+            return True
+        return False
+
+    def do_POST(self) -> None:
+        if self._routed() or self._host_only():
+            return
+        path = urlparse(self.path).path
+        if dictation.handle_local(self, path):  # before _body: the clip is WAV, not JSON
+            return
+        data = self._body()
+        if fragments.handle(self, "POST", path, data, self.who):
+            return
+        if self._style("POST", path, data):
+            return
+        if path.startswith(("/api/profile/", "/api/accounts/")) and self._accounts_post(path, data):
+            return
+        if path == "/api/open":
+            rid = str(data.get("id") or "").strip()
+            if rid and not self._rom_ok(rid):
+                self._deny_rom(L.slugify(rid))
+                return
+            res = open_spec(rid) if rid else {"ok": False, "error": "id required"}
+            if res.get("ok") and hasattr(L, "touch_usage"):
+                L.touch_usage(rid)  # opening waters the rom (usage.json, decaying cases)
+            self._json(200 if res.get("ok") else 400, res)
+            return
+        m = re.match(r"^/api/rom/([^/]+)/restart$", path)
+        if m:
+            rid = L.slugify(unquote(m.group(1)))
+            spec = open_spec(rid, start=False)
+            rec = RECIPE.get(rid)
+            if not spec.get("ok") or not rec:
+                msg = spec.get("error") or "no server recipe to restart"
+                self._json(400, {"ok": False, "old_pids": [], "new_pid": None, "message": f"{rid}: {msg}"})
+                return
+            port, spawn, cwd = rec
+            res = rom_restart.restart(port, spawn, cwd, f"http://{HOST}:{port}/", title=str(spec.get("title") or rid),
+                                     env=_rom_env())
+            proc = res.pop("proc", None)
+            if res.get("ok") and proc is not None:
+                with LOCK:
+                    STARTED[port] = proc.pid
+                    STAMP[rid] = time.time()
+                res["stamp"] = STAMP[rid]
+            _log(res.get("message") or "")
+            self._json(200 if res.get("ok") else (409 if res.get("reason") == "no-port-owner" else 500), res)
+            return
+        m = re.match(r"^/api/rom/([^/]+)/focus$", path)
+        if m:
+            seated = L.find_seated(L.slugify(unquote(m.group(1))))
+            title = str((seated[1].get("window_title") or seated[1].get("title")) if seated else "")
+            ok = focus_window(title, do=not data.get("probe"))
+            self._json(200, {"ok": ok, "title": title})
+            return
+        if path == "/api/bye":
+            if not LAN_ON or lan_gate.is_local(self):  # acct-p1: a remote owner's page closing never stops the desk
+                ALIVE["bye"] = time.time()
+            self._json(200, {"ok": True})
+            return
+        if path in ("/api/update/check", "/api/update/apply"):
+            self._update(path.rsplit("/", 1)[1])
+            return
+        if path == "/api/window/leave-fullscreen":  # sleep-fix: this computer only, never a LAN guest
+            if not lan_gate.is_local(self):
+                self._json(403, {"ok": False, "error": "this computer only"})
+                return
+            res = leave_fullscreen()
+            self._json(200 if res.get("ok") else 409, res)
+            return
+        if path == "/api/grok":
+            res = bring_grok_bot()
+            self._json(200 if res.get("ok") else 500, res)
+            return
+        if path == "/api/release":
+            rid = str(data.get("id") or "").strip()
+            self._json(200, {"ok": True, "result": release(rid) if rid else "id required"})
+            return
+        if path == "/api/own-window":
+            # the launcher's ordinary launch (its own Deck Host window)
+            rid = str(data.get("id") or "").strip()
+            res = L.launch_rom(rid) if rid else {"ok": False, "error": "id required"}
+            self._json(200 if res.get("ok") else 400, res)
+            return
+        if path == "/api/install":
+            raw = str(data.get("path") or "").strip()
+            res = L.install_cart(Path(raw)) if raw else {"ok": False, "error": "path required"}
+            self._json(200 if res.get("ok") else 400, res)
+            return
+        if path == "/api/link":
+            raw = str(data.get("path") or "").strip()
+            res = L.link_cart(Path(raw)) if raw else {"ok": False, "error": "path required"}
+            self._json(200 if res.get("ok") else 400, res)
+            return
+        if path == "/api/layout":
+            write_layout(data, self.who)
+            self._json(200, {"ok": True})
+            return
+        if path == "/api/layout/op":
+            ops = data.get("ops") if isinstance(data.get("ops"), list) else []
+            done = apply_ops(ops, self.who)
+            broadcast(self.who, str(data.get("src") or "")[:64], done)
+            self._json(200, {"ok": True, "ops": done})
+            return
+        self._json(404, {"ok": False, "error": "not found"})
+
+
+def main() -> int:
+    global DESK_PORT
+    port = int(os.environ.get("SURFACE_PORT") or config().get("port") or 43177)
+    DESK_PORT = port
+    # surface-fix: on Windows SO_REUSEADDR lets a second desk bind the same port silently
+    ThreadingHTTPServer.allow_reuse_address = sys.platform != "win32"
+    httpd = ThreadingHTTPServer((BIND, port), Handler)
+    threading.Thread(target=_watchdog, daemon=True).start()
+    dictation.prewarm()  # role server/client: load the local model in the background
+    print(f"ROM Surface Desk · {SKU} · http://{HOST}:{port}/", flush=True)
+    if LAN_ON:
+        door = "owner/guest accounts" if ACCOUNTS_ON else "passphrase gate (accounts off)"
+        print(f"  LAN on (lan.local): bound {BIND}:{port}, {door} for other devices", flush=True)
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        print("\nstop", flush=True)
+        shutdown("keyboard interrupt")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

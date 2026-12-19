@@ -1,0 +1,114 @@
+/* deskstyle-p1: per-mindset desk style. Layering, last wins: app.css, the .dsc skin, then this.
+   Token values sit inline on <html> (rom/deskstyle.js); each rule below only switches on when its
+   token is set (html[data-ds~="..."]), so an empty desk style changes nothing.
+   Color / corner / font rules only: no positions or sizes. */
+
+/* windows */
+html[data-ds~="frame"] .srf-win:not(.is-bare):not(.is-away) { box-shadow: 0 0 0 1px var(--srf-frame), var(--dex-win-shadow-back); }
+html[data-ds~="frame"] .srf-win.is-front:not(.is-bare):not(.is-away) { box-shadow: 0 0 0 1px var(--srf-frame), var(--dex-win-shadow-front); }
+html[data-ds~="frame"] .srf-win.is-max:not(.is-bare) { box-shadow: none; }
+html[data-ds~="frame-radius"] .srf-win:not(.is-max) { border-radius: var(--srf-frame-radius); }
+
+/* top strip + IOX chip */
+html[data-ds~="strip-bg"] .srf-strip { background: var(--srf-strip-bg); }
+html[data-ds~="strip-ink"] .srf-strip, html[data-ds~="strip-ink"] .srf-menu-btn { color: var(--srf-strip-ink); }
+html[data-ds~="chip-bg"] .srf-chip { background: var(--srf-chip-bg); }
+html[data-ds~="chip-ink"] .srf-chip { color: var(--srf-chip-ink); }
+html[data-ds~="chip-rule"] .srf-chip { border-color: var(--srf-chip-rule); }
+
+/* menus + dialogs */
+html[data-ds~="menu-bg"] .srf-drop, html[data-ds~="menu-bg"] .srf-ctx, html[data-ds~="menu-bg"] .srf-dock-menu,
+html[data-ds~="menu-bg"] .srf-who-menu, html[data-ds~="menu-bg"] .srf-ask, html[data-ds~="menu-bg"] .bm { background: var(--srf-menu-bg); }
+html[data-ds~="menu-ink"] .srf-drop, html[data-ds~="menu-ink"] .srf-ctx, html[data-ds~="menu-ink"] .srf-dock-menu,
+html[data-ds~="menu-ink"] .srf-who-menu, html[data-ds~="menu-ink"] .srf-ask, html[data-ds~="menu-ink"] .bm,
+html[data-ds~="menu-ink"] .bm-row, html[data-ds~="menu-ink"] .srf-ask .srf-ghost { color: var(--srf-menu-ink); }
+html[data-ds~="menu-rule"] .srf-drop, html[data-ds~="menu-rule"] .srf-ctx, html[data-ds~="menu-rule"] .srf-dock-menu,
+html[data-ds~="menu-rule"] .srf-who-menu, html[data-ds~="menu-rule"] .srf-ask, html[data-ds~="menu-rule"] .bm { border-color: var(--srf-menu-rule); }
+
+/* dock + launcher tiles + dock pills */
+html[data-ds~="dock-bg"] .srf-dock { background: var(--srf-dock-bg); }
+html[data-ds~="dock-ink"] .srf-dock, html[data-ds~="dock-ink"] .srf-dock-right,
+html[data-ds~="dock-ink"] .srf-dock-pct, html[data-ds~="dock-ink"] .srf-dock-clock { color: var(--srf-dock-ink); }
+html[data-ds~="tile-bg"] .bm-tile { background: linear-gradient(160deg, color-mix(in srgb, var(--bm-c) 16%, var(--srf-tile-bg)), var(--srf-tile-bg) 70%); }
+html[data-ds~="tile-bg"] .srf-pill:not(.is-focus):not(.is-min) { background: var(--srf-tile-bg); }
+html[data-ds~="tile-ink"] .bm-tile, html[data-ds~="tile-ink"] .srf-pill:not(.is-focus) { color: var(--srf-tile-ink); }
+html[data-ds~="tile-rule"] .bm-tile:not(:hover):not(:focus-visible) { border-color: var(--srf-tile-rule); }
+html[data-ds~="tile-rule"] .srf-pill:not(.is-focus):not(.is-open):not(.is-min) { border-color: var(--srf-tile-rule); }
+html[data-ds~="tile-radius"] .bm-tile, html[data-ds~="tile-radius"] .srf-pill { border-radius: var(--srf-tile-radius); }
+
+/* selection + focus ring */
+html[data-ds~="selection"] ::selection { background: color-mix(in srgb, var(--srf-selection) 45%, transparent); }
+html[data-ds~="focus"] :focus-visible { outline: 2px solid var(--srf-focus) !important; outline-offset: 1px; }
+html[data-ds~="focus"] .srf-ask input:focus { outline-color: var(--srf-focus); }
+
+/* ---------- the desk style editor (its own look stays steady so it is always readable) ---------- */
+.srf-ds {
+  position: fixed; z-index: 9500; top: 64px; right: 24px; width: min(900px, calc(100vw - 32px)); height: min(640px, calc(100vh - 140px));
+  display: flex; flex-direction: column; background: #12151e; color: #e4e8f0;
+  border: 1px solid rgba(120, 140, 200, .45); border-radius: 10px; box-shadow: 0 18px 48px rgba(0,0,0,.55);
+  font: 13px "Segoe UI", system-ui, sans-serif; overflow: hidden;
+}
+.srf-ds[hidden] { display: none; }
+.srf-ds-bar { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; padding: 6px 8px 6px 12px; background: #0a0c12; border-bottom: 1px solid rgba(120,140,200,.35); cursor: move; user-select: none; }
+.srf-ds-title { flex: 1; min-width: 0; font: 13px "Special Elite", "Courier New", monospace; letter-spacing: .04em; color: #a070ff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.srf-ds-bar button { font: 12px "Segoe UI", system-ui, sans-serif; padding: 4px 10px; border-radius: 6px; cursor: pointer; border: 1px solid rgba(216,222,232,.28); background: transparent; color: #e4e8f0; }
+.srf-ds-bar button:hover:not(:disabled) { border-color: #6a8cff; color: #a8bcff; }
+.srf-ds-bar button.is-keep { background: #6a8cff; border-color: #4a6ad4; color: #0a0c12; }
+.srf-ds-bar button:disabled { opacity: .4; cursor: default; }
+.srf-ds-bar .srf-ds-x { padding: 2px 8px; font-size: 15px; }
+.srf-ds-main { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 300px; }
+.srf-ds-left { min-width: 0; min-height: 0; display: flex; flex-direction: column; border-right: 1px solid rgba(120,140,200,.25); }
+.srf-ds-file { flex: 0 0 auto; padding: 5px 12px; font: 11px ui-monospace, Consolas, monospace; color: #8b93a7; background: #0e1118; border-bottom: 1px solid rgba(120,140,200,.18); }
+.srf-ds-code { position: relative; flex: 1 1 auto; min-height: 0; display: flex; background: #0c0f16; font: 13px/20px ui-monospace, Consolas, "Courier New", monospace; }
+.srf-ds-gut { flex: 0 0 44px; overflow: hidden; padding: 8px 6px 8px 0; text-align: right; color: #4c5570; background: #0a0c12; border-right: 1px solid rgba(120,140,200,.15); user-select: none; }
+.srf-ds-gut div { height: 20px; }
+.srf-ds-gut div.is-err { color: #ff6b7a; font-weight: 700; }
+.srf-ds-gut div.is-err::before { content: "\25CF "; font-size: 9px; vertical-align: 1px; }
+.srf-ds-scroll { position: relative; flex: 1; min-width: 0; overflow: hidden; }
+.srf-ds-hl, .srf-ds-ta { position: absolute; inset: 0; margin: 0; padding: 8px 12px; border: 0; font: inherit; white-space: pre; overflow: auto; tab-size: 2; letter-spacing: 0; }
+.srf-ds-hl { pointer-events: none; color: #c9d1e3; overflow: hidden; }
+.srf-ds-ta { resize: none; background: transparent; color: transparent; caret-color: #e4e8f0; outline: none; }
+.srf-ds-ta::selection { background: rgba(106,140,255,.35); color: transparent; }
+.srf-ds-hl .r { display: block; height: 20px; }
+.srf-ds-hl .r.is-err { background: rgba(255, 70, 90, .12); text-decoration: underline wavy rgba(255, 107, 122, .7); text-underline-offset: 4px; }
+.srf-ds-hl .c { color: #5f6a86; font-style: italic; }
+.srf-ds-hl .s { color: #e0a8ff; }
+.srf-ds-hl .p { color: #7fc8ff; }
+.srf-ds-hl .n { color: #ffb86b; }
+.srf-ds-hl .k { color: #9be7a0; }
+.srf-ds-hl .b { color: #8b93a7; }
+.srf-ds-hl .a { color: #ff6b7a; }
+.srf-ds-hl .h { border-bottom: 3px solid var(--sw, transparent); }
+.srf-ds-errs { flex: 0 0 auto; max-height: 96px; overflow: auto; padding: 4px 10px; background: #0e1118; border-top: 1px solid rgba(120,140,200,.18); font: 12px "Segoe UI", system-ui, sans-serif; }
+.srf-ds-errs:empty { display: none; }
+.srf-ds-errs button { display: block; width: 100%; text-align: left; border: 0; background: transparent; color: #ff9aa5; padding: 2px 0; font: inherit; cursor: pointer; }
+.srf-ds-errs button:hover { color: #ffd0d5; }
+.srf-ds-errs b { color: #ff6b7a; font-weight: 600; }
+.srf-ds-note { flex: 0 0 auto; padding: 5px 12px; font-size: 12px; color: #8b93a7; border-top: 1px solid rgba(120,140,200,.18); min-height: 26px; }
+.srf-ds-note.is-dirty { color: #ffcf6b; }
+.srf-ds-side { min-height: 0; overflow-y: auto; padding: 6px 10px 12px; background: #10131b; }
+.srf-ds-side details { border-bottom: 1px solid rgba(120,140,200,.15); padding: 4px 0; }
+.srf-ds-side summary { cursor: pointer; padding: 5px 2px; font-weight: 700; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: #8b93a7; }
+.srf-ds-row { display: grid; grid-template-columns: minmax(0,1fr) 30px 92px 20px; gap: 6px; align-items: center; padding: 3px 0; }
+.srf-ds-row.is-wide { grid-template-columns: minmax(0,1fr) 142px 20px; }
+.srf-ds-row[hidden] { display: none; }
+.srf-ds-row label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: #c9d1e3; }
+.srf-ds-row.is-off label { color: #6d7690; }
+.srf-ds-row input[type=color] { width: 30px; height: 22px; padding: 0; border: 1px solid rgba(120,140,200,.35); border-radius: 4px; background: transparent; cursor: pointer; }
+.srf-ds-row input[type=text], .srf-ds-row select { width: 100%; min-width: 0; height: 24px; padding: 2px 6px; border: 1px solid rgba(120,140,200,.3); border-radius: 4px; background: #0a0c12; color: #e4e8f0; font: 12px ui-monospace, Consolas, monospace; }
+.srf-ds-row input[type=range] { width: 100%; accent-color: #6a8cff; }
+.srf-ds-row .srf-ds-val { font: 11px ui-monospace, Consolas, monospace; color: #8b93a7; }
+.srf-ds-row.is-off input[type=text] { color: #6d7690; }
+.srf-ds-clr { width: 20px; height: 20px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: #6d7690; cursor: pointer; font-size: 14px; line-height: 1; }
+.srf-ds-clr:hover { color: #ff6b7a; background: rgba(255,70,90,.12); }
+.srf-ds-row.is-off .srf-ds-clr { visibility: hidden; }
+.srf-ds-help { margin: 6px 2px; font-size: 11px; color: #6d7690; line-height: 1.4; }
+.srf-ds-ro .srf-ds-side input, .srf-ds-ro .srf-ds-side select { pointer-events: none; opacity: .5; }
+.srf-ds-row .srf-ds-swatch {
+  width: 30px; height: 22px; padding: 0;
+  border: 1px solid rgba(120,140,200,.35); border-radius: 4px;
+  background: var(--sw, transparent); cursor: pointer;
+}
+.srf-ds-row .srf-ds-swatch:hover, .srf-ds-row .srf-ds-swatch:focus-visible {
+  border-color: #6a8cff;
+}

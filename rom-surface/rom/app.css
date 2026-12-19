@@ -1,0 +1,978 @@
+/* ROM Surface Desk · cc.srf — default skin DEX_DARK */
+/* Shared tokens live in shell/themes/DEX_DARK.css; inlined here so the desk serves one file. */
+/* DEX_DARK — shared look set for the sharp dark Deck Host wrapper + matching desk.
+   Later skins swap this file (or override :root). Caption.js colors should stay in sync. */
+:root,
+[data-theme="DEX_DARK"] {
+  --dex-theme: "DEX_DARK";
+
+  /* wrapper / caption (Deck Host) */
+  --dex-cap-h: 36px;
+  --dex-cap-bg: #0a0c12;
+  --dex-cap-ink: #d8dee8;
+  --dex-cap-rule: rgba(120, 140, 200, 0.35);
+  --dex-cap-gem: linear-gradient(135deg, #6a8cff, #a070ff);
+  --dex-cap-close: #c42b1c;
+  --dex-panel: #12151e;
+  --dex-panel-hi: #1c2030;
+  --dex-hover: rgba(106, 140, 255, 0.18);
+
+  /* desk surface — dark twin of the cream prototype */
+  --dex-strip: #0a0c12;
+  --dex-strip-ink: #d8dee8;
+  --dex-strip-rule: rgba(120, 140, 200, 0.35);
+  --dex-paper: #12151e;
+  --dex-paper-deep: #1a1e2a;
+  --dex-grid: rgba(106, 140, 255, 0.08);
+  --dex-grid-major: rgba(106, 140, 255, 0.16);
+  --dex-ink: #e4e8f0;
+  --dex-mute: #8b93a7;
+  --dex-accent: #6a8cff;
+  --dex-accent-hi: #a070ff;
+  --dex-accent-lo: #4a6ad4;
+  --dex-warm: #6bbf7a;
+  --dex-radius: 10px;
+  --dex-strip-h: 40px;
+  --dex-font: "Segoe UI", system-ui, sans-serif;
+  --dex-font-chip: "Special Elite", "Courier New", monospace;
+  --dex-win-shadow: 0 10px 34px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.35);
+  --dex-chip-ink: #0a0c12;
+
+  /* scrollbars - default pack, matches the wrapper */
+  --dex-scroll-size: 8px;
+  --dex-scroll-track: #0a0c12;
+  --dex-scroll-rule: rgba(120, 140, 200, 0.18);
+  --dex-scroll-thumb: linear-gradient(180deg, #4a5a88 0%, #2a3458 100%);
+  --dex-scroll-thumb-edge: #1a2038;
+  --dex-scroll-thumb-hover: linear-gradient(180deg, #6a8cff 0%, #3a4a88 100%);
+
+  /* bridge: rom-surface still speaks --srf-* */
+  --srf-strip: var(--dex-strip);
+  --srf-strip-ink: var(--dex-strip-ink);
+  --srf-strip-rule: var(--dex-strip-rule);
+  --srf-paper: var(--dex-paper);
+  --srf-paper-deep: var(--dex-paper-deep);
+  --srf-grid: var(--dex-grid);
+  --srf-grid-major: var(--dex-grid-major);
+  --srf-ink: var(--dex-ink);
+  --srf-mute: var(--dex-mute);
+  --srf-gold: var(--dex-accent);
+  --srf-gold-hi: var(--dex-accent-hi);
+  --srf-gold-lo: var(--dex-accent-lo);
+  --srf-plum: var(--dex-accent);
+  --srf-plum-hi: var(--dex-accent-hi);
+  --srf-radius: var(--dex-radius);
+  --srf-strip-h: var(--dex-strip-h);
+  --srf-font: var(--dex-font);
+  --srf-font-chip: var(--dex-font-chip);
+  --srf-cap-h: var(--dex-cap-h);
+  --srf-cap-bg: var(--dex-cap-bg);
+  --srf-cap-ink: var(--dex-cap-ink);
+  --srf-cap-rule: var(--dex-cap-rule);
+  --srf-cap-gem: var(--dex-cap-gem);
+  --srf-cap-close: var(--dex-cap-close);
+  --srf-win-shadow: var(--dex-win-shadow);
+  /* tokens added for skins (skins-p1), DEX_DARK values */
+  --dex-accent-a16: rgba(106, 140, 255, 0.16);
+  --dex-accent-a28: rgba(106, 140, 255, 0.28);
+  --dex-accent-a45: rgba(106, 140, 255, 0.45);
+  --dex-accent-a55: rgba(106, 140, 255, 0.55);
+  --dex-backdrop: rgba(0, 0, 0, 0.55);
+  --dex-cap-bg-a22: rgba(10, 12, 18, 0.22);
+  --dex-cap-bg-a82: rgba(10, 12, 18, 0.82);
+  --dex-chip-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 1px 2px rgba(0, 0, 0, 0.45);
+  --dex-danger-soft: rgba(196, 32, 42, 0.35);
+  --dex-drop-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  --dex-font-mono: ui-monospace, Consolas, monospace;
+  --dex-ghost: rgba(216, 222, 232, 0.08);
+  --dex-ghost-edge: rgba(216, 222, 232, 0.28);
+  --dex-ghost-rule: rgba(216, 222, 232, 0.18);
+  --dex-panel-mid: #1a2030;
+  --dex-paper-deep-a90: rgba(26, 30, 42, 0.9);
+  --dex-strip-soft: rgba(216, 222, 232, 0.7);
+  --dex-strip-soft-hi: rgba(216, 222, 232, 0.75);
+  --dex-win-shadow-back: 0 8px 28px rgba(0, 0, 0, 0.45), 0 1px 4px rgba(0, 0, 0, 0.3);
+  --dex-win-shadow-front: 0 12px 38px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+/* DEX_DARK scrollbars - bare selectors (low specificity) so a rom's own scrollbar styles still win */
+::-webkit-scrollbar { width: var(--dex-scroll-size); height: var(--dex-scroll-size); }
+::-webkit-scrollbar-track { background: var(--dex-scroll-track); }
+::-webkit-scrollbar-track:vertical { border-left: 1px solid var(--dex-scroll-rule); }
+::-webkit-scrollbar-track:horizontal { border-top: 1px solid var(--dex-scroll-rule); }
+::-webkit-scrollbar-thumb { background: var(--dex-scroll-thumb); border: 1px solid var(--dex-scroll-thumb-edge); border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: var(--dex-scroll-thumb-hover); }
+::-webkit-scrollbar-corner { background: var(--dex-scroll-track); }
+
+:root { color-scheme: dark; }
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
+body {
+  font-family: var(--srf-font);
+  color: var(--srf-ink);
+  background: var(--srf-paper);
+  display: flex;
+  flex-direction: column;
+  padding-top: var(--deck-caption-h, 0px);
+}
+
+/* ---- the strip ---- */
+.srf-strip {
+  flex: 0 0 var(--srf-strip-h);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 12px;
+  background: linear-gradient(180deg, var(--dex-panel), var(--srf-strip));
+  color: var(--srf-strip-ink);
+  border-bottom: 1px solid var(--srf-cap-rule);
+  position: relative;
+  z-index: 50;
+  user-select: none;
+}
+.srf-chip {
+  font-family: var(--srf-font-chip);
+  font-size: 13px;
+  letter-spacing: 0.12em;
+  padding: 3px 12px 2px;
+  border-radius: 999px;
+  color: var(--dex-chip-ink);
+  background: linear-gradient(180deg, var(--srf-gold-hi), var(--srf-gold));
+  border: 1px solid var(--srf-gold-lo);
+  box-shadow: var(--dex-chip-shadow);
+  white-space: nowrap;
+}
+.srf-menus { display: flex; gap: 4px; }
+.srf-menu { position: relative; }
+.srf-menu-btn, .srf-ghost, .srf-keep {
+  font: 13px/1 var(--srf-font);
+  border-radius: 6px;
+  padding: 6px 10px;
+  cursor: pointer;
+}
+.srf-menu-btn {
+  color: var(--srf-strip-ink);
+  background: transparent;
+  border: 1px solid transparent;
+}
+.srf-menu-btn:hover, .srf-menu.is-open .srf-menu-btn {
+  background: var(--dex-ghost);
+  border-color: var(--dex-ghost-rule);
+}
+.srf-drop {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  min-width: 280px;
+  max-height: 70vh;
+  overflow: auto;
+  padding: 6px;
+  background: var(--dex-panel);
+  color: var(--srf-ink);
+  border: 1px solid var(--srf-cap-rule);
+  border-radius: var(--srf-radius);
+  box-shadow: var(--srf-win-shadow);
+}
+.srf-drop button {
+  display: flex; align-items: center; gap: 8px;
+  width: 100%;
+  text-align: left;
+  font: 13px/1.3 var(--srf-font);
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.srf-drop button:hover, .srf-drop button:focus-visible { background: var(--dex-hover); outline: none; }
+.srf-drop button[disabled] { opacity: 0.45; cursor: default; }
+.srf-drop-sep { height: 1px; margin: 6px 8px; background: var(--srf-paper-deep); }
+.srf-drop-head, .srf-drop-note {
+  padding: 4px 10px;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--srf-mute);
+}
+.srf-drop-note { text-transform: none; letter-spacing: 0; font-size: 12px; }
+.srf-rom-chip {
+  margin-left: auto;
+  font: 11px/1 var(--srf-font-chip);
+  padding: 3px 7px 2px;
+  border-radius: 999px;
+  background: var(--srf-gold);
+  color: var(--dex-chip-ink);
+}
+.srf-rom-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--srf-paper-deep); flex: 0 0 auto; }
+.srf-rom-dot.is-warm { background: var(--dex-warm); }
+.srf-whisper { font-size: 12px; color: var(--dex-strip-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.srf-spacer { flex: 1; }
+.srf-zoom { font-size: 12px; color: var(--dex-strip-soft-hi); min-width: 3.5em; text-align: right; }
+.srf-ghost {
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--dex-ghost-edge);
+}
+.srf-ghost:hover { border-color: var(--srf-gold); color: var(--srf-gold-hi); }
+.srf-keep { color: var(--dex-chip-ink); background: var(--srf-gold); border: 1px solid var(--srf-gold-lo); }
+
+/* ---- the canvas ---- */
+.srf-viewport {
+  flex: 1 1 auto;
+  position: relative;
+  overflow: hidden;
+  overflow: clip; /* SOC_RECENTER 20261016: a rom's scrollIntoView can't scroll the canvas */
+  cursor: grab;
+  background-color: var(--srf-desk);
+  touch-action: none;
+}
+/* srfmenu 20261120: the skin's desk texture sits over the desk color (app.js draws the grid lines);
+   a desk style background from her mindset (.has-ds-bg) wins and hides it */
+.srf-viewport::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: var(--srf-desk-image); }
+.srf-viewport.has-ds-bg::before { display: none; }
+.srf-viewport.is-panning { cursor: grabbing; }
+.srf-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.srf-hello {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  color: var(--srf-mute);
+  pointer-events: none;
+  font-size: 14px;
+}
+.srf-hello[hidden] { display: none; }
+.srf-hello p { margin: 4px 0; }
+.srf-hello-big { font-family: var(--srf-font-chip); font-size: 22px; color: var(--srf-plum); letter-spacing: 0.06em; }
+
+/* ---- a rom window: the Deck Host chrome, on the desk ---- */
+.srf-win {
+  /* no desk chrome: the rom draws the launcher's caption itself */
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  background: var(--srf-cap-bg);
+  overflow: hidden; overflow: clip;
+  box-shadow: var(--dex-win-shadow-back);
+  cursor: default;
+}
+.srf-win[hidden] { display: none; }
+.srf-win.is-front { box-shadow: var(--dex-win-shadow-front); }
+.srf-win.is-away { background: transparent; box-shadow: none; }
+.srf-win.is-away iframe { background: transparent; }
+.srf-win.is-away .srf-win-grip,
+.srf-win.is-away .srf-win-zoom { opacity: 0; pointer-events: none; }
+.srf-win-wake { display: none; }
+.srf-win.is-back.is-away,
+.srf-win.is-back.is-away iframe { pointer-events: none; }
+.srf-win.is-back.is-away .srf-win-wake {
+  display: block; position: absolute; inset: 0; height: auto;
+  z-index: 5; pointer-events: auto; cursor: pointer;
+}
+.srf-win.is-back.is-away .srf-win-wake:hover { background: var(--dex-accent-a28); }
+.srf-win.is-hand-over { outline: 2px solid var(--dex-accent); outline-offset: 2px; }
+.srf-hand {
+  position: fixed; z-index: 80; pointer-events: none;
+  margin: 0; padding: 4px 8px;
+  background: var(--dex-cap-bg); color: var(--dex-cap-ink);
+  border: 1px solid var(--dex-accent); border-radius: 4px;
+  font: 12px var(--dex-font);
+  transform: translate(14px, 16px);
+}
+.srf-hand[hidden] { display: none; }
+.srf-win.is-max { box-shadow: none; }
+.srf-win.is-bare { background: transparent; box-shadow: none; }
+.srf-win.is-bare iframe { background: transparent; }
+.srf-win.is-bare .srf-win-grip { display: none; }
+.srf-win iframe {
+  flex: 1 1 auto; width: 100%; height: 100%; border: 0; display: block;
+  background: var(--srf-paper, var(--srf-desk, var(--dex-panel)));
+  color-scheme: inherit;
+  opacity: 1;
+  transition: opacity 120ms ease;
+}
+.srf-win-shade { position: absolute; inset: 0; display: none; z-index: 3; touch-action: none; }
+body.is-busy .srf-win-shade, .srf-win.is-cold .srf-win-shade { display: block; }
+body.is-busy .srf-win.is-drag-src .srf-win-shade { display: none; }
+.srf-win.is-cold .srf-win-shade {
+  display: flex; align-items: center; justify-content: center;
+  background: var(--dex-panel); color: var(--srf-cap-ink); font-size: 12px; letter-spacing: 0.06em;
+}
+/* win-veil 20261121: paper color over/behind each iframe until that seat is ready.
+   .is-veiled is the truth; the fade is optional and must not be required to show the rom. */
+.srf-win-veil {
+  position: absolute; inset: 0;
+  background: var(--srf-paper, var(--srf-desk, var(--dex-panel)));
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0;
+}
+.srf-win.is-veiled .srf-win-veil { opacity: 1; }
+.srf-win.is-veiled iframe { opacity: 0; pointer-events: none; }
+.srf-win.is-away .srf-win-veil,
+.srf-win.is-bare .srf-win-veil { background: transparent; }
+.srf-win-grip, .srf-win-zoom { z-index: 2; }
+@media (prefers-reduced-motion: reduce) {
+  .srf-win iframe, .srf-win-veil { transition: none; }
+}
+.srf-win-grip {
+  position: absolute; right: 0; bottom: 0; width: 14px; height: 14px; cursor: nwse-resize;
+  touch-action: none;
+  background: linear-gradient(135deg, transparent 55%, var(--dex-accent-a55) 55%);
+  opacity: 0.5;
+}
+.srf-win-grip:hover { opacity: 1; }
+.srf-win { transform-origin: 0 0; }
+.srf-win-zoom {
+  position: absolute; right: 16px; bottom: 0;
+  transform-origin: 100% 100%;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+  z-index: 2;
+  font: 11px/1 var(--dex-font);
+  color: var(--dex-cap-ink);
+  background: var(--dex-cap-bg-a82);
+  border: 0;
+  padding: 4px 7px;
+  letter-spacing: 0.04em;
+  border-radius: 3px 3px 0 0;
+  user-select: none;
+}
+.srf-win.is-zoom-hud .srf-win-zoom { opacity: 1; }
+.srf-win-restart {
+  position: absolute; left: 8px; bottom: 0;
+  z-index: 6;
+  font: 11px/1 var(--dex-font);
+  color: var(--srf-cap-ink, var(--dex-cap-ink));
+  background: var(--dex-cap-bg-a82, var(--srf-cap-bg, var(--dex-cap-bg)));
+  border: 0;
+  padding: 4px 7px;
+  letter-spacing: 0.04em;
+  border-radius: 3px 3px 0 0;
+  cursor: pointer;
+  user-select: none;
+}
+.srf-win-restart:not([data-state]), .srf-win-restart[data-quiet] { display: none; }  /* footer Restart: only for a rom that crashed or never loaded (and while that one comes back) */
+.srf-win-restart:hover { color: var(--dex-accent, var(--srf-gold)); }
+.srf-win-restart:disabled { cursor: wait; opacity: 0.8; }
+.srf-win-restart[data-state="back"] { color: var(--dex-warm); }
+.srf-win-restart[data-state="failed"] { color: var(--srf-cap-close, var(--dex-cap-close)); background: var(--dex-danger-soft); }
+.srf-win.is-away .srf-win-restart,
+.srf-win.is-bare .srf-win-restart { display: none; }
+body.is-takeover .srf-win:not(.is-taken) { display: none; }
+/* ---- ask ---- */
+.srf-ask {
+  border: 1px solid var(--srf-cap-rule);
+  border-radius: var(--srf-radius);
+  padding: 16px 18px;
+  min-width: 460px;
+  background: var(--dex-panel);
+  color: var(--srf-ink);
+  box-shadow: var(--srf-win-shadow);
+}
+.srf-ask::backdrop { background: var(--dex-backdrop); }
+.srf-ask-title { margin: 0 0 8px; font-family: var(--srf-font-chip); color: var(--srf-plum); letter-spacing: 0.04em; }
+.srf-ask input { width: 100%; font: 13px var(--dex-font-mono); padding: 8px 10px; border: 1px solid var(--srf-cap-rule); border-radius: 6px; background: var(--srf-cap-bg); color: var(--srf-ink); }
+.srf-ask input:focus { outline: 2px solid var(--srf-gold); border-color: transparent; }
+.srf-ask-note { min-height: 1.2em; font-size: 12px; color: var(--srf-mute); margin: 6px 0; }
+.srf-ask-row { display: flex; justify-content: flex-end; gap: 8px; }
+.srf-settings { min-width: 320px; }
+.srf-set { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0 16px; cursor: pointer; }
+.srf-set input { width: auto; margin: 2px 0 0; padding: 0; font: inherit; }
+.srf-set b { display: block; font-weight: 600; }
+.srf-set small { display: block; margin-top: 2px; color: var(--srf-mute); font-size: 12px; }
+.srf-ask .srf-ghost { color: var(--srf-ink); border-color: var(--srf-cap-rule); }
+
+/* ---- dock (launch bar) ---- */
+.srf-dock {
+  flex: 0 0 56px; display: flex; align-items: center; gap: 12px; padding: 0 14px 10px;
+  background: linear-gradient(var(--dex-panel), var(--dex-cap-bg)); border-top: 1px solid var(--srf-cap-rule);
+  color: var(--srf-ink); font: 13px var(--srf-font); position: relative; z-index: 5; user-select: none;
+}
+body.is-takeover .srf-dock { display: none; }
+.srf-dock-left { display: flex; align-items: center; gap: 10px; position: relative; }
+.srf-dock-burger { width: 30px; height: 30px; border: 0; background: transparent; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 5px; border-radius: 6px; color: var(--srf-plum); }
+.srf-dock-burger svg { width: 20px; height: 20px; display: block; }
+/* start-icon 20261121: three-line hamburger — restore by putting
+   <span></span><span></span><span></span> back in #dockBurger and using:
+.srf-dock-burger { flex-direction: column; justify-content: center; gap: 4px; padding: 0 6px; }
+.srf-dock-burger span { display: block; height: 2px; background: var(--srf-plum); border-radius: 1px; }
+*/
+.srf-dock-grok { width: 30px; height: 30px; border: 0; padding: 5px; border-radius: 6px; background: transparent; cursor: pointer; color: var(--dex-mute); opacity: .45; display: flex; align-items: center; justify-content: center; }
+.srf-dock-grok svg { width: 18px; height: 18px; display: block; }
+.srf-dock-grok:hover { background: var(--dex-hover); opacity: .8; }
+.srf-dock-grok.is-on { color: var(--dex-accent); opacity: 1; filter: drop-shadow(0 0 5px var(--dex-accent)); }
+/* dictation: the mic button; red while it listens, dim while it works */
+.srf-dock-mic.is-rec { color: #c8323c; opacity: 1; filter: drop-shadow(0 0 5px #c8323c); }
+.srf-dock-mic.is-busy { opacity: .7; cursor: progress; }
+.srf-dock-burger:hover, .srf-dock-burger[aria-expanded="true"] { background: var(--dex-hover); }
+.srf-dock-menu {
+  position: absolute; left: 0; bottom: 44px; min-width: 300px; padding: 6px; background: var(--dex-panel);
+  border: 1px solid var(--srf-cap-rule); border-radius: var(--srf-radius); box-shadow: var(--srf-win-shadow);
+}
+.srf-dock-menu button { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; font: 13px/1.3 var(--srf-font); padding: 7px 10px; border: 0; border-radius: 6px; background: transparent; color: inherit; cursor: pointer; }
+.srf-dock-menu button:hover { background: var(--dex-hover); }
+.srf-dock-search { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; width: 200px; background: var(--srf-ds-bg); border: 1px solid var(--srf-ds-edge); border-radius: var(--srf-ds-radius); color: var(--srf-ds-mute); box-shadow: var(--srf-ds-bevel); }
+.srf-dock-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: 13px var(--srf-font); color: var(--srf-ds-ink); }
+.srf-dock-pills { flex: 1; display: flex; align-items: center; gap: 8px; overflow-x: auto; min-width: 0; scrollbar-width: none; }
+.srf-pill {
+  display: inline-flex; align-items: stretch; height: 28px; padding: 0; border: 1px solid var(--srf-p-edge); border-radius: var(--srf-p-radius);
+  overflow: hidden; cursor: pointer; background: var(--srf-p-bg); color: var(--srf-p-ink); flex: 0 0 auto;
+  font: 13px var(--srf-p-font); opacity: var(--srf-p-rest); box-shadow: var(--srf-p-shadow); transition: opacity 0.12s, box-shadow 0.12s;
+}
+.srf-pill-code { display: flex; align-items: center; padding: 0 7px 0 9px; background: var(--srf-p-code-bg); color: var(--srf-p-code-ink); font-family: var(--srf-p-code-font); font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+.srf-pill-name { display: flex; align-items: center; padding: 0 10px 0 7px; }
+.srf-pill:hover { opacity: 1; }
+.srf-pill.is-pinned { opacity: var(--srf-p-pinned); }
+.srf-pill.is-open { opacity: 1; background: var(--srf-p-open); border-color: var(--srf-p-open-edge); }
+.srf-pill.is-open .srf-pill-code { background: var(--srf-p-open-code-bg); color: var(--srf-p-open-code-ink); }
+.srf-pill { position: relative; }
+.srf-pill.is-focus { opacity: 1; background: var(--srf-p-on); border-color: var(--srf-p-on-edge); color: var(--srf-p-on-ink); font-weight: 600; box-shadow: var(--srf-p-on-shadow); }
+.srf-pill.is-focus .srf-pill-code { background: var(--srf-p-on-code-bg); color: var(--srf-p-on-ink); }
+.srf-pill.is-focus::after { content: ""; position: absolute; left: 20%; right: 20%; bottom: 2px; height: 3px; border-radius: var(--srf-p-mark-radius); background: var(--srf-p-on-mark); }
+.srf-pill.is-min { opacity: 0.6; background: transparent; border: 1px dashed var(--srf-p-min-edge); }
+.srf-dock-right { display: flex; align-items: center; gap: 8px; color: var(--srf-mute); }
+.srf-dock-right input[type=range] { width: 120px; accent-color: var(--srf-plum); }
+.srf-dock-pct { border: 0; background: transparent; font: 12px var(--srf-font); color: var(--srf-mute); cursor: pointer; min-width: 42px; text-align: right; }
+.srf-dock-pct:hover { color: var(--srf-plum); }
+.srf-dock-zbtn { border: 0; background: transparent; font: 14px var(--srf-font); color: var(--srf-mute); cursor: pointer; width: 22px; height: 22px; padding: 0; line-height: 1; display: inline-flex; align-items: center; justify-content: center; }
+.srf-dock-zbtn:hover { color: var(--srf-plum); }
+.srf-dock-zbtn svg { width: 14px; height: 14px; display: block; }
+.srf-dock-clock { font: 600 12px var(--srf-font); color: var(--srf-plum); letter-spacing: 0.04em; min-width: 64px; text-align: right; }
+
+/* top rail: plain zoom number, click = reset view (like the Deck Host caption %) */
+.srf-pins {
+  position: absolute; right: 16px; bottom: 16px; z-index: 6;
+  display: flex; align-items: center; justify-content: flex-end; gap: 6px;
+  max-width: calc(100% - 32px); pointer-events: none;
+}
+#camPinList { display: flex; align-items: center; gap: 6px; pointer-events: none; }
+.srf-pin {
+  display: inline-flex; align-items: stretch; height: 28px; pointer-events: auto;
+  background: var(--srf-pin-bg); border: 1px solid var(--srf-pin-edge); border-radius: var(--srf-pin-radius); overflow: hidden;
+  box-shadow: var(--srf-pin-shadow);
+}
+.srf-pin.is-on { box-shadow: var(--srf-pin-on-ring); }
+.srf-pin-go, .srf-pin-x, .srf-pin-add {
+  border: 0; background: transparent; color: var(--srf-pin-ink); cursor: pointer;
+  font: 700 11px var(--srf-pin-font); letter-spacing: 0.08em;
+}
+.srf-pin-go { padding: 0 9px; }
+.srf-pin-go:hover, .srf-pin-add:hover { background: var(--srf-pin-hover); }
+.srf-pin-x {
+  width: 18px; padding: 0; color: var(--srf-pin-mute); font-size: 13px; font-weight: 500; letter-spacing: 0;
+  border-left: 1px solid var(--srf-pin-sep);
+}
+.srf-pin-x:hover { color: var(--srf-pin-ink); background: var(--dex-danger-soft); }
+.srf-pin-add {
+  pointer-events: auto; height: 28px; padding: 0 12px; border-radius: var(--srf-pin-radius);
+  border: 1px solid var(--srf-pin-add-edge); background: var(--srf-pin-bg); text-transform: uppercase; box-shadow: var(--srf-pin-shadow);
+}
+body.is-takeover .srf-pins { display: none; }
+.srf-zoom-reset { font-size: 11px; letter-spacing: .04em; color: inherit; opacity: .6; padding: 0 6px; cursor: pointer; user-select: none; }
+.srf-zoom-reset:hover { opacity: 1; }
+
+/* skins panel (skins-p1) */
+.srf-skins { min-width: 360px; }
+.srf-skin-list { display: flex; flex-direction: column; gap: 6px; margin: 6px 0 4px; }
+.srf-skin { display: flex; align-items: center; gap: 10px; padding: 8px; border: 1px solid var(--srf-cap-rule); border-radius: 6px; }
+.srf-skin.is-on { border-color: var(--dex-accent-a55); background: var(--dex-accent-a16); }
+.srf-skin-sw { display: flex; border: 1px solid var(--srf-cap-rule); border-radius: 4px; overflow: hidden; flex: 0 0 auto; }
+.srf-skin-sw i { width: 14px; height: 22px; }
+.srf-skin-name { flex: 1; min-width: 0; font-weight: 600; }
+.srf-skin-name small { display: block; font-weight: 400; color: var(--srf-mute); font-size: 12px; }
+.srf-skin button { flex: 0 0 auto; }
+#skinInstall:disabled { opacity: 0.5; cursor: default; }
+
+/* no text highlight while panning the canvas */
+.srf-viewport, .srf-hello { user-select: none; -webkit-user-select: none; }
+
+/* installed list scrolls instead of running off screen */
+#dockList { max-height: min(46vh, 380px); overflow-y: auto; }
+
+/* block start menu (hamburger) */
+:root {
+  --bm-cc: #6a8cff;
+  --bm-bb: #e24b4b;
+  --bm-mira: #a070ff;
+  --bm-other: #6a8cff;
+  --bm-tile-ink: #e4e8f0;
+  --bm-tile-bg: rgba(255, 255, 255, 0.035);
+  --bm-mono-ink: #0a0c12;
+  --dex-menu-sep: rgba(120, 140, 200, 0.2);
+}
+.bm { position: absolute; left: 0; bottom: 44px; width: 720px; max-width: calc(100vw - 16px); max-height: calc(100vh - 70px); display: flex; flex-direction: column; padding: 14px 14px 0; background: var(--srf-m-bg); border: 1px solid var(--srf-m-edge); border-radius: var(--srf-m-radius); box-shadow: var(--srf-m-shadow); color: var(--srf-m-ink); font-family: var(--srf-m-font); animation: bm-rise .16s ease-out; overflow: hidden; z-index: 50; }
+.bm[hidden] { display: none; }
+@keyframes bm-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.bm-search { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; background: var(--srf-m-field); border: 1px solid var(--srf-m-field-edge); border-radius: var(--srf-m-field-radius); color: var(--srf-m-mute); box-shadow: var(--srf-m-field-bevel); flex: 0 0 auto; }
+.bm-search:focus-within { border-color: var(--srf-m-field-focus); box-shadow: var(--srf-m-field-ring); }
+.bm-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: 14px var(--srf-m-font); color: var(--srf-m-field-ink); }
+.bm-body { flex: 1 1 auto; min-height: 0; display: flex; gap: 14px; margin-top: 12px; }
+.bm-scroll { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -6px; padding: 0 6px 12px; scrollbar-width: thin; scrollbar-color: var(--srf-m-scroll); }
+.bm-scroll::-webkit-scrollbar { width: var(--dex-scroll-size); }
+.bm-scroll::-webkit-scrollbar-thumb { background: var(--dex-scroll-thumb); border-radius: var(--srf-m-thumb-radius); }
+.bm-head { display: flex; align-items: center; gap: 8px; margin: 14px 2px 8px; font: 700 11px var(--srf-m-label-font); letter-spacing: .14em; text-transform: uppercase; color: color-mix(in srgb, var(--bm-c, var(--srf-m-mute)) var(--srf-m-data-mix), var(--srf-m-mute)); }
+.bm-head:first-child { margin-top: 2px; }
+.bm-head::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, color-mix(in srgb, var(--bm-c, var(--srf-m-mute)) var(--srf-m-data-mix), var(--srf-m-mute)), transparent); opacity: .45; }
+.bm-head .bm-dot { width: 7px; height: 7px; border-radius: 50%; background: color-mix(in srgb, var(--bm-c, var(--srf-m-mute)) var(--srf-m-data-mix), var(--srf-m-mute)); box-shadow: 0 0 var(--srf-m-glow) var(--bm-c, transparent); }
+.bm-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+/* a rom card: --bm-c is the rom's maker color (data); the skin decides how much of it shows (--srf-m-data-mix) */
+.bm-tile { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-height: 96px; padding: 10px; border: 1px solid color-mix(in srgb, var(--bm-c) var(--srf-m-card-edge-mix), var(--srf-m-card-edge)); border-radius: var(--srf-m-card-radius); background: var(--srf-m-card-image), linear-gradient(160deg, color-mix(in srgb, var(--bm-c) var(--srf-m-card-wash), transparent), var(--srf-m-card) 70%); box-shadow: var(--srf-m-card-shadow), inset 0 var(--srf-m-card-flag) 0 color-mix(in srgb, var(--bm-c) var(--srf-m-data-mix), var(--srf-m-card-edge)); color: var(--srf-m-card-ink); text-align: left; cursor: pointer; font: 13px var(--srf-m-font); transition: transform .1s, box-shadow .12s, border-color .12s; overflow: hidden; }
+.bm-tile:hover, .bm-tile:focus-visible { outline: 0; transform: translateY(-2px); border-color: color-mix(in srgb, var(--bm-c) var(--srf-m-data-mix), var(--srf-m-card-edge)); box-shadow: var(--srf-m-lift), 0 0 0 var(--srf-m-ring-w) color-mix(in srgb, var(--bm-c) var(--srf-m-data-mix), var(--srf-m-card-edge)), 0 0 var(--srf-m-glow-hover) color-mix(in srgb, var(--bm-c) var(--srf-m-glow-mix), transparent), inset 0 var(--srf-m-card-flag) 0 color-mix(in srgb, var(--bm-c) var(--srf-m-data-mix), var(--srf-m-card-edge)); }
+.bm-ico { width: 34px; height: 34px; border-radius: var(--srf-m-ico-radius); display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--bm-c) var(--srf-m-data-mix), var(--srf-m-card)); color: var(--srf-m-ico-ink); font: 700 13px var(--srf-m-ico-font); letter-spacing: .02em; box-shadow: var(--srf-m-ico-shadow); text-transform: uppercase; overflow: hidden; }
+.bm-ico img { width: 100%; height: 100%; object-fit: cover; }
+.bm-name { font-weight: 600; line-height: 1.2; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.bm-chip { margin-top: auto; padding: 1px 7px; border-radius: var(--srf-m-chip-radius); background: color-mix(in srgb, var(--bm-c) var(--srf-m-chip-wash), var(--srf-m-chip-bg)); color: color-mix(in srgb, var(--bm-c) var(--srf-m-chip-mix), var(--srf-m-card-ink)); font: 11px var(--srf-m-chip-font); }
+.bm-note { padding: 18px 4px; color: var(--srf-m-mute); font-size: 13px; }
+.bm-foot { flex: 0 0 auto; display: flex; gap: 4px; margin: 0 -14px; padding: 8px 10px; background: var(--srf-m-foot); border-top: 1px solid var(--srf-m-foot-edge); }
+.bm-foot button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 4px; border: 0; border-radius: var(--srf-m-foot-radius); background: transparent; color: var(--srf-m-foot-ink); font: 11px var(--srf-m-foot-font); cursor: pointer; }
+.bm-foot button:hover { background: var(--srf-m-foot-hover); color: var(--srf-m-foot-hover-ink); }
+.bm-foot svg { width: 16px; height: 16px; }
+.bm-recent { flex: 1 1 auto; min-width: 0; padding-bottom: 12px; }
+.bm-recent .bm-grid { grid-template-columns: repeat(3, 1fr); }
+.bm-all { flex: 0 0 236px; display: flex; flex-direction: column; min-height: 0; max-height: 420px; padding-left: 14px; border-left: 1px solid var(--srf-m-sep); }
+.bm-all .bm-scroll { margin-right: -8px; padding-right: 8px; }
+.bm-row { display: flex; align-items: center; gap: 8px; width: 100%; padding: 5px 6px; border: 0; border-radius: var(--srf-m-row-radius); background: transparent; color: var(--srf-m-ink); font: 12.5px var(--srf-m-font); text-align: left; cursor: pointer; }
+.bm-row:hover, .bm-row:focus-visible { outline: 0; background: color-mix(in srgb, var(--bm-c) var(--srf-m-row-wash), var(--srf-m-hover)); }
+.bm-row .bm-ico { width: 22px; height: 22px; border-radius: var(--srf-m-ico-radius-sm); font-size: 9px; flex: 0 0 auto; }
+.bm-row .bm-name { flex: 1; min-width: 0; -webkit-line-clamp: 1; }
+.bm-row .bm-chip { margin: 0; flex: 0 0 auto; font-size: 10px; }
+.bm-all .bm-head { margin: 10px 2px 4px; font-size: 10px; }
+.bm-all .bm-head:first-child { margin-top: 2px; }
+.bm-title { margin: 2px 2px 8px; font: 700 11px var(--srf-m-label-font); letter-spacing: .14em; color: var(--srf-m-mute); }
+
+/* ---------- groups-p1 + selection ---------- */
+:root {
+  --srf-sel: var(--srf-plum);
+  --srf-grp-bg: color-mix(in srgb, var(--srf-plum) 6%, transparent);
+  --srf-grp-rule: color-mix(in srgb, var(--srf-plum) 45%, transparent);
+  --srf-grp-bar: var(--srf-cap-bg);
+  --srf-grp-ink: var(--srf-ink);
+  --srf-marq-bg: color-mix(in srgb, var(--srf-plum) 14%, transparent);
+}
+.srf-grp { position: absolute; z-index: 0; box-sizing: border-box; background: var(--srf-grp-bg);
+  border: 1px solid var(--srf-grp-rule); border-radius: var(--srf-radius); }
+.srf-grp.is-folded { background: transparent; }
+.srf-grp-bar { height: 30px; display: flex; align-items: center; gap: 6px; padding: 0 6px 0 10px; cursor: grab; touch-action: none;
+  background: var(--srf-grp-bar); color: var(--srf-grp-ink); border-bottom: 1px solid var(--srf-cap-rule);
+  border-radius: var(--srf-radius) var(--srf-radius) 0 0; user-select: none; font-size: 12px; }
+.srf-grp.is-folded .srf-grp-bar { border-radius: var(--srf-radius); border-bottom: 0; }
+.srf-grp-title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; outline: none; }
+.srf-grp-title[contenteditable="true"] { cursor: text; background: var(--dex-panel); padding: 1px 4px; border-radius: 3px; }
+.srf-grp-tools { display: flex; align-items: center; gap: 2px; }
+.srf-grp-tools button { border: 0; background: transparent; color: inherit; font: inherit; width: 22px; height: 22px; border-radius: 4px; cursor: pointer; }
+.srf-grp-tools button:hover { background: var(--dex-hover); }
+.srf-grp-pct { min-width: 36px; text-align: center; opacity: .75; font-variant-numeric: tabular-nums; }
+.srf-grp-grip { position: absolute; right: 0; bottom: 0; width: 16px; height: 16px; cursor: nwse-resize; touch-action: none;
+  border-right: 2px solid var(--srf-grp-rule); border-bottom: 2px solid var(--srf-grp-rule); border-bottom-right-radius: var(--srf-radius); }
+.srf-grp.is-folded .srf-grp-grip { display: none; }
+.srf-win.is-folded { display: none; }
+.srf-win.is-sel { outline: 3px solid var(--srf-sel); outline-offset: 2px; }
+.srf-marq { position: fixed; z-index: 99998; pointer-events: none; border: 1px dashed var(--srf-sel); background: var(--srf-marq-bg); }
+.srf-ctx:focus { outline: none; }
+.srf-ctx { position: fixed; z-index: 99999; display: flex; flex-direction: column; min-width: 150px; padding: 4px;
+  background: var(--dex-panel); color: var(--srf-ink); border: 1px solid var(--srf-cap-rule); border-radius: var(--srf-radius); box-shadow: var(--srf-win-shadow); }
+.srf-ctx button { text-align: left; border: 0; background: transparent; color: inherit; font: inherit; padding: 6px 10px; border-radius: 4px; cursor: pointer; }
+.srf-ctx button:hover { background: var(--dex-hover); }
+.srf-ctx button:focus-visible { background: var(--dex-hover); outline: none; }
+.srf-ctx button:disabled { opacity: .45; cursor: default; }
+.srf-ctx button:disabled:hover { background: transparent; }
+.srf-ctx hr { border: 0; border-top: 1px solid var(--srf-cap-rule); margin: 4px 2px; width: auto; }
+
+/* grouptabs: dock tabs for surface groups */
+:root {
+  --srf-ptab-bg: var(--dex-ghost);
+  --srf-ptab-rule: var(--dex-accent-a45);
+  --srf-ptab-ink: var(--srf-strip-ink);
+  --srf-ptab-live: var(--srf-gold-hi);
+  --srf-ptab-font: var(--srf-font);
+}
+.srf-ptab { display: inline-flex; align-items: stretch; gap: 4px; padding: 2px 4px 2px 2px; border: 1px solid var(--srf-ptab-rule); border-radius: var(--srf-radius); background: var(--srf-ptab-bg); flex: none; }
+.srf-ptab-head { display: flex; align-items: center; gap: 5px; border: 0; background: transparent; color: var(--srf-ptab-ink); font: 600 12px var(--srf-ptab-font); padding: 0 6px; cursor: pointer; white-space: nowrap; }
+.srf-ptab-n { opacity: .6; font-weight: 400; }
+.srf-ptab-body { display: inline-flex; gap: 4px; align-items: stretch; }
+.srf-ptab.is-fold .srf-ptab-body { display: none; }
+.srf-ptab.is-fold.is-live .srf-ptab-name { color: var(--srf-ptab-live); }
+
+/* ---- cab dock: cc.cab fixed beside the canvas (outside the pan/zoom world) ---- */
+:root { --srf-cab-w: 400px; --srf-cab-bottom: 56px; }
+.srf-cab {
+  position: fixed; top: calc(var(--deck-caption-h, 0px) + var(--srf-strip-h)); bottom: var(--srf-cab-bottom); right: 0;
+  width: var(--srf-cab-w); max-width: 90vw; z-index: 4; display: flex; flex-direction: column;
+  background: var(--dex-panel); border-left: 1px solid var(--srf-cap-rule); box-shadow: var(--srf-cab-shadow);
+}
+body.cab-left .srf-cab { right: auto; left: 0; border-left: 0; border-right: 1px solid var(--srf-cap-rule); }
+.srf-cab-bar {
+  flex: 0 0 30px; display: flex; align-items: center; gap: 4px; padding: 0 6px;
+  background: var(--srf-cab-bar); color: var(--srf-cab-bar-ink); border-bottom: 1px solid var(--srf-cab-bar-edge); user-select: none;
+}
+.srf-cab-chip {
+  font: 11px var(--srf-cab-chip-font); letter-spacing: .08em; flex: 0 0 auto;
+  padding: 1px 7px; border-radius: var(--srf-cab-chip-radius); background: var(--srf-cab-chip); color: var(--srf-cab-chip-ink);
+  box-shadow: var(--srf-cab-chip-bevel);
+}
+.srf-cab-bar button {
+  background: transparent; color: inherit; border: 1px solid transparent; border-radius: var(--srf-cab-btn-radius);
+  padding: 1px 6px; font: 13px var(--srf-font); cursor: pointer;
+}
+.srf-cab-bar button:hover { border-color: var(--srf-cab-bar-edge); }
+/* CAB_HEADER 20261213: the one title bar. CAB chip, the open file's name, then the four dock controls. */
+.srf-cab-title { flex: 1 1 auto; min-width: 0; margin-left: 4px; font: 600 12px var(--srf-font); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.srf-cab-title.is-empty { font-weight: 400; opacity: .65; }
+.srf-cab-bar #cabPop { flex: 0 0 auto; border-color: var(--srf-cab-bar-edge); padding: 1px 8px; font-size: 12px; white-space: nowrap; }
+.srf-cab-bar button.is-on { border-color: var(--srf-cab-on); color: var(--srf-cab-on); }
+.srf-cab iframe { flex: 1 1 auto; width: 100%; border: 0; background: var(--srf-paper); }
+.srf-cab-tab {
+  position: fixed; top: 50%; right: 0; transform: translateY(-50%); z-index: 4; writing-mode: vertical-rl;
+  padding: 12px 5px; font: 11px var(--srf-cab-chip-font); letter-spacing: .12em; cursor: pointer;
+  background: var(--srf-cab-tab); color: var(--srf-cab-tab-ink); border: 0; border-radius: var(--srf-cab-tab-r) 0 0 var(--srf-cab-tab-r);
+  box-shadow: var(--srf-cab-tab-shadow);
+}
+body.cab-left .srf-cab-tab { right: auto; left: 0; border-radius: 0 var(--srf-cab-tab-r) var(--srf-cab-tab-r) 0; }
+.srf-cab[hidden], .srf-cab-tab[hidden] { display: none; }
+body.is-takeover .srf-cab, body.is-takeover .srf-cab-tab { display: none; }
+
+/* ---- srfmenu 20261120: the start menu, taskbar chips, dock search, view pins, CAB dock and the desk
+   read --srf-m-* / --srf-p-* / --srf-pin-* / --srf-ds-* / --srf-cab-* / --srf-desk-*.
+   :root holds the Surface's own look (unchanged); under a skin they map to --dex-role-*
+   (docs\SHADE_SPEC.md "The Surface"), so one pack file dresses them. ---- */
+:root {
+  /* desk */
+  --srf-desk: var(--srf-paper);
+  --srf-desk-image: none;
+  --srf-desk-grid: var(--srf-grid);
+  --srf-desk-grid-major: var(--srf-grid-major);
+  /* start menu */
+  --srf-m-bg: linear-gradient(180deg, var(--dex-panel-hi), var(--dex-panel) 40%);
+  --srf-m-ink: var(--dex-ink);
+  --srf-m-mute: var(--dex-mute);
+  --srf-m-edge: var(--dex-cap-rule);
+  --srf-m-radius: 14px;
+  --srf-m-shadow: var(--dex-menu-shadow);
+  --srf-m-font: var(--dex-font);
+  --srf-m-label-font: var(--dex-font);
+  --srf-m-sep: var(--dex-menu-sep);
+  --srf-m-hover: transparent;
+  --srf-m-scroll: #4a5a88 transparent;
+  --srf-m-thumb-radius: 4px;
+  --srf-m-glow: 8px;
+  --srf-m-field: var(--dex-well);
+  --srf-m-field-ink: var(--dex-ink);
+  --srf-m-field-edge: var(--dex-ghost-rule);
+  --srf-m-field-radius: 999px;
+  --srf-m-field-bevel: none;
+  --srf-m-field-focus: var(--dex-accent-a55);
+  --srf-m-field-ring: 0 0 0 3px var(--dex-accent-a16);
+  --srf-m-data-mix: 100%;
+  --srf-m-card: var(--bm-tile-bg);
+  --srf-m-card-image: none;
+  --srf-m-card-ink: var(--bm-tile-ink);
+  --srf-m-card-edge: transparent;
+  --srf-m-card-edge-mix: 28%;
+  --srf-m-card-wash: 22%;
+  --srf-m-card-radius: 12px;
+  --srf-m-card-shadow: 0 0 0 transparent;
+  --srf-m-card-flag: 0px;
+  --srf-m-lift: 0 6px 18px rgba(0, 0, 0, .4);
+  --srf-m-ring-w: 1px;
+  --srf-m-glow-hover: 16px;
+  --srf-m-glow-mix: 35%;
+  --srf-m-ico-ink: var(--bm-mono-ink);
+  --srf-m-ico-font: var(--dex-font);
+  --srf-m-ico-radius: 9px;
+  --srf-m-ico-radius-sm: 6px;
+  --srf-m-ico-shadow: var(--dex-chip-shadow);
+  --srf-m-chip-bg: var(--dex-well);
+  --srf-m-chip-wash: 18%;
+  --srf-m-chip-mix: 100%;
+  --srf-m-chip-radius: 5px;
+  --srf-m-chip-font: var(--dex-font-chip);
+  --srf-m-row-radius: 7px;
+  --srf-m-row-wash: 18%;
+  --srf-m-foot: var(--dex-strip);
+  --srf-m-foot-edge: var(--dex-strip-rule);
+  --srf-m-foot-ink: var(--dex-strip-soft);
+  --srf-m-foot-font: var(--dex-font);
+  --srf-m-foot-radius: 8px;
+  --srf-m-foot-hover: var(--dex-hover);
+  --srf-m-foot-hover-ink: var(--dex-ink);
+  /* taskbar chips */
+  --srf-p-bg: var(--dex-paper-deep-a90);
+  --srf-p-ink: var(--srf-ink);
+  --srf-p-edge: transparent;
+  --srf-p-radius: 8px;
+  --srf-p-font: var(--srf-font);
+  --srf-p-shadow: none;
+  --srf-p-rest: 0.72;
+  --srf-p-pinned: 0.9;
+  --srf-p-code-bg: var(--dex-accent-a16);
+  --srf-p-code-ink: var(--srf-plum);
+  --srf-p-code-font: var(--srf-font);
+  --srf-p-open: var(--dex-panel-hi);
+  --srf-p-open-edge: var(--dex-accent-a45);
+  --srf-p-open-code-bg: var(--dex-accent-a28);
+  --srf-p-open-code-ink: var(--srf-gold-hi);
+  --srf-p-on: var(--srf-gold);
+  --srf-p-on-edge: var(--srf-gold-lo);
+  --srf-p-on-ink: var(--dex-chip-ink);
+  --srf-p-on-shadow: 0 0 0 2px var(--dex-accent-a45), var(--dex-drop-shadow);
+  --srf-p-on-code-bg: var(--dex-cap-bg-a22);
+  --srf-p-on-mark: var(--srf-plum-hi);
+  --srf-p-mark-radius: 2px;
+  --srf-p-min-edge: var(--dex-accent-a45);
+  /* dock search */
+  --srf-ds-bg: var(--srf-cap-bg);
+  --srf-ds-ink: var(--srf-ink);
+  --srf-ds-mute: var(--srf-mute);
+  --srf-ds-edge: var(--srf-cap-rule);
+  --srf-ds-radius: 999px;
+  --srf-ds-bevel: none;
+  /* view pins and the Pin button */
+  --srf-pin-bg: var(--dex-panel-mid);
+  --srf-pin-ink: var(--dex-accent);
+  --srf-pin-mute: var(--srf-mute);
+  --srf-pin-edge: var(--dex-accent-a45);
+  --srf-pin-add-edge: var(--dex-accent-a55);
+  --srf-pin-sep: var(--dex-accent-a28);
+  --srf-pin-radius: 999px;
+  --srf-pin-font: var(--srf-font);
+  --srf-pin-hover: var(--dex-hover);
+  --srf-pin-shadow: none;
+  --srf-pin-on-ring: 0 0 0 1px var(--dex-accent);
+  /* CAB dock and its tab */
+  --srf-cab-shadow: 0 0 18px rgba(0, 0, 0, .35);
+  --srf-cab-bar: var(--dex-cap-bg);
+  --srf-cab-bar-ink: var(--srf-ink);
+  --srf-cab-bar-edge: var(--srf-cap-rule);
+  --srf-cab-chip: #6a8cff;
+  --srf-cab-chip-ink: #fff;
+  --srf-cab-chip-radius: 4px;
+  --srf-cab-chip-font: var(--srf-font-chip);
+  --srf-cab-chip-bevel: none;
+  --srf-cab-btn-radius: 4px;
+  --srf-cab-on: #6a8cff;
+  --srf-cab-tab: #6a8cff;
+  --srf-cab-tab-ink: #fff;
+  --srf-cab-tab-r: 6px;
+  --srf-cab-tab-shadow: none;
+}
+:root[data-dsc-skin] {
+  --srf-desk: var(--dex-role-desk);
+  --srf-desk-image: var(--dex-role-desk-image);
+  --srf-desk-grid: var(--dex-role-desk-grid);
+  --srf-desk-grid-major: var(--dex-role-desk-grid-major);
+  /* start menu = the skin's menu (a pop-up unless the skin says otherwise) */
+  --srf-m-bg: var(--dex-role-menu-image), var(--dex-role-menu);
+  --srf-m-ink: var(--dex-role-menu-ink);
+  --srf-m-mute: var(--dex-role-mute);
+  --srf-m-edge: var(--dex-role-menu-edge);
+  --srf-m-radius: var(--dex-role-menu-radius);
+  --srf-m-shadow: var(--dex-role-menu-shadow);
+  --srf-m-font: var(--dex-role-font);
+  --srf-m-label-font: var(--dex-role-font-label);
+  --srf-m-sep: var(--dex-role-edge-soft);
+  --srf-m-hover: var(--dex-role-hover);
+  --srf-m-scroll: var(--dex-role-edge) transparent;
+  --srf-m-thumb-radius: var(--dex-role-radius-sm);
+  --srf-m-glow: 0px;
+  /* the search = a field */
+  --srf-m-field: var(--dex-role-field);
+  --srf-m-field-ink: var(--dex-role-field-ink);
+  --srf-m-field-edge: var(--dex-role-field-edge);
+  --srf-m-field-radius: var(--dex-role-field-radius);
+  --srf-m-field-bevel: var(--dex-role-field-bevel);
+  --srf-m-field-focus: var(--dex-role-field-focus);
+  --srf-m-field-ring: 0 0 0 2px color-mix(in srgb, var(--dex-role-field-focus) 30%, transparent);
+  /* rom cards = cards; the rom's maker color shows as a top flag and a faint wash */
+  --srf-m-data-mix: var(--dex-role-data-mix);
+  --srf-m-card: var(--dex-role-card);
+  --srf-m-card-image: var(--dex-role-card-image);
+  --srf-m-card-ink: var(--dex-role-card-ink);
+  --srf-m-card-edge: var(--dex-role-card-edge);
+  --srf-m-card-edge-mix: 0%;
+  --srf-m-card-wash: calc(var(--dex-role-data-mix) * 0.12);
+  --srf-m-card-radius: var(--dex-role-card-radius);
+  --srf-m-card-shadow: var(--dex-role-card-shadow);
+  --srf-m-card-flag: 3px;
+  --srf-m-lift: var(--dex-role-shadow);
+  --srf-m-ring-w: 1px;
+  --srf-m-glow-hover: 0px;
+  --srf-m-glow-mix: 0%;
+  --srf-m-ico-ink: var(--dex-role-data-ink);
+  --srf-m-ico-font: var(--dex-role-font-label);
+  --srf-m-ico-radius: var(--dex-role-radius-sm);
+  --srf-m-ico-radius-sm: var(--dex-role-radius-sm);
+  --srf-m-ico-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dex-role-card-edge) 55%, transparent);
+  --srf-m-chip-bg: var(--dex-role-field);
+  --srf-m-chip-wash: 10%;
+  --srf-m-chip-mix: calc(var(--dex-role-data-mix) * 0.5);
+  --srf-m-chip-radius: var(--dex-role-radius-sm);
+  --srf-m-chip-font: var(--dex-role-font-label);
+  --srf-m-row-radius: var(--dex-role-radius-sm);
+  --srf-m-row-wash: 0%;
+  /* the footer = the title bar */
+  --srf-m-foot: var(--dex-role-bar);
+  --srf-m-foot-edge: var(--dex-role-bar-edge);
+  --srf-m-foot-ink: color-mix(in srgb, var(--dex-role-bar-ink) 80%, transparent);
+  --srf-m-foot-font: var(--dex-role-font-label);
+  --srf-m-foot-radius: var(--dex-role-btn-radius);
+  --srf-m-foot-hover: color-mix(in srgb, var(--dex-role-bar-ink) 14%, transparent);
+  --srf-m-foot-hover-ink: var(--dex-role-bar-ink);
+  /* taskbar chips = buttons; the window in front = the primary button */
+  --srf-p-bg: var(--dex-role-btn);
+  --srf-p-ink: var(--dex-role-btn-ink);
+  --srf-p-edge: var(--dex-role-btn-edge);
+  --srf-p-radius: var(--dex-role-btn-radius);
+  --srf-p-font: var(--dex-role-btn-font);
+  --srf-p-shadow: var(--dex-role-btn-bevel);
+  --srf-p-rest: 0.82;
+  --srf-p-pinned: 0.92;
+  --srf-p-code-bg: color-mix(in srgb, var(--dex-role-btn-ink) 7%, transparent);
+  --srf-p-code-ink: var(--dex-role-link);
+  --srf-p-code-font: var(--dex-role-font-label);
+  --srf-p-open: var(--dex-role-btn);
+  --srf-p-open-edge: var(--dex-role-edge);
+  --srf-p-open-code-bg: color-mix(in srgb, var(--dex-role-link) 14%, transparent);
+  --srf-p-open-code-ink: var(--dex-role-link);
+  --srf-p-on: var(--dex-role-btn-primary);
+  --srf-p-on-edge: var(--dex-role-btn-primary-edge);
+  --srf-p-on-ink: var(--dex-role-btn-primary-ink);
+  --srf-p-on-shadow: var(--dex-role-shadow);
+  --srf-p-on-code-bg: color-mix(in srgb, var(--dex-role-btn-primary-ink) 14%, transparent);
+  --srf-p-on-mark: var(--dex-role-select-mark);
+  --srf-p-mark-radius: var(--dex-role-radius-sm);
+  --srf-p-min-edge: var(--dex-role-btn-edge);
+  /* dock search = a field */
+  --srf-ds-bg: var(--dex-role-field);
+  --srf-ds-ink: var(--dex-role-field-ink);
+  --srf-ds-mute: var(--dex-role-faint);
+  --srf-ds-edge: var(--dex-role-field-edge);
+  --srf-ds-radius: var(--dex-role-field-radius);
+  --srf-ds-bevel: var(--dex-role-field-bevel);
+  /* view pins and Pin = buttons */
+  --srf-pin-bg: var(--dex-role-btn);
+  --srf-pin-ink: var(--dex-role-btn-ink);
+  --srf-pin-mute: var(--dex-role-mute);
+  --srf-pin-edge: var(--dex-role-btn-edge);
+  --srf-pin-add-edge: var(--dex-role-btn-edge);
+  --srf-pin-sep: var(--dex-role-btn-edge);
+  --srf-pin-radius: var(--dex-role-btn-radius);
+  --srf-pin-font: var(--dex-role-font-label);
+  --srf-pin-hover: var(--dex-role-btn-hover);
+  --srf-pin-shadow: var(--dex-role-btn-bevel);
+  --srf-pin-on-ring: 0 0 0 1px var(--dex-role-select-mark);
+  /* CAB dock: the bar = the title bar, the CAB label and tab = the chip */
+  --srf-cab-shadow: var(--dex-role-pop-shadow);
+  --srf-cab-bar: var(--dex-role-bar);
+  --srf-cab-bar-ink: var(--dex-role-bar-ink);
+  --srf-cab-bar-edge: var(--dex-role-bar-edge);
+  --srf-cab-chip: var(--dex-role-chip);
+  --srf-cab-chip-ink: var(--dex-role-chip-ink);
+  --srf-cab-chip-radius: var(--dex-role-chip-radius);
+  --srf-cab-chip-font: var(--dex-role-font-label);
+  --srf-cab-chip-bevel: 0 0 0 1px var(--dex-role-chip-edge);
+  --srf-cab-btn-radius: var(--dex-role-cap-btn-radius);
+  --srf-cab-on: var(--dex-role-select-mark);
+  --srf-cab-tab: var(--dex-role-chip);
+  --srf-cab-tab-ink: var(--dex-role-chip-ink);
+  --srf-cab-tab-r: var(--dex-role-chip-radius);
+  --srf-cab-tab-shadow: 0 0 0 1px var(--dex-role-chip-edge), var(--dex-role-shadow);
+  /* rom maker colors and tile inks: data, read through the role mix above */
+  --bm-tile-bg: var(--dex-role-card);
+  --bm-tile-ink: var(--dex-role-card-ink);
+  --bm-mono-ink: var(--dex-role-data-ink);
+}
+/* Settings > Plain grid: the plain grid desk every skin had before srfmenu (paper + grid lines), under any skin
+   (a Surface UI preference kept in this window's localStorage, cc.srf.plaingrid) */
+:root[data-dsc-skin][data-srf-grid="plain"] {
+  --srf-desk: var(--srf-paper);
+  --srf-desk-image: none;
+  --srf-desk-grid: var(--srf-grid);
+  --srf-desk-grid-major: var(--srf-grid-major);
+}
+
+
+/* ipadzoom 20261121: the desk owns pinch / pan; Safari must not page-zoom over it.
+   Inputs and dialogs keep normal touch so fields still scroll and type. */
+html, body {
+  touch-action: none;
+  overscroll-behavior: none;
+}
+dialog, input, textarea, select, [contenteditable], .bm, .srf-drop, .srf-dock-pills, #dockList {
+  touch-action: manipulation;
+}
+
+/* finger-sized desk zoom controls on a coarse pointer (iPad) */
+@media (pointer: coarse), (hover: none) {
+  .srf-dock-zbtn {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    font-size: 22px;
+  }
+  .srf-dock-zbtn svg {
+    width: 18px;
+    height: 18px;
+  }
+  .srf-dock-pct {
+    min-width: 52px;
+    min-height: 44px;
+    font-size: 16px;
+    padding: 0 8px;
+  }
+  .srf-dock-right input[type=range] {
+    width: 160px;
+    height: 44px;
+  }
+  .srf-zoom-reset {
+    min-width: 44px;
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    padding: 0 10px;
+  }
+  .srf-dock { min-height: 52px; }
+}
+
+/* mindset veil: one calm veil over the whole Surface while a mindset switch reloads every rom (mindset-veil.js).
+   The color is the mindset's own (--srf-veil-bg) or, when it has none, the skin's desk color. The fade is
+   decoration: srf-veil-failsafe lifts it by itself at 5s even if no script is left running. */
+html.srf-veiling::after {
+  content: "";
+  position: fixed; inset: 0; z-index: 2147483000;
+  background-color: var(--srf-veil-bg, var(--srf-desk, #12151e));
+  transition: background-color .3s ease;
+  animation: srf-veil-in .22s ease-out both, srf-veil-failsafe .01s 5s forwards;
+}
+html.srf-veiling.srf-veil-arrived::after { animation: srf-veil-failsafe .01s 5s forwards; }
+html.srf-veiling.srf-veil-out::after { animation: srf-veil-out .3s ease-in both; pointer-events: none; }
+@keyframes srf-veil-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes srf-veil-out { from { opacity: 1; } to { opacity: 0; visibility: hidden; } }
+@keyframes srf-veil-failsafe { to { opacity: 0; visibility: hidden; pointer-events: none; } }
+@media (prefers-reduced-motion: reduce) {
+  html.srf-veiling::after,
+  html.srf-veiling.srf-veil-arrived::after { animation: srf-veil-failsafe .01s 5s forwards; transition: none; }
+  html.srf-veiling.srf-veil-out::after { animation: none; opacity: 0; visibility: hidden; }
+}
+
+/* sleep-fix: the way out of full screen (only shown while full screen) */
+.srf-fs-exit { font-size: 11px; letter-spacing: .04em; color: inherit; opacity: .6; padding: 0 6px; cursor: pointer; user-select: none; white-space: nowrap; }
+.srf-fs-exit:hover, .srf-fs-exit:focus-visible { opacity: 1; }
+.srf-fs-exit[hidden] { display: none; }
+
+/* sleep-fix: "Surface stopped" screen (srf-down.js) covers the desk until Surface is back */
+.srf-down { position: fixed; inset: 0; z-index: 2147483000; display: flex; align-items: center; justify-content: center;
+  background: color-mix(in srgb, var(--dex-paper, #12151e) 92%, transparent); color: var(--dex-ink, #e4e8f0); }
+.srf-down-card { max-width: 460px; margin: 16px; padding: 22px 24px; border-radius: var(--dex-radius, 10px);
+  background: var(--dex-panel, #12151e); border: 1px solid var(--dex-strip-rule, rgba(120, 140, 200, .35)); box-shadow: 0 12px 40px rgba(0, 0, 0, .45); }
+.srf-down-title { margin: 0 0 8px; font-size: 18px; font-weight: 600; }
+.srf-down-body { margin: 0 0 10px; font-size: 14px; line-height: 1.45; }
+.srf-down-msg { margin: 0 0 16px; font-size: 13px; line-height: 1.45; color: var(--dex-mute, #8b93a7); }
+.srf-down-row { display: flex; gap: 8px; }
+.srf-down-restart { font: inherit; font-size: 14px; padding: 7px 16px; border-radius: 6px; cursor: pointer;
+  border: 1px solid var(--dex-accent, #6a8cff); background: var(--dex-accent, #6a8cff); color: #fff; }
+.srf-down-restart:disabled { opacity: .55; cursor: default; }

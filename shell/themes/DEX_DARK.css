@@ -1,0 +1,82 @@
+/* DEX_DARK — shared look set for the sharp dark Deck Host wrapper + matching desk.
+   Later skins swap this file (or override :root). Caption.js colors should stay in sync. */
+:root,
+[data-theme="DEX_DARK"] {
+  --dex-theme: "DEX_DARK";
+
+  /* wrapper / caption (Deck Host) */
+  --dex-cap-h: 36px;
+  --dex-cap-bg: #0a0c12;
+  --dex-cap-ink: #d8dee8;
+  --dex-cap-rule: rgba(120, 140, 200, 0.35);
+  --dex-cap-gem: linear-gradient(135deg, #6a8cff, #a070ff);
+  --dex-cap-close: #c42b1c;
+  --dex-panel: #12151e;
+  --dex-panel-hi: #1c2030;
+  --dex-hover: rgba(106, 140, 255, 0.18);
+
+  /* desk surface — dark twin of the cream prototype */
+  --dex-strip: #0a0c12;
+  --dex-strip-ink: #d8dee8;
+  --dex-strip-rule: rgba(120, 140, 200, 0.35);
+  --dex-paper: #12151e;
+  --dex-paper-deep: #1a1e2a;
+  --dex-grid: rgba(106, 140, 255, 0.08);
+  --dex-grid-major: rgba(106, 140, 255, 0.16);
+  --dex-ink: #e4e8f0;
+  --dex-mute: #8b93a7;
+  --dex-accent: #6a8cff;
+  --dex-accent-hi: #a070ff;
+  --dex-accent-lo: #4a6ad4;
+  --dex-warm: #6bbf7a;
+  --dex-radius: 10px;
+  --dex-strip-h: 40px;
+  --dex-font: "Segoe UI", system-ui, sans-serif;
+  --dex-font-chip: "Special Elite", "Courier New", monospace;
+  --dex-win-shadow: 0 10px 34px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.35);
+  --dex-chip-ink: #0a0c12;
+
+  /* scrollbars - default pack, matches the wrapper */
+  --dex-scroll-size: 8px;
+  --dex-scroll-track: #0a0c12;
+  --dex-scroll-rule: rgba(120, 140, 200, 0.18);
+  --dex-scroll-thumb: linear-gradient(180deg, #4a5a88 0%, #2a3458 100%);
+  --dex-scroll-thumb-edge: #1a2038;
+  --dex-scroll-thumb-hover: linear-gradient(180deg, #6a8cff 0%, #3a4a88 100%);
+
+  /* bridge: rom-surface still speaks --srf-* */
+  --srf-strip: var(--dex-strip);
+  --srf-strip-ink: var(--dex-strip-ink);
+  --srf-strip-rule: var(--dex-strip-rule);
+  --srf-paper: var(--dex-paper);
+  --srf-paper-deep: var(--dex-paper-deep);
+  --srf-grid: var(--dex-grid);
+  --srf-grid-major: var(--dex-grid-major);
+  --srf-ink: var(--dex-ink);
+  --srf-mute: var(--dex-mute);
+  --srf-gold: var(--dex-accent);
+  --srf-gold-hi: var(--dex-accent-hi);
+  --srf-gold-lo: var(--dex-accent-lo);
+  --srf-plum: var(--dex-accent);
+  --srf-plum-hi: var(--dex-accent-hi);
+  --srf-radius: var(--dex-radius);
+  --srf-strip-h: var(--dex-strip-h);
+  --srf-font: var(--dex-font);
+  --srf-font-chip: var(--dex-font-chip);
+  --srf-cap-h: var(--dex-cap-h);
+  --srf-cap-bg: var(--dex-cap-bg);
+  --srf-cap-ink: var(--dex-cap-ink);
+  --srf-cap-rule: var(--dex-cap-rule);
+  --srf-cap-gem: var(--dex-cap-gem);
+  --srf-cap-close: var(--dex-cap-close);
+  --srf-win-shadow: var(--dex-win-shadow);
+}
+
+/* DEX_DARK scrollbars - bare selectors (low specificity) so a rom's own scrollbar styles still win */
+::-webkit-scrollbar { width: var(--dex-scroll-size); height: var(--dex-scroll-size); }
+::-webkit-scrollbar-track { background: var(--dex-scroll-track); }
+::-webkit-scrollbar-track:vertical { border-left: 1px solid var(--dex-scroll-rule); }
+::-webkit-scrollbar-track:horizontal { border-top: 1px solid var(--dex-scroll-rule); }
+::-webkit-scrollbar-thumb { background: var(--dex-scroll-thumb); border: 1px solid var(--dex-scroll-thumb-edge); border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: var(--dex-scroll-thumb-hover); }
+::-webkit-scrollbar-corner { background: var(--dex-scroll-track); }

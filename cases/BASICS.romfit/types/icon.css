@@ -1,0 +1,55 @@
+/* icon · phone-app style: rounded square, maker-color rim, a simple glyph, name under it.
+ * Looks set --rf-icon-bg; case_tint recolors the face. Rim comes from the rom's maker. */
+.rf-case.shell-icon {
+  --rf-rim: #8a93a6;
+  --rf-icon-fill: var(--rf-tint, var(--rf-icon-bg, #262a33));
+}
+.rf-case.shell-icon[data-maker="bb"] { --rf-rim: #d23a3a; }
+.rf-case.shell-icon[data-maker="cc"] { --rf-rim: var(--dex-accent, #4a8cff); }
+.rf-case.shell-icon[data-maker="edde"] { --rf-rim: #e09a2a; }
+.rf-case.shell-icon[data-maker="elle"] { --rf-rim: #3fb47a; }
+.rf-case.shell-icon[data-maker="emme"] { --rf-rim: #e36bb0; }
+.rf-case.shell-icon[data-maker="kronos"] { --rf-rim: #e6c23a; }
+.rf-case.shell-icon[data-maker="mira"] { --rf-rim: #2ec4c4; }
+.rf-case.shell-icon[data-maker="vox"] { --rf-rim: #9a6be3; }
+
+.rf-case.shell-icon .rf-body,
+.rf-case.shell-icon .rf-glyph {
+  left: 12%;
+  right: 12%;
+  top: 4%;
+  aspect-ratio: 1;
+  border-radius: 23%;
+}
+.rf-case.shell-icon .rf-body {
+  border: 4cqw solid var(--rf-rim);
+  background-color: var(--rf-icon-fill);
+  box-shadow: 0 2cqw 4cqw rgba(0, 0, 0, 0.4);
+}
+.rf-case.shell-icon .rf-glyph {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2;
+  font-size: 34cqw;
+  font-weight: 800;
+  line-height: 1;
+  color: #f4f6fa;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 54%;
+}
+.rf-case.shell-icon .rf-label {
+  font-size: 8cqw;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+.rf-case.shell-icon.is-warm .rf-body {
+  outline: none;
+  box-shadow: 0 2cqw 4cqw rgba(0, 0, 0, 0.4), 0 0 3cqw color-mix(in srgb, var(--rf-rim) 70%, transparent);
+}
+/* decay on an icon (when set): the glyph fades with the face */
+.rf-case.shell-icon.rf-decay.rf-stage-wilt .rf-glyph { opacity: 0.85; }
+.rf-case.shell-icon.rf-decay.rf-stage-dry .rf-glyph { opacity: 0.7; }
+.rf-case.shell-icon.rf-decay.rf-stage-dormant .rf-glyph { opacity: 0.55; }

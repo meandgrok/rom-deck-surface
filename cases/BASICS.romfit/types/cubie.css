@@ -1,0 +1,68 @@
+/* cubie · a little vinyl block with a face. Looks set --rf-look-plastic; case_tint wins. */
+.rf-case.shell-cubie {
+  --rf-plastic: var(--rf-tint, var(--rf-look-plastic, #efc9a4));
+  --rf-face: #1d1a22;
+}
+.rf-case.shell-cubie .rf-body {
+  left: 13%;
+  right: 13%;
+  top: 6%;
+  height: 66%;
+  border-radius: 22%;
+  background: linear-gradient(155deg,
+    color-mix(in srgb, var(--rf-plastic) 62%, #fff) 0%,
+    var(--rf-plastic) 42%,
+    color-mix(in srgb, var(--rf-plastic) 78%, #000) 100%);
+  box-shadow:
+    0 4.5cqw 0 color-mix(in srgb, var(--rf-plastic) 55%, #000),
+    0 7cqw 6cqw rgba(0, 0, 0, 0.35),
+    inset 0 0 0 0.7cqw rgba(255, 255, 255, 0.16);
+}
+.rf-case.shell-cubie .rf-a1,
+.rf-case.shell-cubie .rf-a2 {
+  top: 30%;
+  width: 8cqw;
+  height: 10cqw;
+  border-radius: 50%;
+  background: var(--rf-face);
+  box-shadow: inset 1.6cqw -1.6cqw 0 -0.6cqw rgba(255, 255, 255, 0.85);
+}
+.rf-case.shell-cubie .rf-a1 { left: 32%; }
+.rf-case.shell-cubie .rf-a2 { right: 32%; }
+.rf-case.shell-cubie .rf-a3 {
+  top: 45%;
+  left: calc(50% - 7cqw);
+  width: 14cqw;
+  height: 7cqw;
+  border: 1.6cqw solid var(--rf-face);
+  border-top: none;
+  border-radius: 0 0 14cqw 14cqw;
+}
+.rf-case.shell-cubie .rf-art::before,
+.rf-case.shell-cubie .rf-art::after {
+  content: "";
+  position: absolute;
+  top: 44%;
+  width: 10cqw;
+  height: 5cqw;
+  border-radius: 50%;
+  background: rgba(255, 120, 150, 0.45);
+}
+.rf-case.shell-cubie .rf-art::before { left: 22%; }
+.rf-case.shell-cubie .rf-art::after { right: 22%; }
+.rf-case.shell-cubie.is-warm .rf-a1,
+.rf-case.shell-cubie.is-warm .rf-a2 {
+  box-shadow: inset 1.6cqw -1.6cqw 0 -0.6cqw #fff, 0 0 2cqw var(--dex-accent, #4a8cff);
+}
+/* decay on a cubie: sleepy eyes as it gathers dust */
+.rf-case.shell-cubie.rf-decay.rf-stage-wilt .rf-a1,
+.rf-case.shell-cubie.rf-decay.rf-stage-wilt .rf-a2 { height: 6cqw; top: 32%; }
+.rf-case.shell-cubie.rf-decay.rf-stage-dry .rf-a1,
+.rf-case.shell-cubie.rf-decay.rf-stage-dry .rf-a2,
+.rf-case.shell-cubie.rf-decay.rf-stage-dormant .rf-a1,
+.rf-case.shell-cubie.rf-decay.rf-stage-dormant .rf-a2 {
+  top: 34%;
+  height: 1.6cqw;
+  border-radius: 2cqw;
+  box-shadow: none;
+}

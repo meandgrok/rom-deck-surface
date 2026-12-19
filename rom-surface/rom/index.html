@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en" data-theme="DEX_DARK">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>ROM Surface Desk · cc.srf</title>
+<script>
+/* cover-off 20261121: drop any leftover mindset-cover seed; do not paint a veil */
+(function () {
+  try { sessionStorage.removeItem("cc.srf.mindset-cover"); } catch (e) {}
+  try { document.documentElement.style.background = ""; } catch (e2) {}
+})();
+</script>
+<script src="mindset-veil.js?v=20261209-veil"></script>
+<link rel="stylesheet" href="app.css?v=20261213-cabhead">
+<link rel="stylesheet" href="fragments.css?v=20261024-frag2">
+<link rel="stylesheet" href="profiles.css?v=20261209-polish1">
+<link rel="stylesheet" href="deskstyle.css?v=20261112-dstyle">
+<script src="/skins/dsc-load.js?v=10" data-rom="cc.srf" data-pick></script>
+</head>
+<body>
+<header class="srf-strip" data-deck-chrome>
+  <span class="srf-chip" id="osChip" role="button" tabindex="0" aria-haspopup="true"></span>
+  <span class="srf-whisper" id="whisper"></span>
+  <span class="srf-spacer"></span>
+  <span class="srf-zoom-reset" id="resetView" role="button" tabindex="0" title="reset view">100%</span>
+</header>
+<main class="srf-viewport" id="viewport">
+  <div class="srf-world" id="world"></div>
+  <div class="srf-hello" id="hello">
+    <p class="srf-hello-big">THE BLANK SPACE</p>
+    <p>launch a rom to begin</p>
+  </div>
+  <div class="srf-pins" id="camPins">
+    <div id="camPinList"></div>
+    <button type="button" class="srf-pin-add" id="camPinAdd" title="Remember this view">Pin</button>
+  </div>
+</main>
+<aside class="srf-cab" id="cabdock" hidden>
+  <div class="srf-cab-bar">
+    <span class="srf-cab-chip">CAB</span>
+    <span class="srf-cab-title" id="cabTitle" title=""></span>
+    <button type="button" id="cabLeft" title="Dock on the left edge">&#9703;</button>
+    <button type="button" id="cabRight" title="Dock on the right edge">&#9704;</button>
+    <button type="button" id="cabPop" title="Pop the cabinet out into its own window">&#8599; Pop out</button>
+    <button type="button" id="cabHide" title="Minimize to the CAB tab">&#8211;</button>
+  </div>
+  <iframe title="cc.cab" allow="clipboard-read; clipboard-write"></iframe>
+</aside>
+<button type="button" class="srf-cab-tab" id="cabtab" title="Open the cabinet writer" hidden>CAB</button>
+<footer class="srf-dock" id="dock">
+  <div class="srf-dock-left">
+    <!-- start-icon 20261121: cleaned skb-261121b8208ab0 sketch (rom/icons/start-sketch.svg).
+         To restore the three-line hamburger, replace the svg with <span></span><span></span><span></span>
+         and uncomment the old .srf-dock-burger span rule in app.css. -->
+    <button type="button" class="srf-dock-burger" id="dockBurger" title="menu" aria-haspopup="true" aria-expanded="false">
+      <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="307.48 115.88 218.94 247.50" fill="none">
+        <!-- Cleaned copy of skb-261121b8208ab0 Untitled-themed export for the Surface start button.
+             Paper background and theme colors removed; strokes use currentColor so the icon
+             follows the skin ink/accent. Do not confuse with the original export (left untouched).
+             Stroke widths are non-scaling so the wireframe stays visible at 30px. -->
+        <path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" d="M 414.98 127.85 L 323.39 285.42"/>
+        <path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" d="M 415.96 126.86 L 514.45 285.42"/>
+        <path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" d="M 324.37 286.41 L 512.48 284.44"/>
+        <path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" d="M 319.45 187.92 L 513.46 190.88"/>
+        <path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" d="M 514.45 190.88 L 418.92 351.41"/>
+        <path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" d="M 417.93 353.38 L 318.46 190.88"/>
+        <path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" d="M 323.39 189.89 L 414.98 237.16"/>
+        <path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" d="M 511.49 191.86 L 418.92 239.13"/>
+        <path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" d="M 416.95 351.41 L 416.95 238.15"/>
+        <path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" stroke-opacity="0.45" d="M 415.96 134.74 L 417.93 238.15"/>
+        <path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" stroke-opacity="0.45" d="M 326.34 286.41 L 416.95 240.12"/>
+        <path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" stroke-opacity="0.45" d="M 512.48 284.44 L 418.92 240.12"/>
+        <path fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" stroke-opacity="0.45" d="M 317.48 190.88 L 416.95 125.88"/>
+        <path fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" stroke-opacity="0.45" d="M 512.48 192.85 L 414.98 127.85"/>
+        <path fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" stroke-opacity="0.45" d="M 421.87 352.39 L 514.45 285.42"/>
+        <path fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" stroke-opacity="0.45" d="M 516.42 191.86 L 516.42 285.42"/>
+        <path fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" stroke-opacity="0.45" d="M 323.39 287.39 L 416.95 352.39"/>
+        <path fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" stroke-opacity="0.45" d="M 319.45 188.91 L 322.4 285.42"/>
+      </svg>
+    </button>
+<button type="button" class="srf-dock-grok" id="dockGrok" title="GrokXOI" aria-label="GrokXOI"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.5 6.2A8 8 0 1 0 19.6 15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M5 20L20 4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+    <button type="button" class="srf-dock-grok srf-dock-find" id="dockFind" title="FIND · search everything" aria-label="FIND"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15.5 15.5L21 21" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+    <button type="button" class="srf-dock-grok srf-dock-mic" id="dockMic" title="Dictate into the front window (click to start, click to stop)" aria-label="Dictate" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+    <div class="bm" id="dockMenu" hidden>
+      <label class="bm-search"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg><input type="search" id="bmSearch" placeholder="find a rom" spellcheck="false" autocomplete="off"></label>
+      <div class="bm-body" id="dockList"></div>
+      <div class="bm-foot">
+        <button type="button" data-act="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>Settings</button>
+        <button type="button" data-act="skins"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a9 9 0 1 0 0 18c1.5 0 2-1 2-2s-1-1.5-1-2.5S14 15 15 15h2a4 4 0 0 0 4-4c0-4.4-4-8-9-8z"/><circle cx="7.5" cy="11" r="1"/><circle cx="11" cy="7" r="1"/><circle cx="15.5" cy="8" r="1"/></svg>Skins</button>
+        <button type="button" data-act="reload"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg>Reload</button>
+        <button type="button" data-act="rom"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 3v5h6V3M9 17h6"/></svg>Load cart</button>
+        <button type="button" data-act="dev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Dev folder</button>
+      </div>
+    </div>
+    <label class="srf-dock-search"><span aria-hidden="true">⌕</span><input type="search" id="dockSearch" placeholder="find a rom" spellcheck="false" autocomplete="off"></label>
+  </div>
+  <div class="srf-dock-pills" id="dockPills"></div>
+  <div class="srf-dock-right">
+    <button type="button" class="srf-dock-pct" id="dockUpdate" style="display:none" title="Update: pull the newest Surface and rom code (your data stays), then restart Surface">Update</button>
+    <button type="button" class="srf-dock-pct" id="dockGrokBot" style="display:none" title="Grok Bot: bring it to the front (starts it if closed)">Grok</button>
+    <button type="button" class="srf-dock-zbtn" id="dockGather" title="Gather open roms here" aria-label="Gather open roms here">
+      <svg viewBox="0 0 24 24" aria-hidden="true" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
+        <rect x="3" y="3" width="7" height="7" rx="1.2"/>
+        <rect x="14" y="3" width="7" height="7" rx="1.2"/>
+        <rect x="3" y="14" width="7" height="7" rx="1.2"/>
+        <rect x="14" y="14" width="7" height="7" rx="1.2"/>
+      </svg>
+    </button>
+    <button type="button" class="srf-dock-zbtn" id="dockZoomOut" title="zoom out">−</button>
+    <input type="range" id="dockZoom" min="0" max="1000" step="1" title="desk zoom">
+    <button type="button" class="srf-dock-zbtn" id="dockZoomIn" title="zoom in">+</button>
+    <button type="button" class="srf-dock-pct" id="dockPct" title="desk zoom · click for 100% · Shift+scroll to zoom the desk, pinch or Ctrl+scroll over a window to scale it, two-finger scroll to pan">100%</button>
+    <span class="srf-dock-clock" id="dockClock"></span>
+  </div>
+</footer>
+<dialog class="srf-ask" id="ask">
+  <form method="dialog">
+    <p class="srf-ask-title" id="askTitle">path</p>
+    <input type="text" id="askPath" spellcheck="false" placeholder="Folder path…">
+    <p class="srf-ask-note" id="askNote"></p>
+    <div class="srf-ask-row">
+      <button value="cancel" class="srf-ghost">cancel</button>
+      <button value="ok" class="srf-keep" id="askOk">ok</button>
+    </div>
+  </form>
+</dialog>
+<dialog class="srf-ask srf-settings" id="settings">
+  <form method="dialog">
+    <p class="srf-ask-title">Surface</p>
+    <label class="srf-set">
+      <input type="checkbox" id="setEdge">
+      <span><b>Edge scroll</b><small>Dragging a window into the edge pushes the desk.</small></span>
+    </label>
+    <label class="srf-set">
+      <input type="checkbox" id="setPlainGrid">
+      <span><b>Plain grid</b><small>Show the plain grid desk under every skin instead of the skin's own desk.</small></span>
+    </label>
+    <div class="srf-set">
+      <button type="button" class="srf-ghost" id="setDeskStyle">Edit desk style&hellip;</button>
+      <span><small>Colors, fonts and background for this mindset.</small></span>
+    </div>
+    <div class="srf-ask-row">
+      <button value="cancel" class="srf-keep">Done</button>
+    </div>
+  </form>
+</dialog>
+<dialog class="srf-ask srf-skins" id="skins">
+  <form method="dialog">
+    <p class="srf-ask-title">Skins</p>
+    <div class="srf-skin-list" id="skinList"></div>
+    <p class="srf-ask-note" id="skinNote"></p>
+    <div class="srf-ask-row">
+      <button type="button" class="srf-ghost" id="skinInstall" title="Install a .dsc skin package">Install .dsc…</button>
+      <button value="cancel" class="srf-keep">Done</button>
+    </div>
+  </form>
+</dialog>
+<script src="win-veil.js?v=20261121-winveil"></script>
+<script src="srf-down.js?v=20261210-sleepfix"></script>
+<script src="app.js?v=20261213-cabhead"></script>
+<script src="fragments.js?v=20261209-ctxmenus"></script>
+<script src="profiles.js?v=20261209-polish1"></script>
+<link rel="stylesheet" href="/mypi/libs/colorpick/colorpick.css">
+<script src="/mypi/libs/colorpick/colorpick.js"></script>
+<script src="deskstyle.js?v=20261122-savekeys"></script>
+</body>
+</html>

@@ -1,0 +1,24 @@
+{
+  "code": "cc.cls",
+  "name": "CLASSIC",
+  "maker": "cc",
+  "version": 1,
+  "about": "The two cartridge cases every rom wore first: classicboi (NES gray) and julie (candy jewel). Tints stay presets or #hex.",
+  "base": "base.css",
+  "types": [
+    { "id": "classicboi", "name": "classicboi", "css": "types/cart.css", "decay_default": false },
+    { "id": "julie", "name": "julie", "css": "types/cart.css", "decay_default": false }
+  ],
+  "tints": [
+    { "id": "red", "swatch": "#c01830" },
+    { "id": "crimson", "swatch": "#7a0018" },
+    { "id": "pink", "swatch": "#d02878" },
+    { "id": "purple", "swatch": "#5a18b8" },
+    { "id": "blue", "swatch": "#1858c8" },
+    { "id": "mint", "swatch": "#189878" },
+    { "id": "amber", "swatch": "#c87810" },
+    { "id": "clear", "swatch": "#6a90b0" },
+    { "id": "smoke", "swatch": "#4a5058" }
+  ],
+  "looks": []
+}

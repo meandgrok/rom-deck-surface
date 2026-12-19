@@ -1,0 +1,38 @@
+# OS / editor
+.obsidian/
+.DS_Store
+Thumbs.db
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+node_modules/
+
+# Build output
+build/
+dist/
+*.exe
+
+# Runtime logs and per-machine settings
+*.log
+*.local
+*.local.yaml
+config.local.json
+
+# Surface runtime data (layouts, tints, local mindsets)
+rom-surface/data/
+rom-launcher/prod/launch_sys/data/
+shell/.webview_profiles/
+
+# User font book
+/fonts/
+
+# ROMs dropped into the drop folder stay local; keep the folder itself
+roms/*
+!roms/.gitkeep
+
+# Runtime account records created by the Surface
+.mypi/users/

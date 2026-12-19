@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ROM Launcher · cc.lch</title>
+  <!-- cart plastic: ONE file with ROM Cat (not a forked copy in app.css) -->
+  <link rel="stylesheet" href="/rom-cart-face.css" />
+  <link rel="stylesheet" href="/app.css" />
+  <script>
+    (function () {
+      try {
+        var id = localStorage.getItem("deck-launcher-shell") || "base";
+        document.documentElement.setAttribute("data-launcher-shell", id);
+        if (id !== "base") {
+          var l = document.createElement("link");
+          l.id = "launcher-shell-dsc";
+          l.rel = "stylesheet";
+          l.href = "/skins/launcher-" + id + ".dsc";
+          document.head.appendChild(l);
+        }
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body class="rl">
+  <header class="rl-chrome" data-deck-chrome data-deck-drag-root data-deck-controls="min,max,close">
+    <span class="rl-chip" data-deck-menu>CC <strong>ROM-ENGINE</strong></span>
+
+
+    <span class="rl-drag" data-deck-drag title="ROM Launcher">cartBAR v2.1</span>
+    <div class="rl-win" data-deck-window-controls></div>
+  </header>
+
+  <div class="rl-hero" data-deck-drag title="drag window">
+    <!-- deep mode: caption hidden — title is the drag handle (REQ-007-CHG01) -->
+    <h1 class="rl-title" data-deck-drag title="drag window · deep mode handle">ROM-E. CARTS</h1>
+    <div class="rl-hero-actions">
+      <button type="button" class="rl-unstick" id="btnInstall" title="Seat a .rom cart onto the shelf">+ ROM</button>
+      <button type="button" class="rl-unstick" id="btnLink" title="Link an unpacked working folder. The files stay where they are.">DEV-LOAD</button>
+      <button type="button" class="rl-unstick" id="btnUnstick" title="Kill stuck ROM server.py / free ports (keeps this launcher)">RESET</button>
+      <button type="button" class="rl-refresh" id="btnRefresh" title="refresh">↻</button>
+    </div>
+  </div>
+
+  <p class="rl-sub" id="sub">loading…</p>
+
+  <main class="rl-grid" id="grid" aria-label=""></main>
+
+  <footer class="rl-foot">
+    <span>CHESTER's IMPORTRIUM</span>
+    <span id="status" aria-live="polite" aria-atomic="true">—</span>
+  </footer>
+
+  <div class="rl-toast" id="toast" aria-live="polite" aria-atomic="true" hidden></div>
+  <script src="/cases/romfit-load.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

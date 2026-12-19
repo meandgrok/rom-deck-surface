@@ -1,0 +1,3 @@
+# Shared-resources pointer for this ROM DECK checkout.
+# root: names the shared-resources folder, relative to this file.
+root: .

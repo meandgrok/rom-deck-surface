@@ -1,0 +1,98 @@
+{
+  "code": "cc.bsc",
+  "name": "BASICS",
+  "maker": "cc",
+  "version": 1,
+  "about": "Starter fits: cubie (vinyl block with a face), flowerpot (wilts when the rom sits unused) and icon (phone-app style, maker rim + glyph).",
+  "base": "base.css",
+  "wilt_days": [
+    3,
+    7,
+    14,
+    30
+  ],
+  "types": [
+    {
+      "id": "cubie",
+      "name": "Cubie",
+      "css": "types/cubie.css",
+      "decay_default": false,
+      "default_look": "vinyl"
+    },
+    {
+      "id": "flowerpot",
+      "name": "Flower pot",
+      "css": "types/flowerpot.css",
+      "decay_default": true,
+      "default_look": "terracotta"
+    },
+    {
+      "id": "icon",
+      "name": "Icon",
+      "css": "types/icon.css",
+      "decay_default": false,
+      "default_look": "glossy",
+      "glyphs": true
+    }
+  ],
+  "looks": [
+    {
+      "id": "vinyl",
+      "type": "cubie",
+      "name": "Vinyl",
+      "css": "looks/cubie-vinyl.css"
+    },
+    {
+      "id": "mint",
+      "type": "cubie",
+      "name": "Mint",
+      "css": "looks/cubie-mint.css"
+    },
+    {
+      "id": "terracotta",
+      "type": "flowerpot",
+      "name": "Terracotta",
+      "css": "looks/pot-terracotta.css"
+    },
+    {
+      "id": "glazed",
+      "type": "flowerpot",
+      "name": "Glazed blue",
+      "css": "looks/pot-glazed.css"
+    },
+    {
+      "id": "glossy",
+      "type": "icon",
+      "name": "Glossy",
+      "css": "looks/icon-glossy.css"
+    },
+    {
+      "id": "flat",
+      "type": "icon",
+      "name": "Flat",
+      "css": "looks/icon-flat.css"
+    }
+  ],
+  "glyphs": {
+    "bb.grm": "glyphs/bb.grm.svg",
+    "bb.gtd": "glyphs/bb.gtd.svg",
+    "bb.rqp": "glyphs/bb.rqp.svg",
+    "cc-cht": "glyphs/cc-cht.svg",
+    "cc-clr": "glyphs/cc-clr.svg",
+    "rom-cat": "glyphs/rom-cat.svg",
+    "cc.tfc": "glyphs/cc.tfc.svg",
+    "rom-surface": "glyphs/rom-surface.svg",
+    "iox": "glyphs/iox.svg",
+    "arch-i-tech": "glyphs/arch-i-tech.svg",
+    "mem-deck-tech": "glyphs/mem-deck-tech.svg",
+    "ems-tech-bench": "glyphs/ems-tech-bench.svg",
+    "elle-xoi": "glyphs/elle-xoi.svg",
+    "elle.gls": "glyphs/elle.gls.svg",
+    "cc.rdm": "glyphs/cc.rdm.svg",
+    "abujo": "glyphs/abujo.svg",
+    "build-a-book": "glyphs/build-a-book.svg",
+    "iox-social": "glyphs/iox-social.svg",
+    "the-terminal-cross": "glyphs/the-terminal-cross.svg",
+    "world-builder-studio": "glyphs/world-builder-studio.svg"
+  }
+}

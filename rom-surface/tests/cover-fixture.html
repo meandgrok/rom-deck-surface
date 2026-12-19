@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en" data-theme="DEX_DARK">
+<head>
+<meta charset="utf-8">
+<title>cover fixture</title>
+<style>
+#srfMindsetCover { position:fixed; inset:0; z-index:200000; background:#12131a; color:#fff; display:flex; align-items:center; justify-content:center; }
+#srfMindsetCover[hidden] { display:none; }
+#srfMindsetCover.is-out { opacity:0; }
+</style>
+<script>
+window.__coverFixture = { t0: Date.now(), events: [] };
+function fx(msg) {
+  window.__coverFixture.events.push({ t: Date.now() - window.__coverFixture.t0, msg: msg });
+}
+</script>
+</head>
+<body>
+<div id="srfMindsetCover" role="status" aria-busy="true">
+  <div class="srf-cover-card">
+    <div class="srf-cover-spin" aria-hidden="true"></div>
+    <p class="srf-cover-name" id="srfCoverName">Opening desk…</p>
+  </div>
+</div>
+<script src="mindset-cover.js?v=fixture"></script>
+<main>
+  <div id="world"></div>
+</main>
+<script>
+(function () {
+  fx("boot");
+  var late = document.createElement("link");
+  late.rel = "stylesheet";
+  late.id = "dsc-tokens";
+  late.setAttribute("data-dsc-wait", "1");
+  late.href = "late.css?slow=1";
+  late.addEventListener("load", function () {
+    late.removeAttribute("data-dsc-wait");
+    fx("late-css-load");
+    window.__coverFixture.cssLoaded = Date.now() - window.__coverFixture.t0;
+  });
+  setTimeout(function () {
+    document.documentElement.setAttribute("data-dsc-skin", "fixture.skin");
+    document.head.appendChild(late);
+    fx("skin-attr-and-link");
+  }, 50);
+
+  setTimeout(function () {
+    var win = document.createElement("section");
+    win.className = "srf-win";
+    var fr = document.createElement("iframe");
+    fr.src = "blank.html";
+    win.appendChild(fr);
+    document.getElementById("world").appendChild(win);
+    fr.addEventListener("load", function () { fx("iframe-load"); });
+    document.dispatchEvent(new CustomEvent("srf:layout-known", { detail: { expected: 1 } }));
+    document.dispatchEvent(new CustomEvent("srf:layout-ready", { detail: { expected: 1 } }));
+    fx("layout-ready");
+  }, 300);
+
+  var hid = setInterval(function () {
+    var el = document.getElementById("srfMindsetCover");
+    var hidden = !!(el && (el.hidden || el.hasAttribute("hidden")));
+    if (!hidden) return;
+    clearInterval(hid);
+    var t = Date.now() - window.__coverFixture.t0;
+    window.__coverFixture.coverHidden = t;
+    fx("cover-hidden");
+    var payload = {
+      cssLoaded: window.__coverFixture.cssLoaded || null,
+      coverHidden: t,
+      events: window.__coverFixture.events,
+      reason: (window.SRF_MINDSET_COVER && window.SRF_MINDSET_COVER.state && window.SRF_MINDSET_COVER.state.reason) || "",
+      timeline: (window.SRF_MINDSET_COVER && window.SRF_MINDSET_COVER.timeline) ? window.SRF_MINDSET_COVER.timeline() : []
+    };
+    navigator.sendBeacon ? navigator.sendBeacon("/done", JSON.stringify(payload)) : fetch("/done", { method: "POST", body: JSON.stringify(payload), keepalive: true });
+  }, 20);
+  setTimeout(function () {
+    if (window.__coverFixture.coverHidden) return;
+    fx("watchdog");
+    var el = document.getElementById("srfMindsetCover");
+    fetch("/done", { method: "POST", body: JSON.stringify({
+      cssLoaded: window.__coverFixture.cssLoaded || null,
+      coverHidden: null,
+      stillUp: !!(el && !el.hidden),
+      events: window.__coverFixture.events,
+      reason: "watchdog",
+      timeline: (window.SRF_MINDSET_COVER && window.SRF_MINDSET_COVER.timeline) ? window.SRF_MINDSET_COVER.timeline() : []
+    }), keepalive: true });
+  }, 5000);
+})();
+</script>
+</body>
+</html>

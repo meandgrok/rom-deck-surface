@@ -1,0 +1,42 @@
+/* Fragments: small plain-text blocks on the desk (follows the skin's --dex-* tokens) */
+:root {
+  --frag-bg: var(--dex-panel, #12151e);
+  --frag-bar: var(--dex-cap-bg, #0a0c12);
+  --frag-ink: var(--dex-ink, #e4e8f0);
+  --frag-mute: var(--dex-mute, #8b93a7);
+  --frag-rule: var(--dex-cap-rule, rgba(120, 140, 200, 0.35));
+  --frag-pin: var(--dex-accent, #6a8cff);
+  --frag-read-bg: var(--dex-paper-deep, #1a1e2a);
+  --frag-shadow: var(--dex-win-shadow, 0 10px 34px rgba(0, 0, 0, 0.55));
+  --frag-radius: 6px;
+  --frag-font: var(--dex-font, "Segoe UI", system-ui, sans-serif);
+  --frag-font-code: var(--dex-font-chip, "Courier New", monospace);
+  --frag-font-text: Consolas, "Cascadia Mono", "Courier New", monospace;
+}
+.frag {
+  position: absolute; width: 240px; display: flex; flex-direction: column;
+  background: var(--frag-bg); color: var(--frag-ink); border: 1px solid var(--frag-rule);
+  border-radius: var(--frag-radius); box-shadow: var(--frag-shadow); font-family: var(--frag-font); z-index: 5;
+}
+.frag.is-pinned { border-color: var(--frag-pin); }
+.frag-bar {
+  display: flex; align-items: center; gap: 2px; height: 22px; padding: 0 4px 0 7px;
+  background: var(--frag-bar); border-bottom: 1px solid var(--frag-rule);
+  border-radius: var(--frag-radius) var(--frag-radius) 0 0; cursor: grab; user-select: none;
+}
+.frag-code { flex: 1; font: 10px var(--frag-font-code); color: var(--frag-mute); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.frag-btn {
+  border: 0; background: none; color: var(--frag-mute); font: 11px var(--frag-font);
+  padding: 1px 4px; border-radius: 3px; cursor: pointer; line-height: 1;
+}
+.frag-btn:hover { color: var(--frag-ink); background: var(--dex-hover, rgba(106, 140, 255, 0.18)); }
+.frag.is-pinned .frag-pin { color: var(--frag-pin); }
+.frag-edit { display: none; }
+.frag.is-read .frag-edit { display: inline-block; }
+.frag.is-read .frag-save { display: none; }
+.frag-text {
+  min-height: 90px; resize: vertical; margin: 0; padding: 7px 8px; border: 0; outline: 0;
+  background: transparent; color: var(--frag-ink); font: 12px/1.45 var(--frag-font-text);
+  border-radius: 0 0 var(--frag-radius) var(--frag-radius);
+}
+.frag.is-read .frag-text { background: var(--frag-read-bg); cursor: default; }

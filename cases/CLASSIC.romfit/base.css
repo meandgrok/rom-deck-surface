@@ -1,0 +1,37 @@
+/* CLASSIC base · loaded with any fit css: the daily drop and a quiet patina for cart cases.
+ * Cart paint itself is types/cart.css (served as /rom-cart-face.css). */
+
+/* daily roms not watered yet today: a soft drop, not a warning */
+.rf-thirst {
+  position: absolute;
+  top: 3%;
+  right: 5%;
+  z-index: 6;
+  width: 16%;
+  aspect-ratio: 1;
+  box-sizing: border-box;
+  border: 2px solid #8cc4ff;
+  border-radius: 50% 0 50% 50%;
+  background: rgba(140, 196, 255, 0.14);
+  box-shadow: 0 0 4px rgba(140, 196, 255, 0.45);
+  transform: rotate(-45deg);
+  pointer-events: none;
+}
+
+/* decay on carts (only when case_decay is set): fade and dust, never broken-looking */
+.shell-classicboi.rf-decay.rf-stage-droop,
+.shell-julie.rf-decay.rf-stage-droop {
+  filter: saturate(0.9);
+}
+.shell-classicboi.rf-decay.rf-stage-wilt,
+.shell-julie.rf-decay.rf-stage-wilt {
+  filter: saturate(0.75) brightness(0.96);
+}
+.shell-classicboi.rf-decay.rf-stage-dry,
+.shell-julie.rf-decay.rf-stage-dry {
+  filter: saturate(0.6) sepia(0.12) brightness(0.93);
+}
+.shell-classicboi.rf-decay.rf-stage-dormant,
+.shell-julie.rf-decay.rf-stage-dormant {
+  filter: saturate(0.45) sepia(0.2) brightness(0.9);
+}

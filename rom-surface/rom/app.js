@@ -1,0 +1,3181 @@
+/* ROM Surface Desk · cc.srf — infinite canvas + rom windows */
+(function () {
+  "use strict";
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var vp = $("#viewport"), world = $("#world"), hello = $("#hello");
+  var zoomRead = $("#resetView"), whisper = $("#whisper");
+  var Z_MIN = 0.15, Z_MAX = 3, GRID = 32;
+  var view = { x: 60, y: 40, z: 1 };
+  var wins = {};            // id -> {el, x, y, w, h, z, spec}
+  var cabActive = {};       // CAB_FOLLOW 20261120: window id -> last path announced to CAB
+  var activeMindset = "";   // DBX_MINDSET 20261120: current Surface profile id, posted to seated roms
+  var memory = { view: null, windows: {} };
+  var topZ = 1;
+  // multi-monitor: ?view=N = this monitor's own pan/zoom (0 = the main one, kept in layout.json)
+  var VIEW_N = +((/[?&]view=(\d+)/.exec(location.search) || [])[1] || 0);
+  var VIEW_KEY = "cc.srf.view." + VIEW_N;
+  // sync-p2: this window's id (to skip our own echoes) + what the server last holds per item
+  var CLIENT = Math.random().toString(36).slice(2) + Date.now().toString(36);
+  var sentRows = {}, sentDock = "[]", sentSettings = "", sentView = "", gripW = null;
+  // span-p1: one window over every monitor; ?span=x,y,w,h;... = each monitor in page px (first = primary)
+  var SCREENS = (function () {
+    var m = /[?&]span=([\d,;-]+)/.exec(location.search);
+    if (!m) return null;
+    var r = m[1].split(";").map(function (s) { var a = s.split(",").map(Number); return { x: a[0], y: a[1], w: a[2], h: a[3] }; })
+      .filter(function (s) { return s.w > 0 && s.h > 0; });
+    return r.length > 1 ? r : null;
+  })();
+  // groups-p1: titled frames holding roms; members' x/y are inside the frame (unscaled)
+  var groups = {}, sentGroups = {}, sel = {}, GBAR = 30, grpDrag = "";
+  var seekMute = 0;      // >0: do not pan (boot reopen, or sync from another desk window)
+  var pendingSummon = ""; // open this id at the current view centre once it appears
+
+  function api(path, body) {
+    var o = body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+    return fetch(path, o).then(function (r) { return r.json().catch(function () { return { ok: false, error: "bad reply" }; }); });
+  }
+  function say(msg) { whisper.textContent = msg || ""; }
+
+  // ---------- view ----------
+  function paint() {
+    world.style.transform = "translate(" + view.x + "px," + view.y + "px) scale(" + view.z + ")";
+    var g = GRID * view.z, G = g * 4;
+    var dsb = window.__srfDeskBg ? window.__srfDeskBg(view) : null; // deskstyle-p1: this mindset's background
+    vp.classList.toggle("has-ds-bg", !!dsb); // srfmenu: her desk style background hides the skin's desk texture
+    if (dsb) {
+      vp.style.backgroundImage = dsb.image; vp.style.backgroundSize = dsb.size; vp.style.backgroundPosition = dsb.position;
+    } else {
+    vp.style.backgroundImage =
+      "linear-gradient(var(--srf-desk-grid-major) 1px, transparent 1px)," +
+      "linear-gradient(90deg, var(--srf-desk-grid-major) 1px, transparent 1px)," +
+      "linear-gradient(var(--srf-desk-grid) 1px, transparent 1px)," +
+      "linear-gradient(90deg, var(--srf-desk-grid) 1px, transparent 1px)";
+    vp.style.backgroundSize = G + "px " + G + "px," + G + "px " + G + "px," + g + "px " + g + "px," + g + "px " + g + "px";
+    var p = view.x + "px " + view.y + "px";
+    vp.style.backgroundPosition = [p, p, p, p].join(",");
+    }
+    if (zoomRead) zoomRead.textContent = Math.round(view.z * 100) + "%";
+    if (window.__dockZoom) window.__dockZoom();
+    if (window.__markCamPins) window.__markCamPins();
+    Object.keys(wins).forEach(function (k) { var w = wins[k]; if (w.max) fitMax(w); else place(w); });
+    hello.hidden = Object.keys(wins).length > 0;
+  }
+  window.__srfRepaint = function () { paint(); };
+  function zoomAt(cx, cy, nz) {
+    nz = Math.max(Z_MIN, Math.min(Z_MAX, nz));
+    var wx = (cx - view.x) / view.z, wy = (cy - view.y) / view.z;
+    view.z = nz; view.x = cx - wx * nz; view.y = cy - wy * nz;
+    paint(); remember();
+  }
+  function toggleDeskFullscreen() {
+    if (SCREENS) return "span"; // already covering every monitor
+    var host = window.pywebview && window.pywebview.api;
+    if (host && typeof host.toggle_fullscreen === "function") { // deck_host native window, if it ever offers one
+      try { host.toggle_fullscreen(); return "native"; } catch (err) {}
+    }
+    var d = document;
+    if (d.fullscreenElement) { d.exitFullscreen().catch(function () {}); return "exit"; }
+    var el = d.documentElement;
+    if (el.requestFullscreen) { el.requestFullscreen().catch(function (err) { say("full screen refused"); }); return "enter"; }
+    return "none";
+  }
+  // sleep-fix: a way out of full screen. Full screen stays the default; this only leaves it.
+  // Rosewood's window is full screen by the window manager (run-surface.sh / wmctrl), which the page cannot
+  // leave itself, so Surface's server undoes it there; page full screen (the Fullscreen API) leaves here.
+  function wmFull() {
+    if (!/^(127\.0\.0\.1|localhost|\[::1\])$/.test(location.hostname)) return false; // a LAN guest's own browser
+    return !document.fullscreenElement && !!window.screen && window.innerWidth >= screen.width - 1 && window.innerHeight >= screen.height - 1;
+  }
+  function isFull() { return !SCREENS && (!!document.fullscreenElement || wmFull()); }
+  function leaveFullscreen() {
+    if (document.fullscreenElement) { document.exitFullscreen().catch(function () {}); return; }
+    api("/api/window/leave-fullscreen", {}).then(function (j) { if (!j.ok) say(j.error || "couldn\u2019t leave full screen"); })
+      .catch(function () { say("couldn\u2019t leave full screen"); });
+  }
+  var fsExit = document.createElement("span");
+  fsExit.className = "srf-fs-exit"; fsExit.id = "fsExit"; fsExit.setAttribute("role", "button"); fsExit.tabIndex = 0;
+  fsExit.title = "Leave full screen (F11)"; fsExit.textContent = "exit full screen";
+  $("#resetView").parentNode.insertBefore(fsExit, $("#resetView"));
+  function paintFsExit() { fsExit.hidden = !isFull(); }
+  fsExit.addEventListener("click", leaveFullscreen);
+  window.addEventListener("resize", paintFsExit);
+  document.addEventListener("fullscreenchange", paintFsExit);
+  paintFsExit();
+  function resetView() { view = { x: 60, y: 40, z: 1 }; paint(); remember(); }
+  $("#resetView").addEventListener("click", resetView);
+  window.addEventListener("keydown", function (e) {
+    if (e.target.closest && e.target.closest("input,textarea")) return;
+    if (e.key === "Escape" && taken) { e.preventDefault(); exitTakeover(); return; }
+    if (e.key === "Escape" && hideCtx()) return;
+    if (e.key === "Escape" && clearSel()) return;
+    if (e.key === "Escape" && document.fullscreenElement) { document.exitFullscreen().catch(function () {}); return; }
+    // F11 with the desk canvas focused = the whole desk app full screen
+    // (F11 inside a rom is forwarded by desk-embed.js and takes over the screen instead)
+    if (e.key === "F11") { e.preventDefault(); if (taken) exitTakeover(); else if (isFull()) leaveFullscreen(); else toggleDeskFullscreen(); return; }
+    if (e.key === "0" && !e.ctrlKey && !e.metaKey && !taken) resetView();
+    var zoomKey = e.ctrlKey || e.metaKey;
+    if (zoomKey && !taken) {
+      if (e.key === "0" || e.code === "Digit0" || e.code === "Numpad0") { e.preventDefault(); zoomCenter(1); return; }
+      if (e.key === "=" || e.key === "+" || e.code === "Equal" || e.code === "NumpadAdd") { e.preventDefault(); zoomBy(1.1, e); return; }
+      if (e.key === "-" || e.key === "_" || e.code === "Minus" || e.code === "NumpadSubtract") { e.preventDefault(); zoomBy(1 / 1.1, e); return; }
+    }
+  });
+
+  // SOC_RECENTER 20261016: belt and braces - the canvas never scrolls itself (pan is view.x/y)
+  vp.addEventListener("scroll", function () { if (vp.scrollLeft || vp.scrollTop) { vp.scrollLeft = 0; vp.scrollTop = 0; } });
+  // zoomrework 20261119: one wheel scheme for mouse + trackpad (a pinch arrives as Ctrl+wheel)
+  //   plain scroll: over a window = that window's own content only; over empty desk = pan
+  //   Shift+scroll anywhere = zoom the desk around the cursor
+  //   Ctrl+scroll / pinch: over a window = scale that window; over empty desk = zoom the desk
+  // Deltas are summed and applied once per frame; zoom steps are exponential and soft-capped
+  // (tanh) so tiny pinch deltas track the fingers and a mouse notch stays a sane ~22% step.
+  function wheelDelta(e, axis) {
+    var v = axis === "x" ? e.deltaX : e.deltaY;
+    if (e.deltaMode === 1) v *= 33;
+    if (e.deltaMode === 2) v *= (axis === "x" ? vp.clientWidth : vp.clientHeight) || 800;
+    return v;
+  }
+  var PINCH_K = 0.0125, SCROLL_K = 0.006, STEP_CAP = 0.25;
+  // log of the zoom factor for one wheel delta (px); down / pinch-in = smaller
+  function zoomLog(d, k) { return -STEP_CAP * Math.tanh((+d || 0) * k / STEP_CAP); }
+  function modDelta(d, mode) { // a posted delta: lines -> px like wheelDelta
+    d = +d || 0;
+    if (+mode === 1) d *= 33; else if (+mode === 2) d *= vp.clientHeight || 800;
+    return d;
+  }
+  function shiftDelta(dx, dy) { return Math.abs(dy) >= Math.abs(dx) ? dy : dx; } // Shift+wheel often lands on deltaX
+  function overCanvas(t) {
+    if (!t || !t.closest) return false;
+    if (t.closest("dialog, .srf-ask, .srf-ctx, .srf-pins, input, textarea, select, .bm")) return false;
+    return !!t.closest(".srf-viewport");
+  }
+  function overDeskZoom(t) {
+    if (!t || !t.closest) return true;
+    if (t.closest("dialog, .srf-ask, .srf-ctx, input, textarea, select, .bm, .srf-drop, .srf-dock-pills, #dockList")) return false;
+    return !!t.closest(".srf-viewport, .srf-strip, .srf-dock, .srf-cab-bar, .srf-cab-tab, .srf-win");
+  }
+  function winOf(t) { // the live rom window under a desk-side target (a sleeping background passes through)
+    var el = t && t.closest && t.closest(".srf-win");
+    if (!el || (el.classList.contains("is-back") && el.classList.contains("is-away"))) return null;
+    var id = el.getAttribute("data-rom");
+    return (id && wins[id] && wins[id].el === el) ? wins[id] : null;
+  }
+  function inGroup(t) { return !!(t && t.closest && t.closest(".srf-grp")); }
+  // ---- frame-batched desk pan + zoom ----
+  var dq = { dx: 0, dy: 0, log: 0, cx: 0, cy: 0, raf: 0 };
+  function deskFrame() {
+    dq.raf = 0;
+    if (taken) { dq.dx = dq.dy = dq.log = 0; return; }
+    if (dq.log) {
+      var k = Math.exp(dq.log); dq.log = 0;
+      var nz = Math.max(Z_MIN, Math.min(Z_MAX, view.z * k));
+      var wx = (dq.cx - view.x) / view.z, wy = (dq.cy - view.y) / view.z;
+      view.z = nz; view.x = dq.cx - wx * nz; view.y = dq.cy - wy * nz;
+    }
+    view.x -= dq.dx; view.y -= dq.dy; dq.dx = dq.dy = 0;
+    paint(); remember();
+  }
+  function deskKick() { if (!dq.raf) dq.raf = requestAnimationFrame(deskFrame); }
+  function queueDeskZoom(clientX, clientY, log) {
+    if (taken || !log) return;
+    var r = vp.getBoundingClientRect();
+    dq.cx = clientX == null ? r.width / 2 : clientX - r.left;
+    dq.cy = clientY == null ? r.height / 2 : clientY - r.top;
+    dq.log += log; deskKick();
+  }
+  function queueDeskPan(dx, dy) { if (taken) return; dq.dx += dx; dq.dy += dy; deskKick(); }
+  function applyDeskZoom(clientX, clientY, k) { // immediate (keys, buttons, Safari gestures)
+    if (taken) return;
+    var r = vp.getBoundingClientRect();
+    var x = clientX == null ? r.width / 2 : clientX - r.left;
+    var y = clientY == null ? r.height / 2 : clientY - r.top;
+    zoomAt(x, y, view.z * k);
+  }
+  function zoomBy(k, e) {
+    var r = vp.getBoundingClientRect();
+    var x = e && e.clientX != null ? e.clientX : r.left + r.width / 2;
+    var y = e && e.clientY != null ? e.clientY : r.top + r.height / 2;
+    applyDeskZoom(x, y, k);
+  }
+  // ---- frame-batched window scale, anchored at the cursor ----
+  var WZ_MIN = 0.25, WZ_MAX = 4;
+  function queueWinZoom(w, clientX, clientY, log) {
+    if (!w || taken === w || !log) return;
+    var q = w._wq || (w._wq = { log: 0, cx: null, cy: null, raf: 0, settle: 0 });
+    q.log += log; q.cx = clientX; q.cy = clientY;
+    if (!q.raf) q.raf = requestAnimationFrame(function () { winFrame(w); });
+    clearTimeout(q.settle);
+    q.settle = setTimeout(function () { q.settle = 0; if (wins[w.spec.id] === w) setWz(w, w.wz); }, 220); // snap near 100% once the gesture rests
+  }
+  function winFrame(w) {
+    var q = w._wq; q.raf = 0;
+    if (taken === w || !q.log) { q.log = 0; return; }
+    var old = w.wz, nz = Math.max(WZ_MIN, Math.min(WZ_MAX, old * Math.exp(q.log)));
+    q.log = 0;
+    if (nz === old) return;
+    if (!w.max && q.cx != null) {
+      var b = worldBox(w), gs = b.s / old, r = vp.getBoundingClientRect();
+      var px = (q.cx - r.left - view.x) / view.z, py = (q.cy - r.top - view.y) / view.z; // cursor on the canvas
+      var ox = b.g ? b.g.x : 0, oy = b.g ? b.g.y + GBAR : 0;
+      var lx = (px - ox) / gs, ly = (py - oy) / gs;                                         // ...in the window's own space
+      w.x = lx - (lx - w.x) * nz / old; w.y = ly - (ly - w.y) * nz / old;
+    }
+    w.wz = Math.round(nz * 1000) / 1000;
+    if (!w.el.classList.contains("is-front")) front(w);
+    if (w.max) fitMax(w); else place(w);
+    pulseZoomHud(w);
+    remember();
+  }
+  window.addEventListener("wheel", function (e) {
+    var t = e.target, ctrl = !!(e.ctrlKey || e.metaKey);
+    if (ctrl || e.shiftKey) {
+      if (!overDeskZoom(t)) { if (ctrl) e.preventDefault(); return; } // menus / inputs keep Shift-scroll; never page-zoom
+      e.preventDefault();
+      if (taken) return;
+      if (ctrl) {
+        if (inGroup(t)) return; // the group frame scales itself (its own listener)
+        var w = winOf(t);
+        if (w) { queueWinZoom(w, e.clientX, e.clientY, zoomLog(wheelDelta(e, "y"), PINCH_K)); return; }
+        queueDeskZoom(e.clientX, e.clientY, zoomLog(wheelDelta(e, "y"), PINCH_K));
+        return;
+      }
+      queueDeskZoom(e.clientX, e.clientY, zoomLog(shiftDelta(wheelDelta(e, "x"), wheelDelta(e, "y")), SCROLL_K));
+      return;
+    }
+    if (!overCanvas(t)) return;
+    e.preventDefault();
+    if (taken || winOf(t)) return; // a window's desk-side bits never pan the desk
+    queueDeskPan(wheelDelta(e, "x"), wheelDelta(e, "y"));
+  }, { capture: true, passive: false });
+  var gestZ = 1, gestW = null;
+  // ipadzoom 20261121: two-finger world pinch/pan (declared early so gesture listeners can see it)
+  var worldGest = null;
+  var worldFingers = {};
+  function touchFingerCount() {
+    return Object.keys(worldFingers).length;
+  }
+
+  window.addEventListener("gesturestart", function (e) {
+    e.preventDefault(); // stop Safari page-zoom; the desk has its own
+    if (worldGest || touchFingerCount() >= 2) return;
+    gestZ = view.z; gestW = winOf(e.target);
+    if (gestW) gestW._gz = gestW.wz;
+  }, { capture: true, passive: false });
+  window.addEventListener("gesturechange", function (e) {
+    e.preventDefault();
+    if (taken) return;
+    // a finger pinch is handled below (world zoom + pan); leave trackpad gestures alone
+    if (worldGest || touchFingerCount() >= 2) return;
+    if (gestW) { queueWinZoom(gestW, e.clientX, e.clientY, Math.log((e.scale || 1) * gestW._gz / gestW.wz)); return; }
+    if (!overDeskZoom(e.target)) return;
+    applyDeskZoom(e.clientX, e.clientY, (e.scale || 1) * gestZ / view.z);
+  }, { capture: true, passive: false });
+  window.addEventListener("gestureend", function (e) { e.preventDefault(); }, { capture: true, passive: false });
+
+  // pan on empty space (pointer events; two-finger pinch via touch pointers)
+  var pointers = {}, pan = null, pinch = null;
+  vp.addEventListener("pointerdown", function (e) {
+    if (e.target !== vp && e.target !== world) return;
+    if (e.shiftKey && e.button === 0 && !taken) { e.preventDefault(); marquee(e); return; }
+    if (e.button === 0) clearSel();
+    Object.keys(wins).forEach(function (k) { restWin(wins[k]); });
+    if (taken) return;
+    if (e.cancelable) e.preventDefault();
+    // ipadzoom: touch on the empty desk joins the world-finger set (pinch over windows
+    // uses the same path). Mouse keeps the original pointer pinch / pan below.
+    if (e.pointerType !== "mouse") {
+      noteWorldFinger("desk:" + e.pointerId, e.clientX, e.clientY, null);
+      if (touchFingerCount() === 1) {
+        pan = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, moved: false };
+        vp.classList.add("is-panning");
+      }
+      try { vp.setPointerCapture(e.pointerId); } catch (err) {}
+      return;
+    }
+    vp.setPointerCapture(e.pointerId);
+    pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+    var ids = Object.keys(pointers);
+    if (ids.length === 2) {
+      var a = pointers[ids[0]], b = pointers[ids[1]];
+      pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: view.z };
+      pan = null;
+    } else {
+      pan = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y };
+      vp.classList.add("is-panning");
+    }
+  }, { passive: false });
+  vp.addEventListener("pointermove", function (e) {
+    if (e.pointerType !== "mouse" && worldFingers["desk:" + e.pointerId]) {
+      noteWorldFinger("desk:" + e.pointerId, e.clientX, e.clientY, null);
+      if (pan && touchFingerCount() === 1) {
+        var pdx = e.clientX - pan.x, pdy = e.clientY - pan.y;
+        if (Math.hypot(pdx, pdy) > 6) pan.moved = true;
+        view.x = pan.vx + pdx; view.y = pan.vy + pdy; paint();
+      }
+      return;
+    }
+    if (!pointers[e.pointerId]) return;
+    pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+    var ids = Object.keys(pointers);
+    if (pinch && ids.length === 2) {
+      var a = pointers[ids[0]], b = pointers[ids[1]], r = vp.getBoundingClientRect();
+      var d = Math.hypot(a.x - b.x, a.y - b.y);
+      zoomAt((a.x + b.x) / 2 - r.left, (a.y + b.y) / 2 - r.top, pinch.z * d / pinch.d);
+    } else if (pan) {
+      view.x = pan.vx + (e.clientX - pan.x); view.y = pan.vy + (e.clientY - pan.y); paint();
+    }
+  }, { passive: false });
+  function lift(e) {
+    if (e.pointerType !== "mouse") {
+      var wasPan = pan;
+      var one = worldFingers["desk:" + e.pointerId];
+      dropWorldFinger("desk:" + e.pointerId);
+      if (wasPan && !wasPan.moved && one) maybeDoubleTap(e.clientX, e.clientY);
+      if (pan && touchFingerCount() < 1) { pan = null; vp.classList.remove("is-panning"); remember(); }
+      return;
+    }
+    delete pointers[e.pointerId];
+    if (Object.keys(pointers).length < 2) pinch = null;
+    if (pan) { pan = null; vp.classList.remove("is-panning"); remember(); }
+  }
+  vp.addEventListener("pointerup", lift, { passive: false });
+  vp.addEventListener("pointercancel", lift, { passive: false });
+
+  // ipadzoom 20261121: two-finger pinch zooms the world even when it starts over a
+  // rom window; two-finger pan moves the world with the midpoint. Fingers inside
+  // an iframe are posted by desk-embed.js as "fingers". Other iframes are shaded
+  // so they cannot swallow the second finger; the source windows stay open so
+  // iOS keeps delivering the original touches (same idea as a window drag).
+  var lastTap = null;
+  function maybeDoubleTap(cx, cy) {
+    var now = Date.now();
+    if (worldGest) { lastTap = null; return; }
+    if (lastTap && now - lastTap.t < 350 && Math.hypot(cx - lastTap.x, cy - lastTap.y) < 32) {
+      var r = vp.getBoundingClientRect();
+      if (Math.abs(view.z - 1) < 0.08) zoomAt(cx - r.left, cy - r.top, 1.8);
+      else zoomAt(cx - r.left, cy - r.top, 1);
+      lastTap = null;
+      return;
+    }
+    lastTap = { t: now, x: cx, y: cy };
+  }
+  function worldFingerSources() {
+    var out = [], seen = {};
+    Object.keys(worldFingers).forEach(function (k) {
+      var w = worldFingers[k].w;
+      if (w && w.spec && !seen[w.spec.id]) { seen[w.spec.id] = true; out.push(w); }
+    });
+    return out;
+  }
+  function tellPinchLock(on) {
+    Object.keys(wins).forEach(function (k) { tell(wins[k], { t: "pinch-lock", on: !!on }); });
+    if (cabFrame && cab.url) {
+      try { cabFrame.contentWindow.postMessage({ desk: "cc.srf", t: "pinch-lock", on: !!on }, originOf(cabFrame.src || cab.url)); } catch (err) {}
+    }
+  }
+  function applyWorldFingers() {
+    var keys = Object.keys(worldFingers);
+    if (keys.length < 2 || taken) {
+      if (worldGest) {
+        worldGest = null;
+        tellPinchLock(false);
+        shieldOthers(false);
+        remember();
+      }
+      return;
+    }
+    var a = worldFingers[keys[0]], b = worldFingers[keys[1]];
+    var mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    var dist = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+    var r = vp.getBoundingClientRect();
+    if (!worldGest) {
+      worldGest = { d0: dist, z0: view.z, mx0: mx, my0: my, vx0: view.x, vy0: view.y, rl: r.left, rt: r.top };
+      if (pan) { pan = null; vp.classList.remove("is-panning"); }
+      lastTap = null;
+      tellPinchLock(true);
+      shieldOthers(true, worldFingerSources());
+      return;
+    }
+    var g = worldGest;
+    var nz = Math.max(Z_MIN, Math.min(Z_MAX, g.z0 * dist / g.d0));
+    var wx = (g.mx0 - g.rl - g.vx0) / g.z0;
+    var wy = (g.my0 - g.rt - g.vy0) / g.z0;
+    view.z = nz;
+    view.x = mx - r.left - wx * nz;
+    view.y = my - r.top - wy * nz;
+    paint();
+  }
+  function noteWorldFinger(key, x, y, w) {
+    if (!key) return;
+    worldFingers[key] = { x: x, y: y, w: w || null };
+    applyWorldFingers();
+  }
+  function dropWorldFinger(key) {
+    if (!worldFingers[key]) return;
+    delete worldFingers[key];
+    applyWorldFingers();
+  }
+  function deskTouchChrome(t) {
+    if (!t || !t.closest) return false;
+    if (t.closest("dialog, .srf-ask, .srf-ctx, input, textarea, select, .bm, .srf-drop, .srf-dock-pills, #dockList, .srf-dock-zbtn, .srf-dock-pct, #dockZoom, .srf-zoom-reset")) return false;
+    return true;
+  }
+  // touches that land on desk chrome, window shades, or grips (not inside an iframe)
+  window.addEventListener("pointerdown", function (e) {
+    if (e.pointerType === "mouse" || taken) return;
+    if (e.target === vp || e.target === world) return; // empty-desk handler already took this
+    if (!deskTouchChrome(e.target)) return;
+    noteWorldFinger("desk:" + e.pointerId, e.clientX, e.clientY, winOf(e.target));
+  }, { capture: true, passive: false });
+  window.addEventListener("pointermove", function (e) {
+    if (e.pointerType === "mouse") return;
+    if (!worldFingers["desk:" + e.pointerId]) return;
+    if (e.cancelable && (worldGest || touchFingerCount() >= 2)) e.preventDefault();
+    noteWorldFinger("desk:" + e.pointerId, e.clientX, e.clientY, worldFingers["desk:" + e.pointerId].w);
+  }, { capture: true, passive: false });
+  function liftDeskFinger(e) {
+    if (e.pointerType === "mouse") return;
+    if (!worldFingers["desk:" + e.pointerId]) return;
+    var f = worldFingers["desk:" + e.pointerId];
+    var did = !!worldGest;
+    dropWorldFinger("desk:" + e.pointerId);
+    if (!did && f && touchFingerCount() === 0) maybeDoubleTap(e.clientX, e.clientY);
+  }
+  window.addEventListener("pointerup", liftDeskFinger, { capture: true, passive: false });
+  window.addEventListener("pointercancel", liftDeskFinger, { capture: true, passive: false });
+  document.addEventListener("touchmove", function (e) {
+    if (e.touches && e.touches.length >= 2 && e.cancelable) e.preventDefault();
+  }, { capture: true, passive: false });
+
+  // ---------- memory (data/layout.json) ----------
+  var saveT = 0, locksReady = false;
+  function remember() {
+    if (taken) return;
+    clearTimeout(saveT);
+    saveT = setTimeout(function () {
+      if (VIEW_N) { try { localStorage.setItem(VIEW_KEY, JSON.stringify({ x: view.x, y: view.y, z: view.z })); } catch (e) {} }
+      else memory.view = { x: view.x, y: view.y, z: view.z };
+      var locked = [];
+      Object.keys(wins).forEach(function (id) {
+        var w = wins[id];
+        var r = w.max || w;
+        var layer = w.el.classList.contains("is-pin") || (w.spec && w.spec.layer === "pin") ? "pin"
+          : w.el.classList.contains("is-back") || (w.spec && w.spec.layer === "bg") ? "bg" : "";
+        if (w.spec.child) {
+          if (!layer) { if (memory.windows[id]) memory.windows[id] = Object.assign({}, memory.windows[id], { open: false, layer: "" }); return; }
+          var path = popPath(w.spec.url || (w.frame && w.frame.src) || "");
+          if (!path) return;
+          var fit = (w.spec && w.spec.fit) || "";
+          if (["center", "fill", "stretch", "tile"].indexOf(fit) < 0) fit = layer === "bg" ? "fill" : "center";
+          memory.windows[id] = {
+            x: r.x, y: r.y, w: r.w, h: r.h, z: w.z, wz: w.wz, open: true,
+            layer: layer, path: path, title: w.spec.title || "", parent: w.spec.parent || "", chip: w.spec.chip || "",
+            fit: fit
+          };
+          locked.push({
+            id: id, path: path, title: w.spec.title || "", parent: w.spec.parent || "", chip: w.spec.chip || "",
+            x: r.x, y: r.y, w: r.w, h: r.h, wz: w.wz, layer: layer, fit: fit
+          });
+          return;
+        }
+        memory.windows[id] = { x: r.x, y: r.y, w: r.w, h: r.h, z: w.z, wz: w.wz, open: true };
+      });
+      if (locksReady) { try { localStorage.setItem("cc.srf.locked", JSON.stringify(locked)); } catch (e) {} }
+      memory.dock = pins.slice();
+      memory.groups = {};
+      Object.keys(groups).forEach(function (g) { memory.groups[g] = groupRow(groups[g]); });
+      memory.settings = { edgeScroll: !!settings.edgeScroll, cabdock: cabState() };
+      sendOps();
+    }, 120);
+  }
+  // sync-p2: compare ignoring z (stacking is per window) and rounding like the server
+  function rowKey(r) {
+    if (!r) return "";
+    var o = {};
+    Object.keys(r).sort().forEach(function (k) {
+      var v = r[k];
+      if (k === "z" || v === "" || v == null) return;
+      if (k === "wz") v = Math.round((+v || 1) * 1000) / 1000;
+      else if (k === "x" || k === "y" || k === "w" || k === "h") v = Math.round((+v || 0) * 10) / 10;
+      o[k] = v;
+    });
+    return JSON.stringify(o);
+  }
+  // send only the items this window changed; the server merges them into layout.json
+  function sendOps() {
+    var ops = [];
+    Object.keys(memory.groups || {}).forEach(function (g) {
+      var k = JSON.stringify(memory.groups[g]);
+      if (sentGroups[g] !== k) { sentGroups[g] = k; ops.push({ t: "group", id: g, row: memory.groups[g] }); }
+    });
+    Object.keys(sentGroups).forEach(function (g) {
+      if (!(memory.groups || {})[g]) { delete sentGroups[g]; ops.push({ t: "group-del", id: g }); }
+    });
+    Object.keys(memory.windows).forEach(function (id) {
+      var k = rowKey(memory.windows[id]);
+      if (sentRows[id] !== k) { sentRows[id] = k; ops.push({ t: "win", id: id, row: memory.windows[id] }); }
+    });
+    Object.keys(sentRows).forEach(function (id) {
+      if (!memory.windows[id]) { delete sentRows[id]; ops.push({ t: "win-del", id: id }); }
+    });
+    var d = JSON.stringify(pins);
+    if (d !== sentDock) { sentDock = d; ops.push({ t: "dock", dock: pins.slice() }); }
+    var s = JSON.stringify(memory.settings || {});
+    if (s !== sentSettings) { sentSettings = s; ops.push({ t: "settings", settings: memory.settings }); }
+    if (!VIEW_N && memory.view) {
+      var v = JSON.stringify(memory.view);
+      if (v !== sentView) { sentView = v; ops.push({ t: "view", view: memory.view }); }
+    }
+    if (ops.length) api("/api/layout/op", { src: CLIENT, ops: ops });
+  }
+
+  // ---------- rom windows ----------
+  function place(w) {
+    var b = worldBox(w), G = b.g;
+    w.el.style.left = b.x + "px"; w.el.style.top = b.y + "px";
+    w.el.style.width = w.w + "px"; w.el.style.height = w.h + "px";
+    w.el.style.zIndex = w.z;
+    w.el.style.transform = b.s !== 1 ? "scale(" + b.s + ")" : "";
+    w.el.classList.toggle("is-folded", !!(G && G.c));
+    if (w.chip) {
+      w.chip.style.transform = "scale(" + (1 / (view.z * b.s)) + ")";
+      var pct = Math.round(w.wz * 100) + "%";
+      if (w.pct.textContent !== pct) {
+        w.pct.textContent = pct;
+        tell(w, { t: "wz", wz: w.wz });
+      }
+    }
+  }
+  function setWz(w, wz) {
+    if (taken === w) return;
+    w.wz = Math.max(0.25, Math.min(4, Math.round(wz * 1000) / 1000));
+    if (Math.abs(w.wz - 1) < 0.02) w.wz = 1;
+    if (w.max) fitMax(w); else place(w);
+    pulseZoomHud(w);
+    remember();
+  }
+  function hudState(w) {
+    if (!w._hud) w._hud = { zoom: false, timer: 0 };
+    return w._hud;
+  }
+  function syncZoomHud(w) {
+    var h = hudState(w);
+    w.el.classList.toggle("is-zoom-hud", !!h.zoom);
+  }
+  function pulseZoomHud(w) {
+    var h = hudState(w);
+    if (h.timer) clearTimeout(h.timer);
+    h.zoom = true;
+    syncZoomHud(w);
+    h.timer = setTimeout(function () {
+      h.zoom = false;
+      h.timer = 0;
+      syncZoomHud(w);
+    }, 1200);
+  }
+  function frontWin() {
+    var best = null;
+    Object.keys(wins).forEach(function (k) { if (!wins[k].el.hidden && (!best || wins[k].z > best.z)) best = wins[k]; });
+    return best;
+  }
+  function isFilePop(w) {
+    var u = (w.frame && w.frame.src) || (w.spec && w.spec.url) || "";
+    return /\/pop\.html/i.test(u);
+  }
+  function tellAway(w, on) {
+    if (!w || !w.frame || !w.frame.contentWindow) return;
+    try { w.frame.contentWindow.postMessage({ desk: "cc.srf", t: "away", on: !!on }, originOf(w.frame.src)); } catch (err) {}
+  }
+  function restWin(w) {
+    if (!isFilePop(w)) return;
+    w.el.classList.add("is-away");
+    tellAway(w, true);
+    if (w.el.classList.contains("is-back")) sinkWin(w);
+  }
+  function wakeWin(w) {
+    if (!w) return;
+    w.el.classList.remove("is-away");
+    tellAway(w, false);
+  }
+  function sinkWin(w) {
+    var minNormal = Infinity, maxBack = -Infinity;
+    Object.keys(wins).forEach(function (k) {
+      var o = wins[k];
+      if (o === w) return;
+      if (o.el.classList.contains("is-back")) maxBack = Math.max(maxBack, o.z);
+      else minNormal = Math.min(minNormal, o.z);
+    });
+    if (minNormal === Infinity) minNormal = topZ || 1;
+    var z = maxBack === -Infinity ? minNormal - 1 : maxBack + 1;
+    if (z >= minNormal) {
+      var bump = z - minNormal + 1;
+      Object.keys(wins).forEach(function (k) {
+        var o = wins[k];
+        if (o === w || o.el.classList.contains("is-back")) return;
+        o.z += bump; o.el.style.zIndex = String(o.z);
+      });
+      topZ += bump;
+    }
+    w.z = z; w.el.style.zIndex = String(w.z);
+  }
+  function raisePins(keep) {
+    var pins = [];
+    Object.keys(wins).forEach(function (k) {
+      if (wins[k].el.classList.contains("is-pin")) pins.push(wins[k]);
+    });
+    pins.sort(function (a, b) { return a.z - b.z; });
+    pins.forEach(function (o) {
+      if (o === keep) return;
+      o.z = ++topZ; o.el.style.zIndex = String(o.z);
+    });
+    if (keep && keep.el.classList.contains("is-pin")) {
+      keep.z = ++topZ; keep.el.style.zIndex = String(keep.z);
+    }
+  }
+  function setLayer(w, mode) {
+    mode = mode === "bg" || mode === "pin" ? mode : "";
+    if (w.spec) w.spec.layer = mode;
+    w.el.classList.toggle("is-back", mode === "bg");
+    w.el.classList.toggle("is-pin", mode === "pin");
+    if (mode === "bg") { sinkWin(w); restWin(w); }
+    else if (mode === "pin") { wakeWin(w); front(w); }
+    else front(w);
+    remember();
+  }
+  function front(w) {
+    Object.keys(wins).forEach(function (k) {
+      if (wins[k] === w) return;
+      wins[k].el.classList.remove("is-front");
+      restWin(wins[k]);
+    });
+    w.el.classList.add("is-front");
+    if (w.el.classList.contains("is-back") && w.el.classList.contains("is-away")) sinkWin(w);
+    else { w.z = ++topZ; w.el.style.zIndex = String(w.z); }
+    raisePins(w.el.classList.contains("is-pin") ? w : null);
+    if (typeof drawDock === "function") drawDock();
+    if (typeof cabFollow === "function") cabFollow(w);
+  }
+  function busy(on) { document.body.classList.toggle("is-busy", !!on); }
+  // Drag shade (ARS-95): while a drag is in progress (body.is-busy) the "warming up" shade covers every other
+  // rom window. POCKET_WWW paints that shade opaque (#d4d0c8), so the others went blank. Keep the shade as a
+  // pointer shield but make it see-through during a drag. A window that is really cold (.is-cold) keeps its shade.
+  (function () {
+    var s = document.createElement("style");
+    s.id = "srf-drag-shade-clear";
+    s.textContent = "body.is-busy .srf-win:not(.is-cold) .srf-win-shade{background:transparent!important;color:transparent!important}";
+    document.head.appendChild(s);
+  })();
+  // ARS-21: while a caption or item drag starts inside a rom iframe, cover
+  // every other iframe so they cannot swallow the touch. Leave the source
+  // window open so its original touch target keeps the gesture.
+  function shieldOthers(on, source) {
+    busy(on);
+    var keep = {};
+    var list = !source ? [] : (source.length && !source.el ? source : [source]);
+    var i;
+    for (i = 0; i < list.length; i++) {
+      if (list[i] && list[i].spec) keep[list[i].spec.id] = true;
+    }
+    Object.keys(wins).forEach(function (k) {
+      wins[k].el.classList.toggle("is-drag-src", !!(on && keep[k]));
+    });
+  }
+
+  function dragger(handle, w, mode) {
+    handle.addEventListener("pointerdown", function (e) {
+      if (e.button !== 0) return;
+      e.preventDefault(); e.stopPropagation();
+      handle.setPointerCapture(e.pointerId); front(w); busy(true); gripW = w;
+      var sx = e.clientX, sy = e.clientY, ox = w.x, oy = w.y, ow = w.w, oh = w.h;
+      function mv(ev) {
+        var dx = (ev.clientX - sx) / view.z, dy = (ev.clientY - sy) / view.z;
+        if (mode === "move") { w.x = ox + dx; w.y = oy + dy; }
+        else { w.w = Math.max(280, ow + dx / w.wz); w.h = Math.max(200, oh + dy / w.wz); }
+        place(w);
+      }
+      function up() {
+        handle.removeEventListener("pointermove", mv);
+        handle.removeEventListener("pointerup", up);
+        handle.removeEventListener("pointercancel", up);
+        gripW = null; busy(false); remember();
+      }
+      handle.addEventListener("pointermove", mv);
+      handle.addEventListener("pointerup", up);
+      handle.addEventListener("pointercancel", up);
+    });
+  }
+
+  function setFrameSrc(w, url) {
+    if (w) w._ready = false;
+    if (w && w._veil) w._veil.arm();
+    if (w && w.frame) w.frame.src = url;
+  }
+  // mindset veil (mindset-veil.js): asked on a timer, never waited on. A window is settled once its rom said
+  // mindset-ready, or has no desk shim to wait for, or sits in its failed state, or is hidden (a hidden frame
+  // gets no animation frames, so it cannot report).
+  var layoutDone = false;
+  function winSettled(w) {
+    if (w._ready || (w.el && w.el.hidden)) return true;
+    var b = w.el && $(".srf-win-restart", w.el);
+    return !!(b && b.getAttribute("data-state") === "failed");
+  }
+  function windowsPending() {
+    return Object.keys(wins).filter(function (k) { return !winSettled(wins[k]); }).length;
+  }
+  if (window.SRF_MINDSET_VEIL && window.SRF_MINDSET_VEIL.attach) {
+    window.SRF_MINDSET_VEIL.attach({ layoutReady: function () { return layoutDone; }, pending: windowsPending });
+  }
+  function bindWinVeil(w) {
+    var api = window.SRF_WIN_VEIL;
+    if (!api || !w || !w.el) return;
+    w._veil = api.create({
+      onVeil: function () { w.el.classList.add("is-veiled"); },
+      onUnveil: function () { w.el.classList.remove("is-veiled"); }
+    });
+    w._veil.arm();
+  }
+
+  function romOwnerId(w) {
+    if (!w || !w.spec) return "";
+    return String((w.spec.child ? w.spec.parent : w.spec.id) || "");
+  }
+  // desk-side Restart: lives on the window frame, not inside the iframe, so it still works when the rom is dead
+  function setRestartState(w, state, msg) {
+    var btn = w && w.el && $(".srf-win-restart", w.el);
+    if (btn) {
+      btn.disabled = state === "restarting";
+      btn.textContent = state === "restarting" ? "restarting\u2026"
+        : state === "back" ? "back"
+        : state === "failed" ? "failed"
+        : "Restart";
+      if (state) btn.setAttribute("data-state", state);
+      else btn.removeAttribute("data-state");
+      if (!state || state === "failed") btn.removeAttribute("data-quiet");
+      btn.title = msg || (state === "restarting" ? "Restarting this rom\u2026"
+        : state === "back" ? "This rom is back"
+        : state === "failed" ? (msg || "Restart failed")
+        : "Restart this rom");
+    }
+    if (w && w.el && w.shade) {
+      if (state === "restarting") {
+        w.el.classList.add("is-cold");
+        w.shade.textContent = "restarting\u2026";
+      } else if (state === "failed") {
+        w.el.classList.add("is-cold");
+        w.shade.textContent = msg || "failed";
+      } else if (state === "back") {
+        w.el.classList.remove("is-cold");
+      }
+    }
+    if (w && w._restartClear) { clearTimeout(w._restartClear); w._restartClear = 0; }
+    if (w && state === "back") {
+      w._restartClear = setTimeout(function () { setRestartState(w, ""); }, 2000);
+    }
+  }
+  function reloadOneFrame(w) {
+    var raw = "";
+    if (w.frame && w.frame.src && w.frame.src !== "about:blank") raw = w.frame.src;
+    if (!raw && w.spec) raw = w.spec.url || "";
+    if (!raw) return;
+    var url = withMindset(raw);
+    // same-src assignment can be skipped by the browser; blank first so this iframe actually reloads
+    if (w._veil) w._veil.arm();
+    if (w.frame) w.frame.src = "about:blank";
+    setTimeout(function () { setFrameSrc(w, url); }, 0);
+  }
+  function restartWin(w) {
+    var rid = romOwnerId(w);
+    if (!rid || !w || w._restarting) return;
+    w._restarting = true;
+    // a restart from the header on a healthy rom keeps the footer button hidden (the shade shows progress);
+    // only a rom that was already failed keeps the big footer one on screen while it comes back
+    var fb = w.el && $(".srf-win-restart", w.el);
+    if (fb && fb.getAttribute("data-state") !== "failed") fb.setAttribute("data-quiet", "1");
+    setRestartState(w, "restarting");
+    api("/api/rom/" + encodeURIComponent(rid) + "/restart", {}).then(function (j) {
+      if (!j || !j.ok) {
+        setRestartState(w, "failed", (j && (j.message || j.error)) || "Restart failed");
+        w._restarting = false;
+        return;
+      }
+      // rom_restart already waited until the port answered
+      reloadOneFrame(w);
+      w._down = false;
+      setRestartState(w, "back");
+      w._restarting = false;
+    }).catch(function () {
+      setRestartState(w, "failed", "the desk did not answer");
+      w._restarting = false;
+    });
+  }
+
+  // crash watch: a loaded rom whose server stops answering (3 misses in a row) gets the big footer Restart;
+  // when the server answers again the footer button goes away. A healthy rom only has the small header one.
+  function watchRom(spec, w) {
+    if (!spec.health || w._watch) return;
+    var misses = 0;
+    w._watch = setInterval(function () {
+      if (!wins[spec.id] || wins[spec.id] !== w) { clearInterval(w._watch); w._watch = 0; return; }
+      if (w._restarting || w.el.classList.contains("is-away")) return;
+      fetch(spec.health, { mode: "no-cors", cache: "no-store" }).then(function () {
+        misses = 0;
+        if (w._down) { w._down = false; reloadOneFrame(w); setRestartState(w, "back"); }
+      }).catch(function () {
+        misses += 1;
+        if (misses >= 3 && !w._down && !w._restarting) { w._down = true; setRestartState(w, "failed", "the rom server stopped answering. Click Restart"); }
+      });
+    }, 5000);
+  }
+
+  function waitWarm(spec, w, n) {
+    if (!spec.health) { setFrameSrc(w, withMindset(spec.url)); w.el.classList.remove("is-cold"); return; }
+    fetch(spec.health, { mode: "no-cors", cache: "no-store" }).then(function () {
+      setFrameSrc(w, withMindset(spec.url)); w.el.classList.remove("is-cold");
+      watchRom(spec, w);
+    }).catch(function () {
+      if (n > 60) { setRestartState(w, "failed", "the rom server did not answer"); return; }
+      setTimeout(function () { waitWarm(spec, w, n + 1); }, 400);
+    });
+  }
+
+  // ---------- where a new window opens ----------
+  // the part of the canvas you can really see, in viewport px: the viewport less the CAB dock / tab (fixed over its
+  // edge) and, spanning monitors, only the primary monitor
+  function visiblePx() {
+    var r = vp.getBoundingClientRect(), L = 0, T = 0, R = r.width, B = r.height;
+    if (SCREENS) {
+      var S = SCREENS[0];
+      return { L: S.x - r.left, T: S.y - r.top, R: S.x - r.left + S.w, B: S.y - r.top + S.h - 56 };
+    }
+    [typeof cabEl !== "undefined" ? cabEl : null, typeof cabTab !== "undefined" ? cabTab : null].forEach(function (c) {
+      if (!c || c.hidden) return;
+      var b = c.getBoundingClientRect();
+      if (!b.width || b.right <= r.left || b.left >= r.right) return;
+      if (b.left - r.left > r.width / 2) R = Math.min(R, b.left - r.left); // docked on the right
+      else L = Math.max(L, b.right - r.left);                              // docked on the left
+    });
+    return { L: L, T: T, R: R, B: B };
+  }
+  function visibleDesk() { // the same, in canvas (world) px
+    var v = visiblePx();
+    return { x0: (v.L - view.x) / view.z, y0: (v.T - view.y) / view.z, x1: (v.R - view.x) / view.z, y1: (v.B - view.y) / view.z };
+  }
+  // 0 = clear; up to 1 = sits on another visible window (centres within ~40 screen px, or overlap above ~60% of the smaller)
+  function crowd(x, y, w, h) {
+    var worst = 0;
+    Object.keys(wins).forEach(function (k) {
+      var o = wins[k];
+      if (!o.el || o.el.hidden || o.el.classList.contains("is-away") || o.el.classList.contains("is-back")) return;
+      var b = worldBox(o), ow = o.w * b.s, oh = o.h * b.s;
+      var ocx = b.x + o.w / 2, ocy = b.y + o.h / 2, ncx = x + w / 2, ncy = y + h / 2;
+      if (Math.abs(ocx - ncx) * view.z < 40 && Math.abs(ocy - ncy) * view.z < 40) { worst = 1; return; }
+      var ix = Math.max(0, Math.min(ocx + ow / 2, ncx + w / 2) - Math.max(ocx - ow / 2, ncx - w / 2));
+      var iy = Math.max(0, Math.min(ocy + oh / 2, ncy + h / 2) - Math.max(ocy - oh / 2, ncy - h / 2));
+      var frac = (ix * iy) / (Math.min(ow * oh, w * h) || 1);
+      if (frac > 0.6) worst = Math.max(worst, frac);
+    });
+    return worst;
+  }
+  // centre on the visible desk; while it would sit on another window, step it down and right (28 screen px), up to 8 steps,
+  // always inside the visible desk. If nothing is clear the least crowded spot wins.
+  function placeNew(w) {
+    var v = visibleDesk(), best = null, k, x, y, c;
+    for (k = 0; k <= 8; k++) {
+      x = (v.x0 + v.x1) / 2 - w.w / 2 + k * 28 / view.z;
+      y = (v.y0 + v.y1) / 2 - w.h / 2 + k * 28 / view.z;
+      x = Math.max(v.x0, Math.min(x, v.x1 - w.w)); y = Math.max(v.y0, Math.min(y, v.y1 - w.h));
+      if (v.x1 - v.x0 < w.w) x = v.x0; // a window wider/taller than the visible desk keeps its top-left in view
+      if (v.y1 - v.y0 < w.h) y = v.y0;
+      c = crowd(x, y, w.w, w.h);
+      if (!best || c < best.c) best = { x: x, y: y, c: c };
+      if (!c) break;
+    }
+    w.x = best.x; w.y = best.y;
+  }
+
+  function spawnWindow(spec) {
+    var id = spec.id;
+    if (wins[id]) {
+      if (pendingSummon === id) { pendingSummon = ""; bringWinHere(wins[id]); }
+      else { front(wins[id]); seekWin(wins[id]); }
+      return;
+    }
+    var mem = memory.windows[id];
+    var r = vp.getBoundingClientRect();
+    var w = {
+      // normal launch size = the rom's deck-host window (manifest / profile)
+      w: spec.width, h: spec.height,
+      x: (viewCenter().x - view.x) / view.z - spec.width / 2,
+      y: (viewCenter().y - view.y) / view.z - spec.height / 2,
+      z: ++topZ, spec: spec, wz: 1
+    };
+    if (mem && mem.w) { w.x = mem.x; w.y = mem.y; w.w = mem.w; w.h = mem.h; }
+    else {
+      // a new window opens centred on the visible desk (current pan + zoom, less the CAB dock); if it would sit on
+      // another window it is nudged (placeNew). Saved windows keep their saved place.
+      placeNew(w);
+    }
+    if (mem && +mem.wz) w.wz = Math.max(0.25, Math.min(4, +mem.wz));
+    var el = document.createElement("section");
+    el.className = "srf-win is-cold is-veiled" + (spec.bare ? " is-bare" : "");
+    el.setAttribute("data-rom", id);
+    // no desk chrome for min/max/close: the rom wears the launcher's own caption (desk-embed.js + caption.js)
+    // Restart sits on this frame so it still works when the iframe is dead
+    el.innerHTML =
+      '<iframe title="" allow="clipboard-read; clipboard-write; fullscreen"></iframe>' +
+      '<div class="srf-win-veil" aria-hidden="true"></div>' +
+      '<div class="srf-win-wake" title="Wake this background"></div>' +
+      '<div class="srf-win-shade">warming up\u2026</div><div class="srf-win-grip" title="resize"></div>' +
+      '<div class="srf-win-zoom" aria-hidden="true"><span class="srf-win-zoom-pct"></span></div>' +
+      '<button type="button" class="srf-win-restart" title="Restart this rom">Restart</button>';
+    w.el = el; w.frame = $("iframe", el); w.shade = $(".srf-win-shade", el);
+    w.frame.title = spec.title;
+    if (spec.layer === "bg" || spec.layer === "pin") {
+      el.classList.toggle("is-back", spec.layer === "bg");
+      el.classList.toggle("is-pin", spec.layer === "pin");
+      if (spec.layer === "bg") el.classList.add("is-away");
+    }
+    world.appendChild(el);
+    wins[id] = w; place(w); front(w); paint(); drawDock();
+    w.chip = $(".srf-win-zoom", el); w.pct = $(".srf-win-zoom-pct", el);
+    // ctrl+wheel / pinch on the window's desk-side bits: handled by the desk's one wheel handler (winOf)
+    place(w);
+    dragger($(".srf-win-grip", el), w, "size");
+    el.addEventListener("pointerdown", function (e) { if (e.shiftKey || e.ctrlKey) setSel(w, !sel[id]); front(w); });
+    var wake = $(".srf-win-wake", el);
+    if (wake) wake.addEventListener("pointerdown", function (e) {
+      e.stopPropagation(); e.preventDefault();
+      wakeWin(w); front(w);
+    });
+    bindWinVeil(w);
+    var rst = $(".srf-win-restart", el);
+    if (rst) rst.addEventListener("click", function (e) {
+      e.stopPropagation(); e.preventDefault();
+      front(w);
+      restartWin(w);
+    });
+    w.frame.addEventListener("load", function () {
+      if (w._veil) w._veil.onLoad(w.frame.src);
+      try { if (w.frame.src !== "about:blank" && !w.frame.contentWindow.__DESK_EMBED) w._ready = true; } catch (err) { w._ready = true; }
+      var mode = w.spec && w.spec.layer;
+      if (mode === "pin" || mode === "bg") tellLock(w, mode);
+      tellSkin(w);
+      tellMindset(w);
+      tell(w, { t: "wz", wz: w.wz });
+    });
+    waitWarm(spec, w, 0);
+    remember();
+    if (pendingSummon === id) { pendingSummon = ""; bringWinHere(w); }
+    else seekWin(w);
+  }
+
+  // ---------- window actions (posted from the rom's caption) ----------
+  function originOf(u) { try { return new URL(u, location.href).origin; } catch (e) { return ""; } }
+  // lan-p1: with LAN on every rom sits under /rom/<id>/ on the desk's own origin,
+  // so "the same rom" is origin + that prefix, not the origin alone
+  function scopeOf(u) {
+    try { var x = new URL(u, location.href), m = /^\/rom\/[^/]+/.exec(x.pathname); return x.origin + (m ? m[0] : ""); }
+    catch (e) { return ""; }
+  }
+  function popPath(url) {
+    try {
+      var u = new URL(url, location.href);
+      var path = u.pathname.replace(/^\/rom\/[^/]+/, "") + u.search;
+      if (path.indexOf("/pop.html?") !== 0 && path !== "/pop.html") return "";
+      if (path.indexOf("\\") >= 0) return "";
+      return path;
+    } catch (e) { return ""; }
+  }
+  function tellLock(w, mode) {
+    if (!w || !w.frame || !w.frame.contentWindow) return;
+    var fit = (w.spec && w.spec.fit) || "";
+    try { w.frame.contentWindow.postMessage({ desk: "cc.srf", t: "lock", mode: mode || "", fit: fit }, originOf(w.frame.src)); } catch (err) {}
+  }
+  function popoutWin(parent, d) {
+    var org = scopeOf(parent.frame.src);
+    if (!d.url || scopeOf(d.url) !== org) return; // only the rom's own pages
+    var base = parent.spec.child ? parent.spec.parent : parent.spec.id;
+    var key = String(d.key || "").replace(/[^A-Za-z0-9_-]+/g, "-").slice(0, 48) ||
+      String(d.url).replace(/^https?:\/\/[^/]+/, "").replace(/[^A-Za-z0-9_-]+/g, "-").slice(0, 48);
+    var id = base + "~" + key;
+    if (wins[id]) {
+      var next = withMindset(d.url);
+      if (wins[id].frame.src !== next) setFrameSrc(wins[id], next);
+      wins[id].el.hidden = false;
+      front(wins[id]);
+      seekWin(wins[id]);
+      return;
+    }
+    var bare = /(?:\?|&)bare=1(?:&|$)/.test(String(d.url || ""));
+    spawnWindow({
+      id: id, child: true, parent: base, url: d.url, health: "",
+      title: d.title || parent.spec.title, chip: parent.spec.chip, bare: bare,
+      width: bare ? Math.max(180, d.w || 230) : Math.max(280, d.w || 720),
+      height: bare ? Math.max(140, d.h || 176) : Math.max(200, d.h || 780)
+    });
+    var w = wins[id];
+    if (w && !(memory.windows[id] && memory.windows[id].w)) { // open beside the parent
+      w.x = parent.x + parent.w * parent.wz + 24; w.y = parent.y; place(w);
+    }
+  }
+  function closeWin(w) {
+    var id = w.spec.id;
+    w.el.remove(); delete wins[id]; delete sel[id]; untray(id);
+    if (cabActive) delete cabActive[id];
+    if (id === CAB_POP) { cab.pop = false; paintCab(); cabReplay(); }
+    drawDock();
+    // the desk server stops the rom's server if it started it, once no window of that rom
+    // (main or pop-out, same origin) is left on the desk
+    var org = scopeOf(w.frame.src), owner = w.spec.child ? w.spec.parent : id;
+    var still = Object.keys(wins).some(function (k) { return scopeOf(wins[k].frame.src) === org; });
+    if (!still && owner) api("/api/release", { id: owner });
+    memory.windows[id] = Object.assign({}, memory.windows[id] || {}, w.max ? w.max : { x: w.x, y: w.y, w: w.w, h: w.h }, { open: false });
+    paint(); remember();
+  }
+  function tellState(w) {
+    try { w.frame.contentWindow.postMessage({ desk: "cc.srf", t: "state", max: !!w.max }, originOf(w.frame.src)); } catch (e) {}
+  }
+  function cabOnDesk() { // the docked cabinet is in the page and actually painted
+    return !!(cabEl && !cabBlocked && cab.open && !cab.pop && !cabEl.hidden && cabEl.getBoundingClientRect().width > 0);
+  }
+  // screen-space work area inside the viewport, minus the cabinet when it's docked
+  function workBox(base) {
+    var r = vp.getBoundingClientRect();
+    var box = base ? { x: base.x, y: base.y, w: base.w, h: base.h } : { x: 0, y: 0, w: r.width, h: r.height };
+    if (!cabOnDesk()) return box;
+    var c = cabEl.getBoundingClientRect();
+    var left = c.left - r.left, right = c.right - r.left;
+    var top = c.top - r.top, bottom = c.bottom - r.top;
+    if (right <= box.x || left >= box.x + box.w || bottom <= box.y || top >= box.y + box.h) return box;
+    if (cab.side === "left") {
+      var cutL = right - box.x;
+      if (cutL > 0) { box.x += cutL; box.w -= cutL; }
+    } else {
+      var cutR = (box.x + box.w) - left;
+      if (cutR > 0) box.w -= cutR;
+    }
+    if (box.w < 0) box.w = 0;
+    if (box.h < 0) box.h = 0;
+    return box;
+  }
+  function fitMax(w) { // a maximized window follows desk pan / zoom, and stops at the cabinet
+    var box = workBox();
+    w.x = (box.x - view.x) / view.z;
+    w.y = (box.y - view.y) / view.z;
+    w.w = box.w / (view.z * w.wz); w.h = box.h / (view.z * w.wz);
+    place(w);
+  }
+  function fitTaken() {
+    if (!taken) return;
+    var r = vp.getBoundingClientRect();
+    var S = SCREENS ? screenOf(taken) : null; // span: fill only the monitor the rom is mostly on
+    var box = S ? workBox({ x: S.x - r.left, y: S.y - r.top, w: S.w, h: S.h }) : workBox();
+    taken.x = box.x; taken.y = box.y; taken.w = box.w; taken.h = box.h;
+    place(taken);
+  }
+  function refitFill() {
+    Object.keys(wins).forEach(function (k) { if (wins[k].max) fitMax(wins[k]); });
+    if (taken) fitTaken();
+  }
+  // ---------- take over the screen: 100% real scale, others hidden ----------
+  var taken = null, takeSaved = null;
+  function toggleTakeover(w) { if (taken === w) exitTakeover(); else if (!taken) takeover(w); }
+  function takeover(w) {
+    document.body.classList.add("is-takeover"); // hides the dock first so the rom gets it all
+    takeSaved = { view: { x: view.x, y: view.y, z: view.z }, x: w.x, y: w.y, w: w.w, h: w.h, wz: w.wz, max: w.max };
+    taken = w; w.max = null;
+    view = { x: 0, y: 0, z: 1 };
+    w.wz = 1;
+    document.body.classList.add("is-takeover"); w.el.classList.add("is-taken"); w.el.classList.remove("is-max");
+    front(w); paint(); fitTaken(); tellState(w);
+  }
+  function exitTakeover() {
+    if (!taken) return;
+    var w = taken, s = takeSaved;
+    taken = null; takeSaved = null;
+    view = { x: s.view.x, y: s.view.y, z: s.view.z };
+    w.x = s.x; w.y = s.y; w.w = s.w; w.h = s.h; w.wz = s.wz; w.max = s.max;
+    w.el.classList.toggle("is-max", !!w.max);
+    document.body.classList.remove("is-takeover"); w.el.classList.remove("is-taken");
+    paint(); place(w); tellState(w); remember();
+  }
+  function toggleMax(w) {
+    if (taken === w) { exitTakeover(); return; }
+    if (w.max) { w.x = w.max.x; w.y = w.max.y; w.w = w.max.w; w.h = w.max.h; w.max = null; }
+    else {
+      w.max = { x: w.x, y: w.y, w: w.w, h: w.h };
+    }
+    w.el.classList.toggle("is-max", !!w.max);
+    if (w.max) fitMax(w); else place(w); front(w); tellState(w); remember();
+  }
+  // minimized windows live in the dock now (dim pill), not a separate tray
+  function untray() { drawDock(); }
+  function minimize(w) {
+    w.el.hidden = true; w.el.classList.remove("is-front");
+    var nx = frontWin(); if (nx) front(nx); else drawDock();
+  }
+  function restore(w) { w.el.hidden = false; front(w); }
+  var dragging = null;
+  var settings = { edgeScroll: true };
+  var edgeRAF = 0;
+  var edgePtr = null;
+  var EDGE_ZONE = 24;
+  function noteEdgePtr(x, y) {
+    if (!isFinite(+x) || !isFinite(+y)) return;
+    edgePtr = { x: +x, y: +y };
+  }
+  // EDGE_PAN 20261120: pan only when the pointer presses the desk edge, not the rom chrome
+  function edgePushDelta(px, py, vr, zone) {
+    zone = zone > 0 ? zone : 24;
+    function speed(over) { return over <= 0 ? 0 : Math.min(14, 1.5 + over * 0.28); }
+    var dx = 0, dy = 0;
+    if (!vr || !isFinite(px) || !isFinite(py)) return { dx: 0, dy: 0 };
+    var pastRight = px > vr.right - zone, pastLeft = px < vr.left + zone;
+    var pastBottom = py > vr.bottom - zone, pastTop = py < vr.top + zone;
+    if (pastRight && !pastLeft) dx = speed(px - (vr.right - zone));
+    else if (pastLeft && !pastRight) dx = -speed((vr.left + zone) - px);
+    if (pastBottom && !pastTop) dy = speed(py - (vr.bottom - zone));
+    else if (pastTop && !pastBottom) dy = -speed((vr.top + zone) - py);
+    return { dx: dx, dy: dy };
+  }
+  function edgePtrFromDrag(w, d) {
+    if (!dragging || !d) return;
+    if ((isFinite(+d.mx) || isFinite(+d.my)) && isFinite(dragging.px) && isFinite(dragging.py)) {
+      noteEdgePtr(dragging.px + (+d.mx || 0) * (dragging.sx || 1), dragging.py + (+d.my || 0) * (dragging.sy || 1));
+      return;
+    }
+    if ((isFinite(+d.dx) || isFinite(+d.dy)) && isFinite(dragging.px) && isFinite(dragging.py)) {
+      noteEdgePtr(dragging.px + (+d.dx || 0), dragging.py + (+d.dy || 0));
+      return;
+    }
+    var p = framePoint(w, d);
+    if (p) noteEdgePtr(p.x, p.y);
+  }
+  function pushEdge(w) {
+    if (!settings.edgeScroll || !w || w.el.hidden || w.max || taken || !edgePtr) return false;
+    var dlt = edgePushDelta(edgePtr.x, edgePtr.y, vp.getBoundingClientRect(), EDGE_ZONE);
+    if (!dlt.dx && !dlt.dy) return false;
+    view.x -= dlt.dx; view.y -= dlt.dy;
+    if (dragging && dragging.w === w) { dragging.x += dlt.dx / view.z; dragging.y += dlt.dy / view.z; }
+    w.x += dlt.dx / view.z; w.y += dlt.dy / view.z;
+    paint(); place(w);
+    return true;
+  }
+  function edgeTick() {
+    edgeRAF = 0;
+    if (!dragging || !settings.edgeScroll) return;
+    pushEdge(dragging.w);
+    edgeRAF = requestAnimationFrame(edgeTick);
+  }
+  function armEdge() { if (!edgeRAF && settings.edgeScroll) edgeRAF = requestAnimationFrame(edgeTick); }
+  function stopEdge() { if (edgeRAF) { cancelAnimationFrame(edgeRAF); edgeRAF = 0; } }
+  window.addEventListener("pointermove", function (e) {
+    if (!dragging || !settings.edgeScroll) return;
+    noteEdgePtr(e.clientX, e.clientY);
+  }, true);
+  var handing = null;
+  var handWait = null;
+  function tell(w, msg) {
+    try { w.frame.contentWindow.postMessage(Object.assign({ desk: "cc.srf" }, msg), originOf(w.frame.src)); } catch (e) {}
+  }
+  function frameHolds(w, px, py) {
+    var r = w.frame.getBoundingClientRect();
+    return px >= r.left && py >= r.top && px <= r.right && py <= r.bottom;
+  }
+  function winAt(px, py, skip) {
+    var best = null;
+    Object.keys(wins).forEach(function (k) {
+      var w = wins[k];
+      if (w === skip || w.el.hidden) return;
+      if (!frameHolds(w, px, py)) return;
+      if (!best || w.z > best.z) best = w;
+    });
+    return best;
+  }
+  function handGhost(text, p) {
+    var g = document.getElementById("handGhost");
+    if (!g) {
+      g = document.createElement("div");
+      g.id = "handGhost";
+      g.className = "srf-hand";
+      document.body.appendChild(g);
+    }
+    g.hidden = false;
+    g.textContent = text || "";
+    if (p) { g.style.left = p.x + "px"; g.style.top = p.y + "px"; }
+  }
+  function clearHand() {
+    if (handing && handing.hover) tell(handing.hover, { t: "hand-hover", on: false });
+    handing = null;
+    shieldOthers(false);
+    var g = document.getElementById("handGhost");
+    if (g) g.hidden = true;
+    Object.keys(wins).forEach(function (k) { wins[k].el.classList.remove("is-hand-over"); });
+  }
+  function handHome(w, kind) {
+    if (!w || w.spec.child) return "";
+    if (kind === "doc") return w.spec.chip === "mira.ttc" ? "terminal" : "";
+    if (kind === "color") return w.spec.chip === "cc.rdm" ? "dress" : "";
+    if (w.spec.chip === "edde.ait") return "sheet";
+    if (w.spec.chip === "edde.iox") return "bios";
+    return "";
+  }
+  function sheetAt(p, source, kind) {
+    if (!p || frameHolds(source, p.x, p.y)) return null;
+    var w = winAt(p.x, p.y, source);
+    if (!handHome(w, kind || "image")) return null;
+    return w;
+  }
+  function frameLocal(sheet, at) {
+    var box = sheet.frame.getBoundingClientRect();
+    var iw = sheet.frame.clientWidth || box.width || 1;
+    var ih = sheet.frame.clientHeight || box.height || 1;
+    return {
+      cx: (at.x - box.left) * iw / (box.width || 1),
+      cy: (at.y - box.top) * ih / (box.height || 1)
+    };
+  }
+  function handLabel(home, name) {
+    if (home === "bios") return "Drop into BIOS";
+    if (home === "sheet") return "Drop on ARCH-I-TECH";
+    if (home === "terminal") return "Copy into the terminal";
+    if (home === "dress") return "Drop on paper or ink";
+    return name;
+  }
+  // pointer from a rom frame -> desk client px via the frame's on-screen rect.
+  // Fine for a still window (a hand-off). Do not use it to move that same window:
+  // the message arrives after the last jump, so a fresh rect plus a stale client
+  // point makes the window chase itself and shake.
+  function framePoint(w, d) {
+    if (!d || !isFinite(+d.cx) || !(+d.iw > 0) || !(+d.ih > 0)) return null;
+    var r = w.frame.getBoundingClientRect();
+    return { x: r.left + (+d.cx) * r.width / (+d.iw), y: r.top + (+d.cy) * r.height / (+d.ih) };
+  }
+  function dragGrab(w, d) {
+    var r = w.frame.getBoundingClientRect();
+    var iw = +d.iw || w.frame.clientWidth || r.width || 1;
+    var ih = +d.ih || w.frame.clientHeight || r.height || 1;
+    return {
+      w: w, x: w.x, y: w.y,
+      cx: +d.cx || 0, cy: +d.cy || 0,
+      sx: r.width / iw, sy: r.height / ih
+    };
+  }
+  window.addEventListener("message", function (e) {
+    var d = e.data;
+    if (!d || d.desk !== "cc.srf") return;
+    var w = null;
+    Object.keys(wins).forEach(function (k) { if (wins[k].frame.contentWindow === e.source) w = wins[k]; });
+    if (!w || e.origin !== originOf(w.frame.src)) return; // only our own seated frames
+    if (d.t === "mindset-ready") { w._ready = true; if (w._veil) w._veil.onReady(); }
+    else if (d.t === "focus") { hideCtx(); if (d.mod) setSel(w, !sel[w.spec.id]); wakeWin(w); front(w); }
+    else if (d.t === "title-ctx") { var tp = framePoint(w, d) || { x: 40, y: 40 }; showWinMenu(w, tp.x, tp.y); }
+    else if (d.t === "ctx") { var cp = framePoint(w, d) || { x: 40, y: 40 }; if (!sel[w.spec.id]) setSel(w, true); showCtx(cp.x, cp.y, true); }
+    else if (d.t === "rest") w.el.classList.add("is-away");
+    else if (d.t === "layer") setLayer(w, d.mode);
+    else if (d.t === "dictate-result") micResult(w, d);
+    else if (d.t === "fit") {
+      var fit = String(d.fit || "");
+      if (["center", "fill", "stretch", "tile"].indexOf(fit) >= 0 && w.spec) { w.spec.fit = fit; remember(); }
+    }
+    else if (d.t === "open-rom" && d.rom) {
+      var romId = String(d.rom);
+      var romPath = String(d.path || "");
+      openRom(romId).then(function () { deliverOpen(romId, romPath); });
+    }
+    else if (d.t === "pick" && d.kind === "folder") {
+      var host = pywebview();
+      var picker = host && host.pick_folder;
+      var got = picker ? Promise.resolve(picker.call(host)).catch(function () { return ""; }) : Promise.resolve("");
+      got.then(function (path) {
+        try {
+          w.frame.contentWindow.postMessage(
+            { desk: "cc.srf", t: "picked", token: d.token || "", path: String(path || "").trim() },
+            e.origin
+          );
+        } catch (err) {}
+      });
+    }
+    else if (d.t === "popout") popoutWin(w, d);
+    else if (d.t === "active") cabRelay(d.path, w);
+    else if ((d.t === "drag-start" || d.t === "drag") && taken === w) { /* pinned while taking over */ }
+    else if (d.t === "drag-start") {
+      front(w);
+      shieldOthers(true, w);
+      var mvr = movers(w); mvr.forEach(loosen);
+      dragging = dragGrab(w, d);
+      if (dragging) {
+        dragging.w = w;
+        dragging.co = mvr.filter(function (o) { return o !== w; }).map(function (o) { return { o: o, x: o.x, y: o.y }; });
+        var p0 = framePoint(w, d);
+        if (p0) { dragging.px = p0.x; dragging.py = p0.y; noteEdgePtr(p0.x, p0.y); }
+      }
+      armEdge();
+    }
+    else if (d.t === "drag" && dragging && dragging.w === w) {
+      if (w.max) { // pull a maximized window back to its normal size under the pointer
+        w.w = w.max.w; w.h = w.max.h; w.max = null; w.el.classList.remove("is-max"); tellState(w);
+      }
+      // mx/my are pointer travel in frame css px, scaled once at the grab.
+      // The frame's live rect is not part of the sum, so a late message cannot
+      // add the previous jump on top of the next one.
+      if (dragging.sx > 0 && (isFinite(+d.mx) || isFinite(+d.my))) {
+        w.x = dragging.x + (+d.mx || 0) * dragging.sx / view.z;
+        w.y = dragging.y + (+d.my || 0) * dragging.sy / view.z;
+      } else {
+        w.x = dragging.x + (+d.dx || 0) / view.z;
+        w.y = dragging.y + (+d.dy || 0) / view.z;
+      }
+      place(w);
+      (dragging.co || []).forEach(function (c) { c.o.x = c.x + (w.x - dragging.x); c.o.y = c.y + (w.y - dragging.y); place(c.o); });
+      edgePtrFromDrag(w, d);
+      pushEdge(w);
+    }
+    else if (d.t === "drag-end") {
+      shieldOthers(false);
+      stopEdge();
+      edgePtr = null;
+      var done = dragging ? [dragging.w].concat((dragging.co || []).map(function (c) { return c.o; })) : [w];
+      dragging = null;
+      done.forEach(function (o) { settle(o); });
+      remember();
+    }
+    else if (d.t === "hand-start") {
+      shieldOthers(true, w);
+      handing = { w: w, name: d.name || (d.kind === "doc" ? "page" : d.kind === "color" ? "color" : "image"), kind: d.kind === "doc" ? "doc" : d.kind === "color" ? "color" : "image", hover: null };
+      handGhost(handing.name, framePoint(w, d));
+    }
+    else if (d.t === "hand" && handing && handing.w === w) {
+      var hp = framePoint(w, d);
+      handing.p = hp || handing.p;
+      var over = sheetAt(handing.p, w, handing.kind);
+      Object.keys(wins).forEach(function (k) { wins[k].el.classList.toggle("is-hand-over", wins[k] === over); });
+      var home = handHome(over, handing.kind);
+      if (handing.hover && handing.hover !== over) tell(handing.hover, { t: "hand-hover", on: false });
+      handing.hover = (home === "terminal" || home === "dress") ? over : null;
+      if (handing.hover && handing.p) tell(handing.hover, Object.assign({ t: "hand-hover", on: true }, frameLocal(handing.hover, handing.p)));
+      handGhost(handLabel(home, handing.name), handing.p);
+    }
+    else if (d.t === "hand-end" && handing && handing.w === w) {
+      var source = w;
+      var kind = handing.kind || "image";
+      var at = framePoint(w, d) || handing.p;
+      var sheet = sheetAt(at, source, kind);
+      clearHand();
+      if (!at || !frameHolds(source, at.x, at.y)) restWin(source);
+      if (d.error) { tell(source, { t: "hand-result", ok: false, error: String(d.error) }); return; }
+      if (kind === "color") {
+        var hex = String(d.hex || "").trim().toLowerCase();
+        if (!sheet || !/^#[0-9a-f]{6}$/.test(hex)) {
+          tell(source, { t: "hand-result", ok: false, error: "Let go on the paper or the ink" });
+          return;
+        }
+        var localColor = frameLocal(sheet, at);
+        var ackColor = "h" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+        if (handWait) clearTimeout(handWait.timer);
+        handWait = {
+          ack: ackColor, source: source,
+          timer: setTimeout(function () {
+            if (!handWait || handWait.ack !== ackColor) return;
+            handWait = null;
+            tell(source, { t: "hand-result", ok: false, error: "Let go on the paper or the ink" });
+          }, 2500)
+        };
+        tell(sheet, {
+          t: "drop", kind: "color", ack: ackColor, hex: hex,
+          name: d.name || hex, cx: localColor.cx, cy: localColor.cy
+        });
+        return;
+      }
+      if (kind === "doc") {
+        if (!sheet || typeof d.body !== "string") {
+          tell(source, { t: "hand-result", ok: false, error: "Let go over a terminal" });
+          return;
+        }
+        var local = frameLocal(sheet, at);
+        var ackDoc = "h" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+        if (handWait) clearTimeout(handWait.timer);
+        handWait = {
+          ack: ackDoc, source: source,
+          timer: setTimeout(function () {
+            if (!handWait || handWait.ack !== ackDoc) return;
+            handWait = null;
+            tell(source, { t: "hand-result", ok: false, error: "The terminal did not take the page" });
+          }, 4000)
+        };
+        tell(sheet, {
+          t: "drop", kind: "doc", ack: ackDoc,
+          name: d.name || "page",
+          title: typeof d.title === "string" ? d.title : (d.name || "page"),
+          body: d.body,
+          tags: typeof d.tags === "string" ? d.tags : "",
+          rosedoc: !!d.rosedoc,
+          page: typeof d.page === "string" ? d.page : "",
+          meta: typeof d.meta === "string" ? d.meta : "",
+          tags_yaml: typeof d.tags_yaml === "string" ? d.tags_yaml : "",
+          notes: typeof d.notes === "string" ? d.notes : "",
+          cx: local.cx, cy: local.cy
+        });
+        return;
+      }
+      if (!sheet || typeof d.src !== "string" || d.src.indexOf("data:image/") !== 0) {
+        tell(source, { t: "hand-result", ok: false, error: "Let go over the sheet or the BIOS code" });
+        return;
+      }
+      var localImg = frameLocal(sheet, at);
+      var homeImg = handHome(sheet, "image");
+      var drop = {
+        t: "drop", kind: "image", name: d.name || "image", src: d.src,
+        path: typeof d.path === "string" ? d.path : "",
+        cx: localImg.cx, cy: localImg.cy
+      };
+      if (homeImg === "bios") {
+        var ack = "h" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+        if (handWait) clearTimeout(handWait.timer);
+        handWait = {
+          ack: ack, source: source,
+          timer: setTimeout(function () {
+            if (!handWait || handWait.ack !== ack) return;
+            handWait = null;
+            tell(source, { t: "hand-result", ok: false, error: "BIOS did not take the picture" });
+          }, 2500)
+        };
+        drop.ack = ack;
+        tell(sheet, drop);
+      } else {
+        tell(sheet, drop);
+        tell(source, { t: "hand-result", ok: true, where: "sheet", name: d.name || "image" });
+      }
+    }
+    else if (d.t === "hand-ack" && handWait && d.ack === handWait.ack) {
+      clearTimeout(handWait.timer);
+      var srcWait = handWait.source;
+      handWait = null;
+      if (d.ok) tell(srcWait, { t: "hand-result", ok: true, where: d.where || "bios", name: d.name || "" });
+      else tell(srcWait, { t: "hand-result", ok: false, error: d.error || "Drop it on the BIOS code" });
+    }
+    else if (d.t === "max") toggleMax(w);
+    else if (d.t === "fingers") { // ipadzoom: touches inside this rom, in frame css px
+      var prefix = w.spec.id + ":";
+      Object.keys(worldFingers).forEach(function (k) { if (k.indexOf(prefix) === 0) delete worldFingers[k]; });
+      (d.pts || []).forEach(function (p) {
+        var pt = framePoint(w, p);
+        if (!pt) return;
+        worldFingers[prefix + String(p.id)] = { x: pt.x, y: pt.y, w: w };
+      });
+      applyWorldFingers();
+    }
+    else if (d.t === "desk-zoom") { // Shift+scroll inside a rom (zoomrework)
+      var dzp = framePoint(w, d);
+      if (d.k != null) queueDeskZoom(dzp && dzp.x, dzp && dzp.y, Math.log(+d.k || 1));
+      else queueDeskZoom(dzp && dzp.x, dzp && dzp.y, zoomLog(shiftDelta(modDelta(d.dx, d.mode), modDelta(d.dy, d.mode)), SCROLL_K));
+    }
+    else if (d.t === "wheel") { // Ctrl+scroll / pinch inside a rom: scale this window
+      var wzp = framePoint(w, d);
+      var wlog = d.k != null ? Math.log(+d.k || 1) : zoomLog(modDelta(d.dy, d.mode), PINCH_K);
+      queueWinZoom(w, wzp ? wzp.x : null, wzp ? wzp.y : null, wlog);
+    }
+    else if (d.t === "wz-reset") { front(w); setWz(w, 1); }
+    else if (d.t === "wz-by") { front(w); setWz(w, w.wz + (+d.delta || 0)); }
+    else if (d.t === "takeover") { front(w); toggleTakeover(w); }
+    else if (d.t === "restart") { front(w); restartWin(w); }
+    else if (d.t === "esc") { if (taken === w) exitTakeover(); else if (!hideCtx()) clearSel(); }
+    else if (d.t === "min") minimize(w);
+    else if (d.t === "close") { if (taken === w) exitTakeover(); closeWin(w); }
+    else if (d.t === "own") api("/api/own-window", { id: w.spec.id }).then(function (j) { say(j.ok ? "opened in its own window" : j.error); });
+    else if (d.t === "deck") say("this desk is the deck");
+  });
+  // a click into a rom iframe never reaches the desk; the desk loses focus instead
+  window.addEventListener("blur", function () {
+    setTimeout(function () {
+      var a = document.activeElement;
+      if (!a || a.tagName !== "IFRAME") return;
+      Object.keys(wins).forEach(function (k) { if (wins[k].frame === a) front(wins[k]); });
+    }, 0);
+  });
+
+  function deliverOpen(id, path) {
+    if (!path) return;
+    var tries = 0;
+    function tick() {
+      var w = wins[id];
+      var src = w && w.frame && (w.frame.getAttribute("src") || "");
+      if (!w || !src) {
+        if (tries++ < 40) setTimeout(tick, 250);
+        return;
+      }
+      var msg = { desk: "cc.srf", t: "open-path", path: path };
+      var origin = originOf(w.frame.src);
+      function send() {
+        try { w.frame.contentWindow.postMessage(msg, origin); } catch (err) {}
+      }
+      w.frame.addEventListener("load", send, { once: true });
+      send();
+    }
+    tick();
+  }
+
+  // recently launched roms for the block menu, most recent first
+  function readRecent() {
+    try { var r = JSON.parse(localStorage.getItem("cc.srf.recent") || "[]"); return Array.isArray(r) ? r : []; } catch (e) { return []; }
+  }
+  function noteRecent(id) {
+    if (!id) return;
+    var r = readRecent().filter(function (x) { return x !== id; }); r.unshift(id);
+    try { localStorage.setItem("cc.srf.recent", JSON.stringify(r.slice(0, 8))); } catch (e) {}
+  }
+  function openRom(id) {
+    noteRecent(id);
+    say("opening " + id + "\u2026");
+    return api("/api/open", { id: id }).then(function (j) {
+      if (!j.ok) { say(j.error || "could not open"); if (pendingSummon === id) pendingSummon = ""; return; }
+      // external roms (manifest window: external) open as their own Deck Host window, not a tile
+      if (j.external) { say(j.focused ? "" : j.title + " opening in its own window\u2026"); ext[id] = true; drawDock(); setTimeout(pollExt, 4000); return; }
+      say(""); spawnWindow(j);
+    });
+  }
+
+  // ---------- Load menu ----------
+  var menu = $("#loadMenu"), drop = menu && $(".srf-drop", menu), mbtn = menu && $(".srf-menu-btn", menu), list = $("#romList");
+  function shut() { if (!menu) return; drop.hidden = true; menu.classList.remove("is-open"); mbtn.setAttribute("aria-expanded", "false"); }
+  if (mbtn) mbtn.addEventListener("click", function () {
+    if (!drop.hidden) { shut(); return; }
+    drop.hidden = false; menu.classList.add("is-open"); mbtn.setAttribute("aria-expanded", "true");
+    refreshList();
+  });
+  document.addEventListener("pointerdown", function (e) { if (menu && !menu.contains(e.target)) shut(); });
+  function refreshList() {
+    return api("/api/tiles").then(function (j) {
+      list.innerHTML = "";
+      var tiles = (j.tiles || []);
+      if (!tiles.length) { list.innerHTML = '<div class="srf-drop-note">no roms on this deck yet</div>'; return; }
+      tiles.forEach(function (t) {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.disabled = !t.launchable;
+        b.innerHTML = '<span class="srf-rom-dot"></span><span class="srf-rom-name"></span><span class="srf-rom-chip"></span>';
+        $(".srf-rom-dot", b).classList.toggle("is-warm", !!t.warm);
+        $(".srf-rom-name", b).textContent = t.name + (t.launchable ? "" : " \u00b7 " + (t.sub || "soon"));
+        $(".srf-rom-chip", b).textContent = t.chip_code || t.label || "";
+        b.addEventListener("click", function () { shut(); openRom(t.id); });
+        list.appendChild(b);
+      });
+    });
+  }
+  function pywebview() { return window.pywebview && window.pywebview.api; }
+  var ask = $("#ask"), askPath = $("#askPath");
+  function askFor(title, note) {
+    return new Promise(function (done) {
+      $("#askTitle").textContent = title; $("#askNote").textContent = note || ""; askPath.value = "";
+      ask.onclose = function () { done(ask.returnValue === "ok" ? askPath.value.trim() : ""); };
+      ask.showModal(); askPath.focus();
+    });
+  }
+  function pickThen(kind, title, endpoint) {
+    var host = pywebview();
+    var picker = host && (kind === "rom" ? host.pick_archive : host.pick_folder);
+    var got = picker ? Promise.resolve(picker.call(host)).catch(function () { return ""; }) : Promise.resolve("");
+    return got.then(function (p) {
+      return (p && String(p).trim()) || askFor(title, kind === "rom" ? "a .rom (or .zip) cart file" : "an unpacked rom folder (rom.manifest, rom/ or server.py)");
+    }).then(function (p) {
+      if (!p) return;
+      say("loading\u2026");
+      return api(endpoint, { path: p }).then(function (j) {
+        if (!j.ok) { say(j.error || "not loaded"); return; }
+        say(j.message || "loaded");
+        loadTiles();
+        if (j.id) openRom(j.id);
+      });
+    });
+  }
+  if (drop) drop.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-act]"); if (!b) return;
+    shut();
+    if (b.getAttribute("data-act") === "rom") pickThen("rom", "Load a .rom cart", "/api/install");
+    else pickThen("dev", "Point at a dev folder", "/api/link");
+  });
+
+  // ---------- dock (launch bar) ----------
+  var pins = [], tiles = [], tileById = {};
+  var pillsEl = $("#dockPills"), search = $("#dockSearch");
+  var ext = {}; // running external-window roms (GrokXOI etc.) -> chip in the dock
+  var GROK_ID = "elle-xoi", grokBtn = $("#dockGrok"); // GrokXOI: own button by the hamburger, not a dock chip
+  function paintGrok() { if (grokBtn) grokBtn.classList.toggle("is-on", !!ext[GROK_ID]); }
+  if (grokBtn) grokBtn.addEventListener("click", function () {
+    if (ext[GROK_ID]) api("/api/rom/" + GROK_ID + "/focus", {}).then(function (j) { if (!j.ok) pollExt(); });
+    else openRom(GROK_ID);
+  });
+  // FIND (cc.fnd): one search over everything, in a desk window (started quietly by the desk if down)
+  var FIND_WIN = "cc.fnd~dock", findBtn = $("#dockFind");
+  if (findBtn) findBtn.addEventListener("click", function () {
+    if (wins[FIND_WIN]) { front(wins[FIND_WIN]); seekWin(wins[FIND_WIN]); return; }
+    api("/api/finddock").then(function (j) {
+      if (!j || !j.ok) { if (j && j.blocked) findBtn.hidden = true; return; }
+      setTimeout(function () {
+        spawnWindow({ id: FIND_WIN, child: true, parent: "cc.fnd", url: j.url, health: "",
+          title: "FIND", chip: "cc.fnd", width: 1000, height: 700 });
+      }, j.up ? 0 : 1500);
+    });
+  });
+  // dictation: the mic records here (desk page, 127.0.0.1 = secure context), turns the clip into 16 kHz mono WAV,
+  // POSTs it to this Surface (/api/dictate: CS9 or the local model) and posts the text to the front window's
+  // desk-embed, which types it at the caret of the field last focused there. No window or no field: clipboard.
+  var micBtn = $("#dockMic"), mic = { rec: null, stream: null, parts: [], busy: false, starting: false, target: null, wait: null,
+    ctx: null, src: null, proc: null, mute: null, pcm: [], rate: 0, pcmOk: null, stopTimer: null, t0: 0 };
+  var MIC_STOP_MS = 4000;      // after "stop", onstop must come within this
+  var MIC_DECODE_MS = 6000;    // turning the recording into WAV
+  var MIC_POST_MS = 45000;     // the whole transcription (CS9 up to 20 s, then the local model)
+  function micPaint() {
+    if (!micBtn) return;
+    micBtn.classList.toggle("is-rec", !!mic.rec);
+    micBtn.classList.toggle("is-busy", mic.busy);
+    micBtn.setAttribute("aria-pressed", mic.rec ? "true" : "false");
+  }
+  function micReset() { // the button always comes back to idle, whatever happened
+    if (mic.stopTimer) { clearTimeout(mic.stopTimer); mic.stopTimer = null; }
+    mic.rec = null; mic.busy = false; mic.starting = false; micPaint();
+  }
+  function micLog(ev, extra) {
+    try {
+      var body = JSON.stringify(Object.assign({ ev: ev, t: Date.now(), rec_mime: mic.recMime || "", blob: mic.blobSize, pcm: mic.pcmLen }, extra || {}));
+      if (navigator.sendBeacon) navigator.sendBeacon("/api/dictate/log", new Blob([body], { type: "application/json" }));
+      else fetch("/api/dictate/log", { method: "POST", body: body, keepalive: true }).catch(function () {});
+    } catch (e) {}
+  }
+  function micWithTimeout(p, ms, msg) {
+    return new Promise(function (resolve, reject) {
+      var done = false, t = setTimeout(function () { if (!done) { done = true; reject(new Error(msg)); } }, ms);
+      p.then(function (v) { if (!done) { done = true; clearTimeout(t); resolve(v); } },
+             function (e) { if (!done) { done = true; clearTimeout(t); reject(e); } });
+    });
+  }
+  function micWav(f, rate) {
+    var b = new ArrayBuffer(44 + f.length * 2), v = new DataView(b);
+    function s(o, x) { for (var i = 0; i < x.length; i++) v.setUint8(o + i, x.charCodeAt(i)); }
+    s(0, "RIFF"); v.setUint32(4, 36 + f.length * 2, true); s(8, "WAVEfmt ");
+    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+    s(36, "data"); v.setUint32(40, f.length * 2, true);
+    for (var i = 0; i < f.length; i++) { var x = Math.max(-1, Math.min(1, f[i])); v.setInt16(44 + i * 2, x < 0 ? x * 0x8000 : x * 0x7fff, true); }
+    return new Blob([b], { type: "audio/wav" });
+  }
+  // raw samples caught straight from the mic (ScriptProcessor), resampled to 16 kHz mono
+  function micPcmTo16k(chunks, rate) {
+    var n = 0; chunks.forEach(function (c) { n += c.length; });
+    var all = new Float32Array(n), o = 0;
+    chunks.forEach(function (c) { all.set(c, o); o += c.length; });
+    if (rate === 16000) return all;
+    var m = Math.max(1, Math.round(n * 16000 / rate)), out = new Float32Array(m), step = rate / 16000;
+    for (var i = 0; i < m; i++) {
+      var x = i * step, a = Math.floor(x), b = Math.min(n - 1, a + 1), f = x - a;
+      out[i] = all[a] * (1 - f) + all[b] * f;
+    }
+    return out;
+  }
+  function micPcmCount() { var n = 0; mic.pcm.forEach(function (c) { n += c.length; }); return n; }
+  function micStopPcm() {
+    try { if (mic.proc) { mic.proc.onaudioprocess = null; mic.proc.disconnect(); } } catch (e) {}
+    try { if (mic.src) mic.src.disconnect(); } catch (e) {}
+    try { if (mic.mute) mic.mute.disconnect(); } catch (e) {}
+    mic.proc = mic.src = mic.mute = null;
+  }
+  function micTo16k(blob) {
+    var Ctx = window.AudioContext || window.webkitAudioContext, ctx = new Ctx();
+    return blob.arrayBuffer().then(function (ab) { return ctx.decodeAudioData(ab); }).then(function (buf) {
+      try { ctx.close(); } catch (e) {}
+      var oc = new OfflineAudioContext(1, Math.max(1, Math.ceil(buf.duration * 16000)), 16000);
+      var src = oc.createBufferSource(); src.buffer = buf; src.connect(oc.destination); src.start();
+      return oc.startRendering();
+    }).then(function (r) { return micWav(r.getChannelData(0), 16000); });
+  }
+  function micCopy(text, why) {
+    function done(ok) { say(ok ? why + " Copied the words instead: paste them where you want them." : why + " Words: " + text); }
+    try { navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(micCopyOld(text)); }); }
+    catch (e) { done(micCopyOld(text)); }
+  }
+  function micCopyOld(text) {
+    var ta = document.createElement("textarea"); ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    var ok = false; try { ok = document.execCommand("copy"); } catch (e) {}
+    ta.remove(); return ok;
+  }
+  function micResult(w, d) {
+    if (!mic.wait || mic.wait.w !== w) return;
+    clearTimeout(mic.wait.timer);
+    var text = mic.wait.text, where = mic.wait.where; mic.wait = null;
+    if (d.ok) say("Dictated (" + where + ").");
+    else micCopy(text, "No text field was picked in that window.");
+  }
+  function micDeliver(text, where) {
+    var w = mic.target && wins[mic.target];
+    if (!text) { say("Didn't catch any words."); return; }
+    if (!w || !w.frame || !w.frame.contentWindow || w.el.hidden) { micCopy(text, "No window to type into."); return; }
+    mic.wait = { w: w, text: text, where: where, timer: setTimeout(function () {
+      if (mic.wait && mic.wait.w === w) { mic.wait = null; micCopy(text, "That window can't take dictation."); }
+    }, 1200) };
+    try { w.frame.contentWindow.postMessage({ desk: "cc.srf", t: "dictate", text: text }, originOf(w.frame.src)); }
+    catch (e) { clearTimeout(mic.wait.timer); mic.wait = null; micCopy(text, "That window can't take dictation."); }
+  }
+  function micSend(wavPromise) {
+    say("Writing it down…");
+    micWithTimeout(wavPromise, MIC_DECODE_MS, "couldn't read the recording").then(function (wav) {
+      if (!wav || wav.size <= 44) throw new Error("the recording was empty");
+      var ctl = window.AbortController ? new AbortController() : null;
+      var timer = ctl ? setTimeout(function () { ctl.abort(); }, MIC_POST_MS) : null;
+      return fetch("/api/dictate", { method: "POST", headers: { "Content-Type": "audio/wav" }, body: wav,
+        signal: ctl ? ctl.signal : undefined }).then(function (r) { return r.json(); }, function (e) {
+        if (e && e.name === "AbortError") throw new Error("no answer in " + (MIC_POST_MS / 1000) + " s");
+        throw e;
+      }).then(function (j) { if (timer) clearTimeout(timer); return j; });
+    }).then(function (j) {
+      if (!j || !j.ok) { say("Dictation didn't work: " + ((j && j.error) || "no answer")); micLog("server-error", { error: j && j.error }); return; }
+      micLog("ok", { where: j.where, ms: j.ms });
+      micDeliver(String(j.text || "").trim(), j.where === "server" ? "Command Station" : "this computer");
+    }).catch(function (e) {
+      var m = (e && e.message) || String(e);
+      say("Dictation didn't work: " + m + "."); micLog("fail", { error: m });
+    }).then(function () { micReset(); });
+  }
+  function micFinish(blob) {
+    micStopPcm();
+    if (mic.stream) { try { mic.stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {} }
+    mic.stream = null;
+    var pcmN = micPcmCount();
+    mic.blobSize = blob ? blob.size : 0; mic.pcmLen = pcmN;
+    var hasPcm = mic.pcmOk && pcmN >= mic.rate * 0.3;
+    micLog("stop", {});
+    if (hasPcm) { // straight from the mic: no container to decode (WebKitGTK's MediaRecorder gives empty audio/mp4)
+      var chunks = mic.pcm, rate = mic.rate; mic.pcm = [];
+      micSend(Promise.resolve(micWav(micPcmTo16k(chunks, rate), 16000)));
+      return;
+    }
+    mic.pcm = [];
+    if (blob && blob.size > 0) { micSend(micTo16k(blob)); return; }
+    say("No sound was recorded. Check the mic and try again.");
+    micReset();
+  }
+  function micStop() {
+    var rec = mic.rec;
+    if (!rec) return;
+    mic.busy = true; mic.rec = null; micPaint(); say("Writing it down…");
+    mic.stopTimer = setTimeout(function () { // recorder never said it stopped: go on with what we have
+      mic.stopTimer = null; micLog("stop-timeout", {}); micFinish(new Blob(mic.parts, { type: mic.recMime || "" }));
+    }, MIC_STOP_MS);
+    try { rec.stop(); } catch (e) { clearTimeout(mic.stopTimer); mic.stopTimer = null; micFinish(new Blob(mic.parts, { type: mic.recMime || "" })); }
+  }
+  function micStart() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { say("This browser can't record here."); return; }
+    if (mic.starting) return;
+    mic.starting = true;
+    // WebKitGTK (Epiphany) leaves a new AudioContext "suspended" until resume() runs inside the click itself;
+    // after getUserMedia answers, the click's permission is gone. So make and resume it here, synchronously.
+    try {
+      var Ctx0 = window.AudioContext || window.webkitAudioContext;
+      if (Ctx0 && (!mic.ctx || mic.ctx.state === "closed")) mic.ctx = new Ctx0();
+      if (mic.ctx && mic.ctx.state === "suspended") { var rp0 = mic.ctx.resume(); if (rp0 && rp0.catch) rp0.catch(function () {}); }
+    } catch (e) {}
+    var fw = frontWin(); mic.target = fw ? fw.spec.id : null;
+    navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+      mic.starting = false; mic.stream = stream; mic.parts = []; mic.pcm = []; mic.pcmOk = false;
+      // raw mic samples (works in WebKitGTK/Epiphany, where MediaRecorder only makes empty audio/mp4)
+      try {
+        var Ctx = window.AudioContext || window.webkitAudioContext;
+        mic.ctx = mic.ctx && mic.ctx.state !== "closed" ? mic.ctx : new Ctx();
+        try { var rp = mic.ctx.resume(); if (rp && rp.catch) rp.catch(function () {}); } catch (e) {}
+        mic.rate = mic.ctx.sampleRate;
+        mic.src = mic.ctx.createMediaStreamSource(stream);
+        mic.proc = mic.ctx.createScriptProcessor(4096, 1, 1);
+        mic.proc.onaudioprocess = function (e) { mic.pcm.push(new Float32Array(e.inputBuffer.getChannelData(0))); mic.pcmOk = true; };
+        mic.mute = mic.ctx.createGain(); mic.mute.gain.value = 0; // never play the mic back
+        mic.src.connect(mic.proc); mic.proc.connect(mic.mute); mic.mute.connect(mic.ctx.destination);
+      } catch (e) { mic.pcmOk = false; }
+      // MediaRecorder alongside, used only when it gives data and the raw samples didn't arrive
+      var rec = null;
+      if (window.MediaRecorder) {
+        try {
+          var type = ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/webm", "audio/ogg", "audio/mp4"].filter(function (t) {
+            return MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t); })[0];
+          rec = type ? new MediaRecorder(stream, { mimeType: type }) : new MediaRecorder(stream);
+          mic.recMime = rec.mimeType || type || "";
+          rec.ondataavailable = function (e) { if (e.data && e.data.size) mic.parts.push(e.data); };
+          rec.onstop = function () {
+            if (!mic.stopTimer) return; // already handled (stop timed out)
+            clearTimeout(mic.stopTimer); mic.stopTimer = null;
+            micFinish(new Blob(mic.parts, { type: rec.mimeType || type || "" }));
+          };
+          rec.onerror = function () { micLog("recorder-error", {}); };
+          rec.start(250);
+        } catch (e) { rec = null; }
+      }
+      mic.rec = rec || { stop: function () { if (mic.stopTimer) { clearTimeout(mic.stopTimer); mic.stopTimer = null; } micFinish(null); } };
+      if (!rec && !mic.proc) { mic.rec = null; say("This browser can't record here."); micReset(); return; }
+      micPaint(); say("Listening… click the mic again to stop.");
+      micLog("start", {});
+    }, function (e) {
+      mic.starting = false;
+      say("No mic: " + (e && e.name === "NotAllowedError" ? "permission was not given." : ((e && e.message) || e)));
+      micReset();
+    });
+  }
+  if (micBtn) {
+    micBtn.addEventListener("mousedown", function (e) { e.preventDefault(); }); // keep focus where it is
+    micBtn.addEventListener("click", function () {
+      if (mic.busy || mic.starting) return;
+      if (mic.rec) micStop(); else micStart();
+    });
+    fetch("/api/dictate/ping", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) {
+      if (!j || !j.ok || j.role === "off") micBtn.hidden = true;
+    }).catch(function () { micBtn.hidden = true; });
+  }
+  var extBusy = false;
+  function pollExt() {
+    if (extBusy) return; extBusy = true; // one poll at a time; slow checks must not pile up
+    fetch("/api/external", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) {
+      var next = {}; (j.roms || []).forEach(function (r) { if (r.running) next[r.id] = true; });
+      if (Object.keys(next).sort().join() !== Object.keys(ext).sort().join()) { ext = next; drawDock(); }
+      paintGrok();
+    }).catch(function () {}).then(function () { extBusy = false; });
+  }
+  setInterval(pollExt, 5000);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) pollExt(); });
+  window.addEventListener("focus", pollExt);
+  function shortCode(t) {
+    var c = String((t && (t.chip_code || t.label)) || "");
+    return (c.indexOf(".") >= 0 ? c.split(".").pop() : c).slice(0, 4).toLowerCase();
+  }
+  function loadTiles() {
+    return api("/api/tiles").then(function (j) {
+      tiles = (j.tiles || []).filter(function (t) { return t.launchable; });
+      tileById = {}; tiles.forEach(function (t) { tileById[t.id] = t; });
+      drawDock();
+    });
+  }
+  function dockIds() {
+    var q = search.value.trim().toLowerCase();
+    if (q) {
+      return tiles.filter(function (t) {
+        return (t.name + " " + (t.chip_code || "") + " " + t.id).toLowerCase().indexOf(q) >= 0;
+      }).map(function (t) { return t.id; });
+    }
+    var ids = pins.filter(function (id) { return tileById[id] || wins[id]; });
+    Object.keys(wins).forEach(function (id) {
+      var w = wins[id];
+      if (w.spec.child) { if (w.el.hidden && ids.indexOf(id) < 0) ids.push(id); return; }
+      if (ids.indexOf(id) < 0) ids.push(id);
+    });
+    Object.keys(ext).forEach(function (id) { if (ids.indexOf(id) < 0) ids.push(id); });
+    return ids.filter(function (id) { return id !== GROK_ID; });
+  }
+  // grouptabs: dock pills of roms in a surface group sit together under a tab named after it
+  function tabFolds() { try { return JSON.parse(localStorage.getItem("cc.srf.tabfold") || "{}") || {}; } catch (e) { return {}; } }
+  function drawDock() {
+    if (!pillsEl) return;
+    pillsEl.innerHTML = "";
+    var ids = dockIds(), into = {}, tabs = {}, folds = tabFolds();
+    if (!search.value.trim()) ids.forEach(function (id) {
+      var g = groupOf(id); if (!g) return;
+      if (!tabs[g]) {
+        var G = groups[g], tab = document.createElement("div"); tab.className = "srf-ptab"; tab.setAttribute("data-grp", g);
+        var h = document.createElement("button"); h.type = "button"; h.className = "srf-ptab-head";
+        h.innerHTML = '<span class="srf-ptab-arrow"></span><span class="srf-ptab-name"></span><span class="srf-ptab-n"></span>';
+        $(".srf-ptab-name", h).textContent = G.title || "Group";
+        h.title = "group \u00b7 click to " + (folds[g] ? "open" : "fold");
+        tab.appendChild(h);
+        var body = document.createElement("div"); body.className = "srf-ptab-body"; tab.appendChild(body);
+        tab.classList.toggle("is-fold", !!folds[g]);
+        pillsEl.appendChild(tab); tabs[g] = { tab: tab, body: body, n: 0 };
+      }
+      into[id] = tabs[g];
+    });
+    ids.forEach(function (id) {
+      var t = tileById[id], w = wins[id];
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "srf-pill"; b.setAttribute("data-rom", id);
+      b.innerHTML = '<span class="srf-pill-code"></span><span class="srf-pill-name"></span>';
+      $(".srf-pill-code", b).textContent = shortCode(t || { chip_code: w && w.spec.chip });
+      $(".srf-pill-name", b).textContent = (t && t.name) || (w && w.spec.title) || id;
+      if (w) b.classList.add(w.el.hidden ? "is-min" : "is-open");
+      if (ext[id]) b.classList.add("is-open");
+      if (w && !w.el.hidden && w.el.classList.contains("is-front")) { b.classList.add("is-focus"); b.setAttribute("aria-current", "true"); }
+      if (pins.indexOf(id) >= 0) b.classList.add("is-pinned");
+      b.title = (w && w.spec.child) ? "minimized \u00b7 click to bring it back \u00b7 Shift+click to bring it here"
+        : (pins.indexOf(id) >= 0 ? "pinned" : "not pinned") + " \u00b7 click to go there \u00b7 Shift+click to bring it here \u00b7 right-click for pin or bring here";
+      var T = into[id];
+      if (T) { T.body.appendChild(b); T.n++; if (b.classList.contains("is-open") || b.classList.contains("is-min")) T.tab.classList.add("is-live"); }
+      else pillsEl.appendChild(b);
+    });
+    Object.keys(tabs).forEach(function (g) { $(".srf-ptab-n", tabs[g].tab).textContent = tabs[g].n; $(".srf-ptab-arrow", tabs[g].tab).textContent = tabs[g].tab.classList.contains("is-fold") ? "\u25b8" : "\u25be"; });
+  }
+  // pan the canvas (current zoom kept) so the window sits in the middle of the viewport
+  function winCenterOff(w) {
+    var b = worldBox(w), s = view.z * b.s, c = viewCenter();
+    return { dx: c.x - (view.x + b.x * view.z + w.w * s / 2), dy: c.y - (view.y + b.y * view.z + w.h * s / 2) };
+  }
+  function isCentered(w) { if (w.max || taken === w) return true; var o = winCenterOff(w); return Math.abs(o.dx) < 3 && Math.abs(o.dy) < 3; }
+  function centerOn(w) {
+    if (w.max || taken) return;
+    var o = winCenterOff(w);
+    view.x += o.dx; view.y += o.dy; paint(); remember();
+  }
+
+  function seekWin(w) { // pan to this window, unless boot / sync / takeover / max
+    if (seekMute || !w || taken || w.max) return;
+    if (w.el && w.el.hidden) return;
+    front(w);
+    centerOn(w);
+  }
+  function worldCenter() {
+    var c = viewCenter();
+    return { x: (c.x - view.x) / view.z, y: (c.y - view.y) / view.z };
+  }
+  function isBgWin(w) {
+    return !!(w && (w.el.classList.contains("is-back") || (w.spec && w.spec.layer === "bg")));
+  }
+  function freeWin(w) { // leave a group, keeping canvas coords
+    loosen(w);
+    w.loose = false;
+    if (!w.spec) return;
+    var old = groupOf(w.spec.id);
+    if (old && groups[old]) {
+      groups[old].members = groups[old].members.filter(function (m) { return m !== w.spec.id; });
+      paintGroup(groups[old]);
+    }
+  }
+  function bringWinHere(w) { // move this window to the current view centre; keep size and wz
+    if (!w || taken) return;
+    if (w.el.hidden) restore(w);
+    if (w.max) toggleMax(w);
+    if (taken === w) return;
+    freeWin(w);
+    var c = worldCenter(), s = w.wz || 1;
+    w.x = c.x - (w.w * s) / 2;
+    w.y = c.y - (w.h * s) / 2;
+    place(w); front(w); remember();
+  }
+  function bringHere(id) {
+    if (!id) return;
+    var w = wins[id];
+    if (!w && ext[id]) { api("/api/rom/" + encodeURIComponent(id) + "/focus", {}).then(function (j) { if (!j.ok) pollExt(); }); return; }
+    if (!w) { pendingSummon = id; openRom(id); return; }
+    bringWinHere(w);
+  }
+  function gatherHere() { // lay open desk windows (and groups as units) around the view centre
+    if (taken) { say("leave the full-screen rom first"); return; }
+    var items = [], seenG = {};
+    Object.keys(wins).forEach(function (id) {
+      var w = wins[id];
+      if (!w || w.el.hidden || w.max || taken === w || isBgWin(w)) return;
+      var gid = groupOf(id);
+      if (gid && groups[gid]) {
+        if (!seenG[gid]) { seenG[gid] = 1; items.push({ kind: "group", G: groups[gid] }); }
+        return;
+      }
+      items.push({ kind: "win", w: w });
+    });
+    if (!items.length) { say("nothing open to gather"); return; }
+    items.forEach(function (it) {
+      if (it.kind === "win") { var s = it.w.wz || 1; it.ww = it.w.w * s; it.hh = it.w.h * s; }
+      else { var G = it.G; it.ww = G.w * G.s; it.hh = G.c ? GBAR : (GBAR + G.h * G.s); }
+    });
+    items.sort(function (a, b) {
+      var ax = a.kind === "win" ? a.w.x : a.G.x, ay = a.kind === "win" ? a.w.y : a.G.y;
+      var bx = b.kind === "win" ? b.w.x : b.G.x, by = b.kind === "win" ? b.w.y : b.G.y;
+      return ax === bx ? ay - by : ax - bx;
+    });
+    var gap = 24 / view.z, n = items.length, cellW = 0, cellH = 0;
+    items.forEach(function (it) { if (it.ww > cellW) cellW = it.ww; if (it.hh > cellH) cellH = it.hh; });
+    cellW += gap; cellH += gap;
+    var r = vp.getBoundingClientRect();
+    var availW = (SCREENS ? SCREENS[0].w : r.width) / view.z;
+    var cols = Math.max(1, Math.ceil(Math.sqrt(n)));
+    while (cols > 1 && cols * cellW - gap > availW * 0.92) cols--;
+    var rows = Math.ceil(n / cols);
+    var gridW = cols * cellW - gap, gridH = rows * cellH - gap;
+    var c = worldCenter(), x0 = c.x - gridW / 2, y0 = c.y - gridH / 2;
+    items.forEach(function (it, i) {
+      var col = i % cols, row = Math.floor(i / cols);
+      var cx = x0 + col * cellW + (cellW - gap) / 2;
+      var cy = y0 + row * cellH + (cellH - gap) / 2;
+      if (it.kind === "win") {
+        var s = it.w.wz || 1;
+        it.w.x = cx - (it.w.w * s) / 2;
+        it.w.y = cy - (it.w.h * s) / 2;
+        place(it.w);
+      } else {
+        it.G.x = cx - it.ww / 2;
+        it.G.y = cy - it.hh / 2;
+        paintGroup(it.G);
+        placeMembers(it.G);
+      }
+    });
+    remember();
+    drawDock();
+    say("gathered here");
+  }
+  function pillGo(id) {
+    noteRecent(id);
+    var w = wins[id];
+    // external rom (own Deck Host window): the server brings it to the front
+    if (!w && ext[id]) { api("/api/rom/" + encodeURIComponent(id) + "/focus", {}).then(function (j) { if (!j.ok) pollExt(); }); return; }
+    if (!w) { openRom(id); return; }
+    if (w.el.hidden) { restore(w); centerOn(w); }
+    else if (w.el.classList.contains("is-front") && isCentered(w)) minimize(w);
+    else { front(w); centerOn(w); }
+  }
+  function openPill(id) { // the tile's right-click Open: show it and pan to it (never folds it away like a click on the front one)
+    var w = wins[id];
+    if (!w) { pillGo(id); return; }
+    noteRecent(id);
+    if (w.el.hidden) restore(w); else front(w);
+    centerOn(w);
+  }
+  pillsEl.addEventListener("click", function (e) {
+    var th = e.target.closest(".srf-ptab-head");
+    if (th) { var g = th.parentNode.getAttribute("data-grp"), f = tabFolds(); if (f[g]) delete f[g]; else f[g] = 1; try { localStorage.setItem("cc.srf.tabfold", JSON.stringify(f)); } catch (x) {} drawDock(); return; }
+    var b = e.target.closest(".srf-pill"); if (!b) return;
+    if (e.shiftKey) bringHere(b.getAttribute("data-rom"));
+    else pillGo(b.getAttribute("data-rom"));
+  });
+  pillsEl.addEventListener("contextmenu", function (e) {
+    var b = e.target.closest(".srf-pill"); if (!b) return;
+    e.preventDefault();
+    var id = b.getAttribute("data-rom"), w = wins[id];
+    openMenu([
+      { label: "Open", fn: function () { openPill(id); } },
+      { label: "Restart", off: !w, fn: function () { front(w); restartWin(w); } },
+      { label: "Close", off: !w, fn: function () { if (taken === w) exitTakeover(); closeWin(w); } },
+      "-",
+      { label: "Bring here", fn: function () { bringHere(id); } },
+      { label: pins.indexOf(id) >= 0 ? "Unpin" : "Pin", fn: function () {
+        var i = pins.indexOf(id);
+        if (i >= 0) pins.splice(i, 1); else pins.push(id);
+        drawDock(); remember();
+      } }
+    ], e.clientX, e.clientY);
+  });
+  search.addEventListener("input", drawDock);
+  search.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") { var ids = dockIds(); if (ids.length) { pillGo(ids[0]); search.value = ""; drawDock(); search.blur(); } }
+    else if (e.key === "Escape") { search.value = ""; drawDock(); search.blur(); }
+  });
+  // hamburger = the Load menu's actions
+  var burger = $("#dockBurger"), dmenu = $("#dockMenu");
+  function shutDock() { dmenu.hidden = true; burger.setAttribute("aria-expanded", "false"); }
+  // block menu: tiles grouped by maker (accent from the chip_code prefix), pins on top
+  var BM_MAKERS = {};
+  function bmMaker(t) { var c = String(t.chip_code || ""); return c.indexOf(".") > 0 ? c.split(".")[0].toLowerCase() : "other"; }
+  function bmColor(m) { return "var(--bm-" + (m === "cc" || m === "bb" || m === "mira" ? m : "other") + ")"; }
+  function bmMono(name) {
+    var w = String(name || "?").replace(/^the\s+/i, "").split(/[\s\-]+/).filter(Boolean);
+    return (w.length > 1 ? w[0][0] + w[1][0] : w[0].slice(0, 2)).toUpperCase();
+  }
+  function bmTile(t, go) {
+    var b = document.createElement("button"); b.type = "button"; b.className = "bm-tile";
+    b.style.setProperty("--bm-c", bmColor(bmMaker(t)));
+    b.innerHTML = '<span class="bm-ico"></span><span class="bm-name"></span><span class="bm-chip"></span>';
+    var ico = b.querySelector(".bm-ico");
+    if (t.icon) { var im = document.createElement("img"); im.alt = ""; im.src = t.icon; im.onerror = function () { ico.textContent = bmMono(t.name); }; ico.appendChild(im); }
+    else ico.textContent = bmMono(t.name);
+    b.querySelector(".bm-name").textContent = t.name;
+    b.querySelector(".bm-chip").textContent = t.chip_code || "";
+    b.title = t.name + (t.chip_code ? " \u00b7 " + t.chip_code : "");
+    b.addEventListener("click", function () { go(t); });
+    return b;
+  }
+  function bmRow(t, go) {
+    var b = document.createElement("button"); b.type = "button"; b.className = "bm-row";
+    b.style.setProperty("--bm-c", bmColor(bmMaker(t)));
+    b.innerHTML = '<span class="bm-ico"></span><span class="bm-name"></span><span class="bm-chip"></span>';
+    b.querySelector(".bm-ico").textContent = bmMono(t.name);
+    b.querySelector(".bm-name").textContent = t.name;
+    b.querySelector(".bm-chip").textContent = t.chip_code || "";
+    b.title = t.name + (t.chip_code ? " \u00b7 " + t.chip_code : "");
+    b.addEventListener("click", function () { go(t); });
+    return b;
+  }
+  function bmHead(box, label, color, cls) {
+    var h = document.createElement("div"); h.className = cls || "bm-head";
+    if (color) h.style.setProperty("--bm-c", color);
+    if (!cls) h.innerHTML = '<span class="bm-dot"></span><span></span>';
+    (h.lastChild || h).textContent = label; if (cls) h.textContent = label;
+    box.appendChild(h);
+  }
+  function bmNote(box, text) { var n = document.createElement("div"); n.className = "bm-note"; n.textContent = text; box.appendChild(n); }
+  // recent: ids most-recent first; falls back to pins, then the first tiles
+  function bmPaint(box, tiles, recent, pins, query, go, note) {
+    box.innerHTML = "";
+    var left = document.createElement("div"); left.className = "bm-recent";
+    var right = document.createElement("div"); right.className = "bm-all";
+    var scroll = document.createElement("div"); scroll.className = "bm-scroll";
+    box.appendChild(left); box.appendChild(right);
+    bmHead(right, "ALL ROMS", "", "bm-title"); right.appendChild(scroll);
+    var q = String(query || "").trim().toLowerCase();
+    bmHead(left, q ? "MATCHES" : "RECENT", "", "bm-title");
+    if (note) { bmNote(left, note); return; }
+    if (!tiles.length) { bmNote(left, "no roms on this deck yet"); return; }
+    var list = tiles;
+    if (q) list = tiles.filter(function (t) { return (t.name + " " + (t.chip_code || "") + " " + t.id).toLowerCase().indexOf(q) >= 0; });
+    var byId = {}; tiles.forEach(function (t) { byId[t.id] = t; });
+    function pick(ids) { return (ids || []).map(function (id) { return byId[id]; }).filter(Boolean); }
+    var rec = q ? list : pick(recent);
+    if (!rec.length) rec = pick(pins);
+    if (!rec.length) rec = tiles;
+    rec = rec.slice(0, 9);
+    if (!list.length) { bmNote(left, "no rom matches that"); bmNote(scroll, "\u2014"); return; }
+    var g = document.createElement("div"); g.className = "bm-grid";
+    rec.forEach(function (t) { g.appendChild(bmTile(t, go)); });
+    left.appendChild(g);
+    var groups = {}, order = [];
+    list.forEach(function (t) { var m = bmMaker(t); if (!groups[m]) { groups[m] = []; order.push(m); } groups[m].push(t); });
+    order.sort(function (a, b) { return a < b ? -1 : 1; });
+    order.forEach(function (m) {
+      bmHead(scroll, BM_MAKERS[m] || m.toUpperCase(), bmColor(m));
+      groups[m].forEach(function (t) { scroll.appendChild(bmRow(t, go)); });
+    });
+  }
+  var bmSearch = $("#bmSearch");
+  function paintDockList(note) {
+    bmPaint($("#dockList"), tiles, readRecent(), pins, bmSearch.value, function (t) { shutDock(); pillGo(t.id); }, note);
+  }
+  bmSearch.addEventListener("input", function () { paintDockList(); });
+  burger.addEventListener("click", function () {
+    if (!dmenu.hidden) { shutDock(); return; }
+    dmenu.hidden = false; burger.setAttribute("aria-expanded", "true"); pollExt();
+    bmSearch.value = ""; bmSearch.focus();
+    if (tiles.length) { paintDockList(); return; }
+    paintDockList("loading roms\u2026");
+    loadTiles().then(function () { paintDockList(); }, function () { paintDockList(); });
+  });
+  dmenu.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-act]"); if (!b) return;
+    shutDock();
+    var act = b.getAttribute("data-act");
+    if (act === "settings") { paintSettings(); $("#settings").showModal(); return; }
+    if (act === "skins") { paintSkins(); $("#skins").showModal(); return; }
+    if (act === "reload") { location.reload(); return; }
+    if (act === "rom") pickThen("rom", "Load a .rom cart", "/api/install").then(loadTiles);
+    else if (act === "dev") pickThen("dev", "Point at a dev folder", "/api/link").then(loadTiles);
+  });
+  document.addEventListener("pointerdown", function (e) { if (!dmenu.hidden && !e.target.closest(".srf-dock-left")) shutDock(); });
+  function paintSettings() { var box = $("#setEdge"); if (box) box.checked = !!settings.edgeScroll; }
+  function readSettings(m) {
+    var edge = true;
+    if (m && m.settings && m.settings.edgeScroll === false) edge = false;
+    try {
+      var local = JSON.parse(localStorage.getItem("cc.srf.settings") || "null");
+      if (local && typeof local.edgeScroll === "boolean") edge = local.edgeScroll;
+    } catch (e) {}
+    settings.edgeScroll = edge;
+    paintSettings();
+    var c = m && m.settings && m.settings.cabdock;
+    if (c && typeof c === "object") {
+      cab.side = c.side === "left" ? "left" : "right";
+      cab.open = c.open !== false;
+      cab.pop = !!wins[CAB_POP]; // a pop-out is not re-seated on reload: back to the dock
+    }
+    paintCab();
+  }
+
+  // ---------- cab dock: cc.cab beside the canvas, outside the pan/zoom world ----------
+  var CAB_POP = "cc.cab~pop";
+  var cab = { side: "right", open: true, pop: false, url: "" };
+  var cabEl = $("#cabdock"), cabFrame = cabEl ? $("iframe", cabEl) : null, cabTab = $("#cabtab");
+  function cabState() { return { side: cab.side, open: cab.open, pop: cab.pop }; }
+  function paintCab() {
+    if (!cabEl) return;
+    document.body.classList.toggle("cab-left", cab.side === "left");
+    cabEl.hidden = cabBlocked || !cab.open || cab.pop;
+    cabTab.hidden = cabBlocked || cab.open || cab.pop;
+    $("#cabLeft").classList.toggle("is-on", cab.side === "left");
+    $("#cabRight").classList.toggle("is-on", cab.side === "right");
+    if (cab.open && !cab.pop) loadCab();
+    refitFill();
+  }
+  var cabLoading = null, cabBlocked = false; // acct-p4: cab hidden when not on this desk's rom list
+  function loadCab() {
+    if (cab.url) return Promise.resolve();
+    if (cabLoading) return cabLoading;
+    cabLoading = api("/api/cabdock").then(function (j) {
+      cabLoading = null;
+      if (j && j.blocked) { cabBlocked = true; cabEl.hidden = true; cabTab.hidden = true; return; }
+      if (!j || !j.ok) return;
+      cab.url = j.url;
+      // DOCKED 20261119 (t1861u): ?dock=1 tells CAB it sits in this dock, not in a desk window, so it
+      // hides the window buttons it cannot use here (this bar has the working ones). The pop-out keeps cab.url.
+      var dockUrl = j.url + (j.url.indexOf("?") < 0 ? "?" : "&") + "dock=1";
+      setTimeout(function () { cabFrame.src = dockUrl; }, j.up ? 0 : 1500);
+    }, function () { cabLoading = null; });
+    return cabLoading;
+  }
+  function cabSet(k, v) { cab[k] = v; paintCab(); remember(); }
+  function cabPop() {
+    loadCab().then(function () {
+      if (!cab.url || wins[CAB_POP]) return;
+      cab.pop = true; paintCab(); remember();
+      spawnWindow({ id: CAB_POP, child: true, parent: "cc.cab", url: cab.url, health: "",
+        title: "CAB", chip: "cc.cab", width: 420, height: 680 });
+      // CAB_HEADER 20261213: the new window opens on the file you were just on, not on an empty prompt
+      var pw = wins[CAB_POP];
+      if (pw && pw.frame) pw.frame.addEventListener("load", cabReplay);
+    });
+  }
+  // the newest rom window that has told CAB about a file (never CAB itself) -> send its file again
+  function cabReplay() {
+    var best = null;
+    Object.keys(wins).forEach(function (k) {
+      var w = wins[k];
+      if (cabIsWin(w) || w.el.hidden || !cabActive[k]) return;
+      if (!best || w.z > best.z) best = w;
+    });
+    if (best) cabSend(cabActive[best.spec.id]);
+  }
+  // CAB_HEADER 20261213: the dock's one title bar shows the name of the open file; CAB says it (desk: "cc.cab").
+  window.addEventListener("message", function (e) {
+    var d = e.data;
+    if (!d || d.desk !== "cc.cab" || d.t !== "title" || !cabFrame || e.source !== cabFrame.contentWindow) return;
+    if (e.origin !== originOf(cabFrame.src || cab.url)) return;
+    var t = $("#cabTitle");
+    if (!t) return;
+    t.textContent = d.title ? String(d.title) : "nothing open";
+    t.title = String(d.tip || "");
+    t.classList.toggle("is-empty", !d.title);
+  });
+  // CAB_FOLLOW 20261120: remember each window's last file and send it to CAB when that window is front.
+  // A pinned CAB still ignores these messages (openPath(..., true) in cc.cab).
+  function cabIsWin(w) {
+    return !!(w && w.spec && (w.spec.id === CAB_POP || w.spec.chip === "cc.cab" || w.spec.parent === "cc.cab"));
+  }
+  function cabSend(path) {
+    path = String(path || "");
+    if (!path) return;
+    var msg = { desk: "cc.srf", t: "active", path: path };
+    if (cabFrame && cab.url) { try { cabFrame.contentWindow.postMessage(msg, originOf(cab.url)); } catch (e) {} }
+    var pw = wins[CAB_POP];
+    if (pw) { try { pw.frame.contentWindow.postMessage(msg, originOf(pw.frame.src)); } catch (e) {} }
+  }
+  function cabRelay(path, w) {
+    path = String(path || "");
+    if (w && cabIsWin(w)) return;
+    if (w && w.spec && w.spec.id) {
+      if (path) cabActive[w.spec.id] = path;
+      else delete cabActive[w.spec.id];
+      if (!w.el || !w.el.classList.contains("is-front")) return;
+    }
+    cabSend(path);
+  }
+  function cabFollow(w) {
+    if (!w || cabIsWin(w)) return;
+    var path = w.spec && cabActive[w.spec.id];
+    if (path) cabSend(path);
+  }
+  if (cabEl) {
+    $("#cabLeft").addEventListener("click", function () { cabSet("side", "left"); });
+    $("#cabRight").addEventListener("click", function () { cabSet("side", "right"); });
+    $("#cabHide").addEventListener("click", function () { cabSet("open", false); });
+    $("#cabPop").addEventListener("click", cabPop);
+    cabTab.addEventListener("click", function () { cabSet("open", true); });
+  }
+  if (window.ResizeObserver) {
+    var fillRO = new ResizeObserver(function () { refitFill(); });
+    fillRO.observe(vp);
+    if (cabEl) fillRO.observe(cabEl);
+  } else {
+    window.addEventListener("resize", refitFill);
+  }
+  // srfmenu 20261120: Settings > Plain grid = the plain grid desk under any skin. A UI preference
+  // for this window only (localStorage), never sent to the server or written to the layout.
+  var PLAIN_KEY = "cc.srf.plaingrid", setPlain = $("#setPlainGrid");
+  function plainGrid(on) {
+    if (on) document.documentElement.setAttribute("data-srf-grid", "plain");
+    else document.documentElement.removeAttribute("data-srf-grid");
+    if (setPlain) setPlain.checked = !!on;
+  }
+  try { plainGrid(localStorage.getItem(PLAIN_KEY) === "1"); } catch (e) { plainGrid(false); }
+  if (setPlain) setPlain.addEventListener("change", function () {
+    try { if (setPlain.checked) localStorage.setItem(PLAIN_KEY, "1"); else localStorage.removeItem(PLAIN_KEY); } catch (e) {}
+    plainGrid(setPlain.checked);
+  });
+  var setEdge = $("#setEdge");
+  if (setEdge) setEdge.addEventListener("change", function () {
+    settings.edgeScroll = !!setEdge.checked;
+    try { localStorage.setItem("cc.srf.settings", JSON.stringify({ edgeScroll: settings.edgeScroll })); } catch (e) {}
+    memory.settings = { edgeScroll: settings.edgeScroll, cabdock: cabState() };
+    if (!settings.edgeScroll) stopEdge();
+    remember();
+  });
+  // desk zoom slider (log scale) + % reset
+  // Update button: ask the source what changed, confirm, pull code only, wait for Surface to come back, reload.
+  var updBtn = $("#dockUpdate");
+  function waitForDesk(tries) {
+    fetch("/api/health", { cache: "no-store" }).then(function (r) { if (!r.ok) throw 0; location.reload(); })
+      .catch(function () { if (tries > 0) setTimeout(function () { waitForDesk(tries - 1); }, 1000); else say("Surface did not come back. Reload this page."); });
+  }
+  if (updBtn) updBtn.addEventListener("click", function () {
+    if (updBtn.disabled) return;
+    updBtn.disabled = true;
+    say("checking for updates\u2026");
+    api("/api/update/check", {}).then(function (j) {
+      if (!j.ok) { say(j.error || "update check failed"); updBtn.disabled = false; return; }
+      if (!j.changed) { say("Surface is up to date."); updBtn.disabled = false; return; }
+      if (!window.confirm(j.changed + " file" + (j.changed === 1 ? "" : "s") + " to update (code only; your data stays). Update and restart Surface?")) { say(""); updBtn.disabled = false; return; }
+      say("updating\u2026");
+      api("/api/update/apply", {}).then(function (r) {
+        if (!r.ok) { say(r.error || "update failed"); updBtn.disabled = false; return; }
+        if (!r.restarting) { say("Surface is up to date."); updBtn.disabled = false; return; }
+        say("updated " + r.changed + " files, restarting Surface\u2026");
+        if (window.SRF_DOWN) window.SRF_DOWN.hush(90000); // restarting on purpose: not a "Surface stopped"
+        setTimeout(function () { waitForDesk(60); }, 3000);
+      });
+    }).catch(function () { say("update failed"); updBtn.disabled = false; });
+  });
+  // the chip's system menu (profiles.js) reuses these: same reload, same Update button, same Skins dialog
+  window.SRF_SYS = {
+    reload: function () { location.reload(); },
+    canUpdate: function () { return !!(updBtn && updBtn.style.display !== "none"); },
+    update: function () { if (updBtn) updBtn.click(); },
+    skins: function () { paintSkins(); $("#skins").showModal(); }
+  };
+  var grokBot = $("#dockGrokBot");
+  if (grokBot) grokBot.addEventListener("click", function () {
+    api("/api/grok", {}).then(function (j) { say(j.ok ? (j.action === "launched" ? "starting Grok Bot\u2026" : "") : (j.error || "Grok Bot did not answer")); });
+  });
+  var zs = $("#dockZoom"), zp = $("#dockPct");
+  var LMIN = Math.log(Z_MIN), LMAX = Math.log(Z_MAX);
+  window.__dockZoom = function () {
+    zs.value = Math.round((Math.log(view.z) - LMIN) / (LMAX - LMIN) * 1000);
+    zp.textContent = Math.round(view.z * 100) + "%";
+  };
+  function zoomCenter(z) { var r = vp.getBoundingClientRect(); zoomAt(r.width / 2, r.height / 2, z); }
+  zs.addEventListener("input", function () { if (!taken) zoomCenter(Math.exp(LMIN + (+zs.value / 1000) * (LMAX - LMIN))); });
+  zp.addEventListener("click", function () { if (!taken) zoomCenter(1); });
+  var zo = $("#dockZoomOut"), zi = $("#dockZoomIn");
+  if (zo) zo.addEventListener("click", function () { if (!taken) zoomCenter(view.z / 1.1); });
+  if (zi) zi.addEventListener("click", function () { if (!taken) zoomCenter(view.z * 1.1); });
+  var zg = $("#dockGather");
+  if (zg) zg.addEventListener("click", function () { if (!taken) gatherHere(); });
+  // clock
+  var clk = $("#dockClock");
+  function tick() { clk.textContent = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); }
+  tick(); setInterval(tick, 15000);
+  window.__dockZoom();
+
+  // ---------- keep-alive: the desk server exits once no desk page is left ----------
+  // sleep-fix: srf-down.js pings and shows the "Surface stopped" screen when this computer's Surface goes away
+  if (window.SRF_DOWN) window.SRF_DOWN.start();
+  else { var alive = function () { fetch("/api/alive", { cache: "no-store" }).catch(function () {}); }; alive(); setInterval(alive, 10000); }
+  window.addEventListener("pagehide", function () { try { navigator.sendBeacon("/api/bye", "{}"); } catch (e) {} });
+
+  function readLocked() {
+    try {
+      var j = JSON.parse(localStorage.getItem("cc.srf.locked") || "[]");
+      return Array.isArray(j) ? j : [];
+    } catch (e) { return []; }
+  }
+  function savedLocks() {
+    var byId = {};
+    Object.keys(memory.windows || {}).forEach(function (id) {
+      var m = memory.windows[id];
+      if (!m || (m.layer !== "pin" && m.layer !== "bg") || !m.path || m.open === false) return;
+      byId[id] = Object.assign({ id: id }, m);
+    });
+    readLocked().forEach(function (row) {
+      if (!row || !row.id || (row.layer !== "pin" && row.layer !== "bg")) return;
+      if (!byId[row.id]) return;
+      byId[row.id] = row;
+    });
+    return Object.keys(byId).map(function (k) { return byId[k]; });
+  }
+  function whenParent(id) {
+    return new Promise(function (resolve) {
+      var n = 0;
+      (function tick() {
+        var p = wins[id];
+        if (p && p.frame && p.frame.src) return resolve(p);
+        if (++n > 40) return resolve(null);
+        setTimeout(tick, 250);
+      })();
+    });
+  }
+  function openLocked(row) {
+    var path = popPath(row && row.path ? row.path : "");
+    if (!path || !row.parent) return Promise.resolve();
+    return whenParent(row.parent).then(function (parent) {
+      if (!parent || wins[row.id]) return;
+      var org = scopeOf(parent.frame.src);
+      if (!org) return;
+      var fit = ["center", "fill", "stretch", "tile"].indexOf(row.fit) >= 0 ? row.fit : (row.layer === "bg" ? "fill" : "center");
+      memory.windows[row.id] = {
+        x: +row.x || 0, y: +row.y || 0, w: +row.w || 760, h: +row.h || 640, wz: +row.wz || 1,
+        open: true, layer: row.layer, path: path, title: row.title || "", parent: row.parent, chip: row.chip || "",
+        fit: fit
+      };
+      spawnWindow({
+        id: row.id, child: true, parent: row.parent, url: org + path, health: "",
+        title: row.title || parent.spec.title, chip: row.chip || parent.spec.chip,
+        bare: /(?:\?|&)bare=1(?:&|$)/.test(path), layer: row.layer, fit: fit,
+        width: Math.max(180, +row.w || 760), height: Math.max(140, +row.h || 640)
+      });
+    });
+  }
+  function reopenLocked() {
+    return savedLocks().reduce(function (p, row) {
+      return p.then(function () { return openLocked(row); });
+    }, Promise.resolve());
+  }
+
+  // camera pins: the view only, kept in the corner above the dock
+  var CAM_KEY = "cc.srf.camPins";
+  var camPins = [];
+  function readCamPins() {
+    try {
+      var rows = JSON.parse(localStorage.getItem(CAM_KEY) || "[]");
+      if (!Array.isArray(rows)) return [];
+      return rows.filter(function (p) {
+        return p && typeof p.x === "number" && typeof p.y === "number" && typeof p.z === "number";
+      }).slice(0, 12);
+    } catch (e) { return []; }
+  }
+  function saveCamPins() {
+    try { localStorage.setItem(CAM_KEY, JSON.stringify(camPins)); } catch (e) {}
+  }
+  function sameView(p) {
+    return Math.abs(p.x - view.x) < 0.5 && Math.abs(p.y - view.y) < 0.5 && Math.abs(p.z - view.z) < 0.002;
+  }
+  function drawCamPins() {
+    var list = $("#camPinList");
+    if (!list) return;
+    list.textContent = "";
+    camPins.forEach(function (p, i) {
+      var chip = document.createElement("span");
+      chip.className = "srf-pin";
+      var go = document.createElement("button");
+      go.type = "button";
+      go.className = "srf-pin-go";
+      go.textContent = String(i + 1);
+      go.title = "Back to this view · " + Math.round(p.z * 100) + "%";
+      go.addEventListener("click", function () {
+        if (taken) return;
+        view.x = p.x; view.y = p.y; view.z = p.z;
+        paint(); remember();
+      });
+      var drop = document.createElement("button");
+      drop.type = "button";
+      drop.className = "srf-pin-x";
+      drop.textContent = "\u00d7";
+      drop.title = "Drop this pin";
+      drop.setAttribute("aria-label", "Drop pin " + (i + 1));
+      drop.addEventListener("click", function () {
+        camPins.splice(i, 1);
+        saveCamPins();
+        drawCamPins();
+      });
+      chip.appendChild(go);
+      chip.appendChild(drop);
+      list.appendChild(chip);
+    });
+    if (window.__markCamPins) window.__markCamPins();
+  }
+  window.__markCamPins = function () {
+    var chips = document.querySelectorAll("#camPinList .srf-pin");
+    for (var i = 0; i < chips.length; i++) chips[i].classList.toggle("is-on", !!(camPins[i] && sameView(camPins[i])));
+  };
+  function addCamPin() {
+    if (taken) return;
+    if (camPins.some(sameView)) { say("this view is already pinned"); return; }
+    if (camPins.length >= 12) { say("the corner is full"); return; }
+    camPins.push({ x: view.x, y: view.y, z: view.z });
+    saveCamPins();
+    drawCamPins();
+    say("view pinned");
+  }
+  camPins = readCamPins();
+  drawCamPins();
+  var camAdd = $("#camPinAdd");
+  if (camAdd) camAdd.addEventListener("click", addCamPin);
+
+  // ---------- boot ----------
+  api("/api/config").then(function (c) {
+    if (c && c.os_label && !c.accounts && !c.mindsets) $("#osChip").textContent = c.os_label;
+    var gp = $("#dockGrokBot");
+    if (gp) gp.style.display = c && c.grok ? "" : "none";
+    if (updBtn) updBtn.style.display = c && c.update ? "" : "none";  // Update button: only where an update source is set  // Grok pill: only where /api/grok works (Linux + wmctrl)
+    if (c && (c.accounts || c.mindsets) && c.profile) tellAllMindsets(c.profile);
+  });
+  api("/api/layout").then(function (m) {
+    memory = { view: m.view || null, windows: m.windows || {}, dock: m.dock || [], settings: m.settings || {}, groups: m.groups || {} };
+    Object.keys(memory.groups).forEach(function (g) { setGroup(g, memory.groups[g]); sentGroups[g] = JSON.stringify(groupRow(groups[g])); });
+    Object.keys(memory.windows).forEach(function (id) { sentRows[id] = rowKey(memory.windows[id]); });
+    sentDock = JSON.stringify(memory.dock); sentSettings = JSON.stringify(memory.settings); sentView = JSON.stringify(memory.view);
+    listen();
+    Object.keys(memory.windows).forEach(function (id) {
+      var row = memory.windows[id];
+      if (!/^cc\.tfc[-~]f-/.test(id) || !/-(png|jpe?g|gif|webp|svg|ico)$/.test(id)) return;
+      if (row && row.path && (row.layer === "pin" || row.layer === "bg")) return;
+      delete memory.windows[id];
+    });
+    readSettings(memory);
+    pins = (m.dock || []).slice(); loadTiles().then(pollExt);
+    var mv = m.view;
+    if (VIEW_N) { try { mv = JSON.parse(localStorage.getItem(VIEW_KEY) || "null"); } catch (e) { mv = null; } }
+    if (mv && typeof mv.z === "number") view = { x: mv.x, y: mv.y, z: mv.z };
+    paint();
+    var reopen = Object.keys(memory.windows).filter(function (k) {
+      var row = memory.windows[k];
+      return row && row.open && row.layer !== "pin" && row.layer !== "bg";
+    });
+    try { document.dispatchEvent(new CustomEvent("srf:layout-known", { detail: { expected: reopen.length } })); } catch (err) {}
+    function deskBootDone() {
+      locksReady = true; layoutDone = true; remember();
+      try { document.dispatchEvent(new CustomEvent("srf:layout-ready", { detail: { expected: reopen.length } })); } catch (err) {}
+    }
+    seekMute++;
+    reopen.reduce(function (p, id) {
+      return p.then(function () { return openRom(id); }).catch(function () {});
+    }, Promise.resolve()).then(reopenLocked).then(function () { seekMute--; deskBootDone(); }, function () { seekMute--; deskBootDone(); });
+  }).catch(function () {
+    layoutDone = true;
+    try { document.dispatchEvent(new CustomEvent("srf:layout-known", { detail: { expected: 0 } })); } catch (err) {}
+    try { document.dispatchEvent(new CustomEvent("srf:layout-ready", { detail: { expected: 0 } })); } catch (err) {}
+  });
+  paint();
+  // ---------- shared desk sync - sync-p2 (server push, per-item ops) ----------
+  // Every window streams /api/events. Another window's op touches only that item; the item
+  // this window is dragging / resizing / has taken over is left alone. Pan/zoom never travels.
+  var syncOpening = {};
+  function applyRow(id, row) {
+    if (!row) return;
+    memory.windows[id] = row; sentRows[id] = rowKey(row);
+    if (row.layer === "pin" || row.layer === "bg" || id.indexOf("~") >= 0) return;
+    var w = wins[id];
+    if (row.open && !w) {
+      if (syncOpening[id]) return;
+      syncOpening[id] = 1;
+      seekMute++;
+      Promise.resolve(openRom(id)).then(function () { seekMute--; delete syncOpening[id]; }, function () { seekMute--; delete syncOpening[id]; });
+      return;
+    }
+    if (!row.open && w && !w.spec.child) { if (taken !== w) closeWin(w); return; }
+    if (!w || w.max || w.loose || !row.w || taken === w || gripW === w || (dragging && dragging.w === w)) return;
+    w.x = +row.x || 0; w.y = +row.y || 0; w.w = +row.w; w.h = +row.h || w.h; w.wz = +row.wz || 1;
+    place(w);
+  }
+  function applyDock(dock) {
+    var d = JSON.stringify(dock || []);
+    if (d === JSON.stringify(pins)) { sentDock = d; return; }
+    pins = (dock || []).slice(); memory.dock = pins.slice(); sentDock = d; drawDock();
+  }
+  function applyOp(op) {
+    if (!op) return;
+    if (op.t === "win") applyRow(op.id, op.row);
+    else if (op.t === "win-del") { delete memory.windows[op.id]; delete sentRows[op.id]; }
+    else if (op.t === "dock") applyDock(op.dock);
+    else if (op.t === "group") { if (grpDrag !== op.id) { setGroup(op.id, op.row); sentGroups[op.id] = JSON.stringify(groupRow(groups[op.id])); } }
+    else if (op.t === "group-del") { dropGroup(op.id); delete sentGroups[op.id]; }
+  }
+  var esOpened = false;
+  function listen() {
+    if (!window.EventSource) return;
+    var es = new EventSource("/api/events");
+    es.onopen = function () {
+      if (esOpened) {  // reconnected: catch up on anything missed
+        api("/api/layout").then(function (m) {
+          if (!m || !m.ok) return;
+          Object.keys(m.windows || {}).forEach(function (id) {
+            if (rowKey(m.windows[id]) !== sentRows[id]) applyRow(id, m.windows[id]);
+          });
+          applyDock(m.dock || []);
+          Object.keys(m.groups || {}).forEach(function (g) { setGroup(g, m.groups[g]); sentGroups[g] = JSON.stringify(groupRow(groups[g])); });
+          Object.keys(groups).forEach(function (g) { if (!(m.groups || {})[g]) { dropGroup(g); delete sentGroups[g]; } });
+        });
+      }
+      esOpened = true;
+    };
+    es.onmessage = function (e) {
+      var d; try { d = JSON.parse(e.data); } catch (x) { return; }
+      if (!d || d.src === CLIENT) return;
+      (d.ops || []).forEach(function (op) { try { applyOp(op); } catch (x) {} });
+    };
+  }
+
+  // ---------- span-p1 helpers ----------
+  if (SCREENS) { // the dock sits on the primary monitor, not across the bounding box
+    var dk = $("#dock"), S0 = SCREENS[0];
+    document.body.classList.add("is-span");
+    if (dk) { dk.style.position = "fixed"; dk.style.left = S0.x + "px"; dk.style.top = (S0.y + S0.h - 56) + "px"; dk.style.width = S0.w + "px"; dk.style.height = "56px"; }
+  }
+  function viewCenter() { // viewport px: the middle of what you can see (the CAB dock excluded); span = the primary monitor's centre
+    var v = visiblePx();
+    return { x: (v.L + v.R) / 2, y: (v.T + v.B) / 2 };
+  }
+  function screenOf(w) { // the monitor holding most of this rom
+    var b = w.el.getBoundingClientRect(), best = SCREENS[0], area = -1;
+    SCREENS.forEach(function (S) {
+      var ox = Math.max(0, Math.min(b.right, S.x + S.w) - Math.max(b.left, S.x));
+      var oy = Math.max(0, Math.min(b.bottom, S.y + S.h) - Math.max(b.top, S.y));
+      if (ox * oy > area) { area = ox * oy; best = S; }
+    });
+    return best;
+  }
+
+  // ---------- groups-p1 + selection ----------
+  function groupOf(id) {
+    var hit = "";
+    Object.keys(groups).forEach(function (g) { if (!hit && groups[g].members.indexOf(id) >= 0) hit = g; });
+    return hit;
+  }
+  function worldBox(w) { // where a rom really sits on the canvas, and its total scale
+    var gid = (!w.loose && !w.max && taken !== w && w.spec) ? groupOf(w.spec.id) : "";
+    var G = gid ? groups[gid] : null;
+    if (!G) return { x: w.x, y: w.y, s: w.wz, g: null };
+    return { x: G.x + w.x * G.s, y: G.y + GBAR + w.y * G.s, s: w.wz * G.s, g: G };
+  }
+  function groupRow(G) {
+    return { x: Math.round(G.x * 10) / 10, y: Math.round(G.y * 10) / 10, w: Math.round(G.w * 10) / 10, h: Math.round(G.h * 10) / 10,
+      s: Math.round(G.s * 1000) / 1000, title: G.title, members: G.members.slice(), c: !!G.c };
+  }
+  function placeMembers(G) { G.members.forEach(function (id) { if (wins[id]) place(wins[id]); }); }
+  function paintGroup(G) {
+    if (!G || !G.el) return;
+    var el = G.el;
+    el.style.left = G.x + "px"; el.style.top = G.y + "px";
+    el.style.width = G.w * G.s + "px"; el.style.height = (G.c ? GBAR : GBAR + G.h * G.s) + "px";
+    el.classList.toggle("is-folded", !!G.c);
+    var tt = $(".srf-grp-title", el); if (!G.editing) tt.textContent = G.title;
+    $(".srf-grp-pct", el).textContent = Math.round(G.s * 100) + "%";
+    $('[data-g="fold"]', el).textContent = G.c ? "\u25b8" : "\u25be";
+  }
+  function scaleGroup(G, s, save) {
+    G.s = Math.max(0.2, Math.min(3, s));
+    paintGroup(G); placeMembers(G);
+    if (save) remember();
+  }
+  function fitGroup(G) { // grow the frame so every member fits inside it
+    G.members.forEach(function (id) {
+      var o = wins[id]; if (!o || o.loose || o.max) return;
+      G.w = Math.max(G.w, o.x + o.w * o.wz + 16); G.h = Math.max(G.h, o.y + o.h * o.wz + 16);
+    });
+    paintGroup(G);
+  }
+  function groupEl(G) {
+    var el = document.createElement("div");
+    el.className = "srf-grp";
+    el.innerHTML = '<div class="srf-grp-bar"><span class="srf-grp-title" spellcheck="false"></span><span class="srf-grp-tools">' +
+      '<button type="button" data-g="out" title="shrink the group (ctrl+wheel)">\u2212</button><span class="srf-grp-pct"></span>' +
+      '<button type="button" data-g="in" title="grow the group (ctrl+wheel)">+</button>' +
+      '<button type="button" data-g="fold" title="collapse / expand"></button>' +
+      '<button type="button" data-g="ungroup" title="ungroup (the roms stay)">\u00d7</button></span></div>' +
+      '<div class="srf-grp-grip" title="resize = scale the whole group"></div>';
+    world.appendChild(el);
+    var bar = $(".srf-grp-bar", el), title = $(".srf-grp-title", el);
+    bar.addEventListener("pointerdown", function (e) {
+      if (e.button !== 0 || G.editing || e.target.closest("button")) return;
+      e.preventDefault(); e.stopPropagation(); hideCtx();
+      if (e.detail >= 2) { renameGroup(G); return; } // grouptabs: 2nd press = rename (capture eats dblclick)
+      bar.setPointerCapture(e.pointerId); grpDrag = G.id; busy(true);
+      var sx = e.clientX, sy = e.clientY, ox = G.x, oy = G.y;
+      function mv(ev) { G.x = ox + (ev.clientX - sx) / view.z; G.y = oy + (ev.clientY - sy) / view.z; paintGroup(G); placeMembers(G); }
+      function up() {
+        bar.removeEventListener("pointermove", mv); bar.removeEventListener("pointerup", up); bar.removeEventListener("pointercancel", up);
+        grpDrag = ""; busy(false); remember();
+      }
+      bar.addEventListener("pointermove", mv); bar.addEventListener("pointerup", up); bar.addEventListener("pointercancel", up);
+    });
+    var grip = $(".srf-grp-grip", el);
+    grip.addEventListener("pointerdown", function (e) {
+      if (e.button !== 0) return;
+      e.preventDefault(); e.stopPropagation();
+      grip.setPointerCapture(e.pointerId); grpDrag = G.id; busy(true);
+      var sx = e.clientX, s0 = G.s, d0 = G.w * G.s;
+      function mv(ev) { scaleGroup(G, s0 * Math.max(40, d0 + (ev.clientX - sx) / view.z) / d0, false); }
+      function up() {
+        grip.removeEventListener("pointermove", mv); grip.removeEventListener("pointerup", up); grip.removeEventListener("pointercancel", up);
+        grpDrag = ""; busy(false); remember();
+      }
+      grip.addEventListener("pointermove", mv); grip.addEventListener("pointerup", up); grip.addEventListener("pointercancel", up);
+    });
+    el.addEventListener("click", function (e) {
+      var b = e.target.closest("button"); if (!b) return;
+      var a = b.getAttribute("data-g");
+      if (a === "in") scaleGroup(G, G.s * 1.1, true);
+      else if (a === "out") scaleGroup(G, G.s / 1.1, true);
+      else if (a === "fold") { G.c = !G.c; paintGroup(G); placeMembers(G); remember(); }
+      else if (a === "ungroup") ungroup(G);
+    });
+    el.addEventListener("wheel", function (e) {
+      if (!e.ctrlKey) return;
+      e.preventDefault(); e.stopPropagation();
+      scaleGroup(G, G.s * Math.exp(zoomLog(wheelDelta(e, "y"), PINCH_K)), true);
+    }, { passive: false });
+    bar.addEventListener("dblclick", function (e) {
+      if (e.target.closest("button") || G.editing) return;
+      e.preventDefault(); e.stopPropagation(); renameGroup(G);
+    });
+    bar.addEventListener("contextmenu", function (e) {
+      if (e.target.isContentEditable) return; // cc.spl: renaming the title keeps the shared text menu (spelling)
+      e.preventDefault(); e.stopPropagation(); showGrpCtx(G, e.clientX, e.clientY);
+    });
+    title.addEventListener("keydown", function (e) {
+      e.stopPropagation();
+      if (e.key === "Enter") { e.preventDefault(); title.blur(); }
+      else if (e.key === "Escape") { title.textContent = G.title; title.blur(); }
+    });
+    title.addEventListener("blur", function () {
+      if (!G.editing) return;
+      G.editing = false; title.contentEditable = "false";
+      G.title = (title.textContent || "").replace(/\s+/g, " ").trim().slice(0, 80) || "Group";
+      paintGroup(G); remember(); drawDock();
+    });
+    return el;
+  }
+  function renameGroup(G) { // grouptabs: title into edit mode, all text selected
+    var title = G && G.el && $(".srf-grp-title", G.el); if (!title) return;
+    G.editing = true; title.contentEditable = "true"; title.focus();
+    try { var rg = document.createRange(); rg.selectNodeContents(title); var s = getSelection(); s.removeAllRanges(); s.addRange(rg); } catch (x) {}
+  }
+  function showGrpCtx(G, cx, cy) {
+    hideCtx();
+    ctx = document.createElement("div"); ctx.className = "srf-ctx";
+    var b = document.createElement("button"); b.type = "button"; b.textContent = "Rename group";
+    b.addEventListener("click", function () { hideCtx(); renameGroup(G); });
+    ctx.appendChild(b);
+    ctx.style.left = cx + "px"; ctx.style.top = cy + "px";
+    document.body.appendChild(ctx);
+  }
+  function setGroup(id, row) { // create or update from a stored / remote row
+    if (!row) return;
+    var G = groups[id] || (groups[id] = { id: id, members: [] });
+    G.x = +row.x || 0; G.y = +row.y || 0; G.w = +row.w || 640; G.h = +row.h || 400; G.s = +row.s || 1;
+    G.title = String(row.title || "Group"); G.c = !!row.c;
+    var mem = Array.isArray(row.members) ? row.members.slice() : [];
+    Object.keys(groups).forEach(function (g) { if (g !== id) groups[g].members = groups[g].members.filter(function (m) { return mem.indexOf(m) < 0; }); });
+    G.members = mem;
+    if (!G.el) G.el = groupEl(G);
+    paintGroup(G);
+    Object.keys(wins).forEach(function (k) { place(wins[k]); });
+    drawDock();
+  }
+  function dropGroup(id) {
+    var G = groups[id]; if (!G) return;
+    if (G.el) G.el.remove();
+    delete groups[id];
+    Object.keys(wins).forEach(function (k) { place(wins[k]); });
+    drawDock();
+  }
+  function newGroup(x, y) {
+    var id = "g-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    setGroup(id, { x: x, y: y, w: 640, h: 400, s: 1, title: "Group", members: [], c: false });
+    return groups[id];
+  }
+  function ungroup(G) {
+    G.members.forEach(function (id) { var o = wins[id]; if (o) { loosen(o); o.loose = false; } });
+    dropGroup(G.id); remember();
+  }
+  function loosen(o) { // a rom about to move freely: switch it to plain canvas coords
+    if (o.loose) return;
+    var gid = o.max ? "" : groupOf(o.spec.id), G = groups[gid];
+    if (G) { o.x = G.x + o.x * G.s; o.y = G.y + GBAR + o.y * G.s; o.wz = o.wz * G.s; }
+    o.loose = true;
+  }
+  function groupAt(px, py) {
+    var hit = null;
+    Object.keys(groups).forEach(function (g) {
+      var G = groups[g];
+      if (G.c) return;
+      if (px >= G.x && px <= G.x + G.w * G.s && py >= G.y && py <= G.y + GBAR + G.h * G.s) hit = G;
+    });
+    return hit;
+  }
+  function settle(o, into) { // dropped: join the group under its centre (or `into`), else stay free
+    if (!o.loose) return;
+    o.loose = false;
+    var old = groupOf(o.spec.id);
+    if (old) groups[old].members = groups[old].members.filter(function (m) { return m !== o.spec.id; });
+    var T = into || (o.max ? null : groupAt(o.x + o.w * o.wz / 2, o.y + o.h * o.wz / 2));
+    if (T && !o.max) {
+      o.x = Math.max(0, (o.x - T.x) / T.s); o.y = Math.max(0, (o.y - T.y - GBAR) / T.s);
+      o.wz = Math.max(0.05, o.wz / T.s);
+      T.members.push(o.spec.id);
+      fitGroup(T);
+    }
+    if (old && groups[old]) paintGroup(groups[old]);
+    place(o); drawDock();
+  }
+  function setSel(w, on) {
+    var id = w.spec.id;
+    if (on) sel[id] = 1; else delete sel[id];
+    w.el.classList.toggle("is-sel", !!on);
+    tell(w, { t: "sel", on: !!on });
+  }
+  function clearSel() {
+    var any = false;
+    Object.keys(sel).forEach(function (id) { any = true; if (wins[id]) setSel(wins[id], false); else delete sel[id]; });
+    return any;
+  }
+  function selWins() { return Object.keys(sel).map(function (id) { return wins[id]; }).filter(function (o) { return o && !o.el.hidden; }); }
+  function movers(w) {
+    if (!sel[w.spec.id]) return [w];
+    var list = selWins().filter(function (o) { return !o.max && taken !== o; });
+    if (list.indexOf(w) < 0) list.push(w);
+    return list;
+  }
+  function marquee(e) { // shift + drag on empty canvas
+    var box = document.createElement("div"); box.className = "srf-marq"; document.body.appendChild(box);
+    var sx = e.clientX, sy = e.clientY, add = e.ctrlKey;
+    if (!add) clearSel();
+    function rect(ev) { return { l: Math.min(sx, ev.clientX), t: Math.min(sy, ev.clientY), r: Math.max(sx, ev.clientX), b: Math.max(sy, ev.clientY) }; }
+    function mv(ev) { var q = rect(ev); box.style.left = q.l + "px"; box.style.top = q.t + "px"; box.style.width = (q.r - q.l) + "px"; box.style.height = (q.b - q.t) + "px"; }
+    function up(ev) {
+      window.removeEventListener("pointermove", mv, true); window.removeEventListener("pointerup", up, true);
+      box.remove();
+      var q = rect(ev);
+      if (q.r - q.l < 4 && q.b - q.t < 4) return;
+      Object.keys(wins).forEach(function (k) {
+        var o = wins[k]; if (o.el.hidden || o.el.classList.contains("is-folded")) return;
+        var b = o.el.getBoundingClientRect();
+        if (b.left < q.r && b.right > q.l && b.top < q.b && b.bottom > q.t) setSel(o, true);
+      });
+    }
+    window.addEventListener("pointermove", mv, true); window.addEventListener("pointerup", up, true);
+  }
+  function groupSel() { // fit a new frame around the selection, with them inside
+    var ws = selWins().filter(function (o) { return !o.max && taken !== o; });
+    if (!ws.length) return;
+    ws.forEach(loosen);
+    var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    ws.forEach(function (o) { x0 = Math.min(x0, o.x); y0 = Math.min(y0, o.y); x1 = Math.max(x1, o.x + o.w * o.wz); y1 = Math.max(y1, o.y + o.h * o.wz); });
+    var pad = 24, G = newGroup(x0 - pad, y0 - pad - GBAR);
+    G.w = x1 - x0 + 2 * pad; G.h = y1 - y0 + 2 * pad;
+    ws.forEach(function (o) { settle(o, G); });
+    paintGroup(G); clearSel(); remember(); renameGroup(G);
+  }
+  var ctx = null;
+  function hideCtx() { if (!ctx) return false; ctx.remove(); ctx = null; return true; }
+  // context menus (rom title bar, dock tile): the desk menu's own look (.srf-ctx), kept inside the screen,
+  // Up/Down/Escape work. items: { label, fn, off } or "-" for a rule.
+  function openMenu(items, cx, cy) {
+    hideCtx();
+    ctx = document.createElement("div"); ctx.className = "srf-ctx"; ctx.setAttribute("role", "menu");
+    items.forEach(function (it) {
+      if (it === "-") { ctx.appendChild(document.createElement("hr")); return; }
+      var b = document.createElement("button"); b.type = "button"; b.textContent = it.label; b.setAttribute("role", "menuitem");
+      if (it.off) b.disabled = true;
+      else b.addEventListener("click", function () { hideCtx(); it.fn(); });
+      ctx.appendChild(b);
+    });
+    document.body.appendChild(ctx);
+    var r = ctx.getBoundingClientRect();
+    ctx.style.left = Math.max(4, Math.min(cx, window.innerWidth - r.width - 4)) + "px";
+    ctx.style.top = Math.max(4, Math.min(cy, window.innerHeight - r.height - 4)) + "px";
+    var m = ctx;
+    m.addEventListener("keydown", function (e) {
+      var bs = Array.prototype.slice.call(m.querySelectorAll("button:not(:disabled)")); if (!bs.length) return;
+      var i = bs.indexOf(document.activeElement);
+      if (e.key === "ArrowDown") i = i < 0 ? 0 : (i + 1) % bs.length;
+      else if (e.key === "ArrowUp") i = i < 0 ? bs.length - 1 : (i - 1 + bs.length) % bs.length;
+      else return;
+      e.preventDefault(); bs[i].focus();
+    });
+    // nothing is highlighted on open (Enter right away does nothing); Down/Up pick the first/last item
+    m.tabIndex = -1; m.focus({ preventScroll: true });
+  }
+  // right-click on a rom's title bar (desk-embed.js posts "title-ctx"): that rom's own menu
+  function showWinMenu(w, cx, cy) {
+    openMenu([
+      { label: "Restart", fn: function () { front(w); restartWin(w); } },
+      { label: "Reload", fn: function () { reloadOneFrame(w); } },
+      { label: "Bring to front", fn: function () { front(w); } },
+      "-",
+      { label: "Close", fn: function () { if (taken === w) exitTakeover(); closeWin(w); } }
+    ], cx, cy);
+  }
+  window.addEventListener("blur", function () { hideCtx(); }); // a click into a rom's frame never reaches this page's pointerdown
+  function showCtx(cx, cy, fromRom) {
+    hideCtx();
+    var n = selWins().length;
+    if (fromRom && !n) return;
+    ctx = document.createElement("div"); ctx.className = "srf-ctx";
+    var r = vp.getBoundingClientRect();
+    var wx = (cx - r.left - view.x) / view.z, wy = (cy - r.top - view.y) / view.z;
+    if (!fromRom) {
+      var b1 = document.createElement("button"); b1.type = "button"; b1.textContent = "New group";
+      b1.addEventListener("click", function () { hideCtx(); var G = newGroup(wx, wy); remember(); renameGroup(G); });
+      ctx.appendChild(b1);
+    }
+    if (n) {
+      var b2 = document.createElement("button"); b2.type = "button"; b2.textContent = "Group these (" + n + ")";
+      b2.addEventListener("click", function () { hideCtx(); groupSel(); });
+      ctx.appendChild(b2);
+    }
+    if (!taken) {
+      var bG = document.createElement("button"); bG.type = "button"; bG.textContent = "Gather here";
+      bG.addEventListener("click", function () { hideCtx(); gatherHere(); });
+      ctx.appendChild(bG);
+    }
+    if (!fromRom) {
+      var bR = document.createElement("button"); bR.type = "button"; bR.textContent = "Reload Surface";
+      bR.addEventListener("click", function () { hideCtx(); window.SRF_SYS.reload(); });
+      ctx.appendChild(bR);
+    }
+    ctx.style.left = cx + "px"; ctx.style.top = cy + "px";
+    document.body.appendChild(ctx);
+  }
+  document.addEventListener("pointerdown", function (e) { if (ctx && !ctx.contains(e.target)) hideCtx(); }, true);
+  vp.addEventListener("contextmenu", function (e) {
+    if (e.target !== vp && e.target !== world) return;
+    e.preventDefault();
+    if (!taken) showCtx(e.clientX, e.clientY, false);
+  });
+
+  // ---------- skins (.dsc) - skins-p1 ----------
+  // List, choice and installs live on the ROM Deck launcher (43170).
+  var SKIN_HOST = ""; // lan-p1: the desk relays /skins/ to the launcher (same door on the LAN)
+  var activeSkin = null;
+  function rememberSkin(s) { if (s && s.code) activeSkin = s; }
+  function noteProfile(d) {
+    if (d && d.profile && window.__dsc && window.__dsc.profile) window.__dsc.profile(d.profile);
+  }
+  function loadActiveSkin() {
+    return fetch(SKIN_HOST + "/skins/active", { cache: "no-store" })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        noteProfile(d);
+        if (d && d.skin) {
+          rememberSkin(d.skin);
+          // ARS-7: apply the mindset's saved colorway from the server even when this
+          // origin has no localStorage pick (the iPad LAN door is not 127.0.0.1).
+          if (window.__dsc && window.__dsc.apply) window.__dsc.apply(d.skin);
+        }
+      })
+      .catch(function () {});
+  }
+  // phxskin / mindset-tint 20261120: a skin with colorways (dsc-load v9 tints) goes out with
+  // this mindset's colorway, so every hosted rom wears it (a rom's own pick still wins there).
+  function withTint(s) {
+    var d = window.__dsc && window.__dsc.tints ? window.__dsc.tints() : null;
+    if (!s || !d || d.code !== s.code || !d.list || !d.list.length) return s;
+    var o = {}; Object.keys(s).forEach(function (k) { o[k] = s[k]; });
+    o.tint = window.__dsc.tint();
+    return o;
+  }
+  function tellSkin(w) {
+    var go = function () { if (activeSkin) tell(w, { t: "skin", skin: withTint(activeSkin) }); };
+    if (activeSkin) { go(); return; }
+    loadActiveSkin().then(go);
+  }
+  // DBX_MINDSET 20261120: tell a seated rom the current mindset id (DATBOX uses this to restore its view).
+  function withMindset(url) {
+    if (!activeMindset) return url;
+    try {
+      var u = new URL(url, location.href);
+      u.searchParams.set("mindset", activeMindset);
+      return u.href;
+    } catch (e) { return url; }
+  }
+  function tellMindset(w) {
+    if (activeMindset) tell(w, { t: "mindset", id: activeMindset });
+  }
+  function tellAllMindsets(id) {
+    id = String(id || "").trim();
+    if (!id) return;
+    activeMindset = id;
+    Object.keys(wins).forEach(function (k) { tellMindset(wins[k]); });
+  }
+  function tellAllSkins(skin) {
+    if (!skin) return;
+    skin = withTint(skin);
+    Object.keys(wins).forEach(function (k) { tell(wins[k], { t: "skin", skin: skin }); });
+    if (cabFrame && cab.url) {
+      try { cabFrame.contentWindow.postMessage({ desk: "cc.srf", t: "skin", skin: skin }, originOf(cab.url)); } catch (e) {}
+    }
+  }
+  // livesheet: a sheet editor (mira.dsc) saved a skin file and told the launcher (POST /skins/reload).
+  // The launcher's counter comes through the /skins/ relay; when it moves, the desk and every hosted
+  // window re-read their sheets in place (dsc-load reloadSheets: no repaint, no reload, no flash).
+  function reloadAllSheets() {
+    if (window.__dsc && window.__dsc.reloadSheets) window.__dsc.reloadSheets();
+    Object.keys(wins).forEach(function (k) { tell(wins[k], { t: "sheets" }); });
+    if (cabFrame && cab.url) {
+      try { cabFrame.contentWindow.postMessage({ desk: "cc.srf", t: "sheets" }, originOf(cab.url)); } catch (e) {}
+    }
+  }
+  var sheetRev = null, sheetRevSkip = 0;
+  function pollSheetRev() {
+    if (document.visibilityState === "hidden") return;
+    if (sheetRevSkip > 0) { sheetRevSkip -= 1; return; }
+    fetch(SKIN_HOST + "/skins/rev", { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (!d || d.rev == null) { sheetRevSkip = 14; return; } // launcher not answering yet: ask again in ~15 s
+        var moved = sheetRev !== null && sheetRev !== d.rev;
+        sheetRev = d.rev;
+        if (moved) reloadAllSheets();
+      })
+      .catch(function () { sheetRevSkip = 14; });
+  }
+  pollSheetRev();
+  setInterval(pollSheetRev, 1000);
+  loadActiveSkin();
+  if (cabFrame) cabFrame.addEventListener("load", function () {
+    if (!activeSkin) return;
+    try { cabFrame.contentWindow.postMessage({ desk: "cc.srf", t: "skin", skin: withTint(activeSkin) }, originOf(cabFrame.src || cab.url)); } catch (e) {}
+  });
+  // a new colorway on the desk (Skins dialog, Theme menu, another desk tab) reaches every window
+  // and is saved for this mindset only (data/tints.json via /skins/tint).
+  var lastPostedTint = "";
+  document.addEventListener("dsc:tint", function (ev) {
+    if (activeSkin) tellAllSkins(activeSkin);
+    if ($("#skins") && $("#skins").open) paintSkins(true);
+    var d = ev.detail || {};
+    // ARS-7: only a user pick is written. A paint that defaulted to the skin's first
+    // colorway (green) must not overwrite the mindset record in data/tints.json.
+    if (!d.picked || !d.code || !d.tint) return;
+    var key = (d.code || "") + ":" + (d.tint || "");
+    if (key === lastPostedTint) return;
+    lastPostedTint = key;
+    skinPost("/skins/tint", { code: d.code, tint: d.tint }).catch(function () { lastPostedTint = ""; });
+  });
+  function skinPost(path, body) {
+    // text/plain keeps it a simple cross-port request (the launcher reads the JSON body either way)
+    return fetch(SKIN_HOST + path, { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json(); });
+  }
+  // Use = save, re-skin the desk, then tell every hosted rom (desk-embed.js passes it to dsc-load.js).
+  function paintSkins(keepNote) {
+    var list = $("#skinList"), note = $("#skinNote");
+    if (!keepNote) note.textContent = "";
+    fetch(SKIN_HOST + "/skins/list", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (d) {
+      if (d.active) rememberSkin(d.active);
+      list.textContent = "";
+      (d.skins || []).forEach(function (s) {
+        var row = document.createElement("div");
+        row.className = "srf-skin" + (d.active && d.active.code === s.code ? " is-on" : "");
+        var sw = document.createElement("span"); sw.className = "srf-skin-sw";
+        (s.preview || []).forEach(function (c) {
+          var b = document.createElement("i"); b.style.background = c; sw.appendChild(b);
+        });
+        var nm = document.createElement("span"); nm.className = "srf-skin-name";
+        nm.textContent = s.name;
+        var cd = document.createElement("small"); cd.textContent = s.code + (s.builtin ? " · built in" : "");
+        nm.appendChild(cd);
+        var use = document.createElement("button"); use.type = "button";
+        use.className = d.active && d.active.code === s.code ? "srf-keep" : "srf-ghost";
+        use.textContent = d.active && d.active.code === s.code ? "In use" : "Use";
+        use.addEventListener("click", function () { useSkin(s.code); });
+        row.appendChild(sw); row.appendChild(nm); row.appendChild(use);
+        list.appendChild(row);
+        if (d.active && d.active.code === s.code) tintRow(list, s);
+      });
+    }).catch(function () { note.textContent = "Couldn't read the skins shelf."; });
+  }
+  // the colorways of the skin in use (PHOSPHOR: green / red / amber / blue), saved for this mindset only
+  function tintRow(list, s) {
+    var d = window.__dsc && window.__dsc.tints ? window.__dsc.tints() : null;
+    // ARS-7: if computed-style detection has not landed yet, the skin card from
+    // /skins/list (declared colorways) is enough to draw the picker.
+    if ((!d || !d.list || !d.list.length || d.code !== s.code) && s && s.tints && s.tints.length) {
+      d = { code: s.code, list: s.tints, label: s.tintLabel || (d && d.label) || "Colorway" };
+    }
+    if (!d || d.code !== s.code || !d.list || !d.list.length) return;
+    var cur = window.__dsc.tint();
+    var row = document.createElement("div");
+    row.className = "srf-skin srf-skin-tints";
+    var nm = document.createElement("span"); nm.className = "srf-skin-name";
+    nm.textContent = d.label || "Colorway";
+    var cd = document.createElement("small"); cd.textContent = "this mindset \u00b7 other mindsets keep theirs";
+    nm.appendChild(cd);
+    row.appendChild(nm);
+    d.list.forEach(function (t) {
+      var b = document.createElement("button"); b.type = "button";
+      b.className = t === cur ? "srf-keep" : "srf-ghost";
+      b.textContent = t.charAt(0).toUpperCase() + t.slice(1);
+      b.setAttribute("data-tint", t);
+      b.addEventListener("click", function () { window.__dsc.tint(t); });
+      row.appendChild(b);
+    });
+    list.appendChild(row);
+  }
+
+  // mindset-tint 20261120: the old shared localStorage key (dsc-tint:<skin>) painted every
+  // mindset the same color. Copy today's color onto each existing mindset, then drop the
+  // shared key so later picks stay per-mindset (dsc-tint:<profile>:<skin> plus data/tints.json).
+  function legacyTintMap() {
+    var out = {};
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i) || "";
+        var m = /^dsc-tint:([^:]+)$/.exec(k);
+        if (!m) continue;
+        var t = localStorage.getItem(k) || "";
+        if (/^[a-z0-9-]{1,24}$/.test(t)) out[m[1]] = t;
+      }
+    } catch (e) {}
+    return out;
+  }
+  function seedLocalTints(ids, legacy) {
+    (ids || []).forEach(function (pid) {
+      if (!pid) return;
+      Object.keys(legacy).forEach(function (code) {
+        var key = "dsc-tint:" + pid + ":" + code;
+        try { if (!localStorage.getItem(key)) localStorage.setItem(key, legacy[code]); } catch (e) {}
+      });
+    });
+    Object.keys(legacy).forEach(function (code) {
+      try { localStorage.removeItem("dsc-tint:" + code); } catch (e) {}
+    });
+  }
+  function migrateDeskTints() {
+    var legacy = legacyTintMap();
+    fetch("/api/profile", { cache: "no-store" })
+      .then(function (r) { return r.json(); })
+      .then(function (info) {
+        if (!info || !info.accounts) return;
+        if (info.profile && window.__dsc && window.__dsc.profile) window.__dsc.profile(info.profile);
+        var ids = [];
+        function add(pid) { if (pid && ids.indexOf(pid) < 0) ids.push(pid); }
+        add(info.profile);
+        (info.profiles || []).forEach(function (p) { add(p && p.id); });
+        seedLocalTints(ids, legacy);
+        var go = function () {
+          return loadActiveSkin().then(function () {
+            if (activeSkin && window.__dsc) window.__dsc.apply(withTint(activeSkin));
+            if (activeSkin) tellAllSkins(activeSkin);
+          });
+        };
+        if (!Object.keys(legacy).length) return go();
+        return skinPost("/skins/tint/migrate", { tints: legacy }).then(go, go);
+      })
+      .catch(function () {});
+  }
+  migrateDeskTints();
+  function useSkin(code) {
+    skinPost("/skins/active", { code: code })
+      .then(function (d) {
+        if (!d.ok) { $("#skinNote").textContent = d.error || "Couldn't switch skins."; return; }
+        rememberSkin(d.skin);
+        if (window.__dsc) window.__dsc.apply(d.skin);
+        tellAllSkins(d.skin);
+        paintSkins();
+      })
+      .catch(function () { $("#skinNote").textContent = "Couldn't switch skins."; });
+  }
+
+  $("#skinInstall").addEventListener("click", function () {
+    var host = pywebview(), note = $("#skinNote");
+    var got = host && host.pick_skin ? Promise.resolve(host.pick_skin()).catch(function () { return ""; }) : Promise.resolve("");
+    got.then(function (p) {
+      return (p && String(p).trim()) || askFor("Install a .dsc skin", "the full path to a .dsc skin file");
+    }).then(function (p) {
+      if (!p) return;
+      note.textContent = "installing\u2026";
+      return skinPost("/skins/install", { path: p }).then(function (j) {
+        note.textContent = j.ok ? (j.message || "installed") : (j.error || "not installed");
+        if (j.ok) paintSkins(true);
+      });
+    }).catch(function () { note.textContent = "Couldn't reach the launcher."; });
+  });
+
+  window.ROM_SURFACE = { open: openRom, pins: function () { return pins.slice(); }, view: function () { return view; }, reset: resetView,
+    win: function (id) { var w = wins[id]; return w && { x: w.x, y: w.y, w: w.w, h: w.h, wz: w.wz, max: !!w.max, taken: taken === w }; },
+    setWz: function (id, z) { if (wins[id]) setWz(wins[id], z); },
+    centered: function (id) { return !!wins[id] && isCentered(wins[id]); } };
+})();

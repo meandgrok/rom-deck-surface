@@ -1,0 +1,15 @@
+{
+  "title": "ROM Surface Desk",
+  "sku": "cc.srf",
+  "id": "rom-surface",
+  "profile": "desk",
+  "width": 1440,
+  "height": 900,
+  "debug": false,
+  "rom_dir": "rom",
+  "port": 43177,
+  "description": "An infinite desk surface. Load roms and open them as windows on the canvas.",
+  "producer_id": "cc",
+  "producer": "CC",
+  "producer_chip": "cc"
+}

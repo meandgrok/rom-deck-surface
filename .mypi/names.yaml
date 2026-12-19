@@ -1,0 +1,13 @@
+# Your drawer names for .mypi.
+# Left side = the folder on disk. Right side = what you call it. Change the right side freely.
+drawers:
+  styles: styles
+  skins: skins
+  fonts: fonts
+  libs: libs
+  data: data
+
+# Package kinds. Left side = the kind. Right side = the word on the folder (leaf.roseimg). Change the right side freely.
+kinds:
+  still: roseimg
+  sketch: rosesketch
