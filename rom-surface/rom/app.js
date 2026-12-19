@@ -2199,6 +2199,7 @@
       cabLoading = null;
       if (j && j.blocked) { cabBlocked = true; cabEl.hidden = true; cabTab.hidden = true; return; }
       if (!j || !j.ok) return;
+      if (j.installed === false) { showCabMissing(); return; } // CAB_MISSING 20261219
       cab.url = j.url;
       // DOCKED 20261119 (t1861u): ?dock=1 tells CAB it sits in this dock, not in a desk window, so it
       // hides the window buttons it cannot use here (this bar has the working ones). The pop-out keeps cab.url.
@@ -2208,6 +2209,14 @@
     return cabLoading;
   }
   function cabSet(k, v) { cab[k] = v; paintCab(); remember(); }
+  // CAB_MISSING 20261219: CAB is not installed beside this desk; say so plainly instead of a 502 page.
+  function showCabMissing() {
+    if (!cabFrame) return;
+    cabFrame.removeAttribute("src");
+    cabFrame.srcdoc = '<!doctype html><meta charset="utf-8"><body style="margin:0;padding:18px;font:13px/1.5 system-ui,sans-serif;color:#ddd;background:#1b1b1f">'
+      + '<p style="margin:0 0 8px;font-weight:600">CAB is not installed</p>'
+      + '<p style="margin:0">The cabinet writer comes from the <code>cab-tool</code> repo. Clone it next to <code>rom-deck-surface</code> and reload the desk to use this dock.</p></body>';
+  }
   function cabPop() {
     loadCab().then(function () {
       if (!cab.url || wins[CAB_POP]) return;

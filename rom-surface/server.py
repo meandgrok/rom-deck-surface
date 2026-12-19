@@ -71,7 +71,24 @@ HOST = "127.0.0.1"  # where the desk reaches roms and the launcher (always this 
 SKU = "cc.srf"
 LAN_LOCAL = Path(os.environ.get("SURFACE_LAN_FILE") or (HERE / "lan.local"))  # lan-p1: opt-in LAN switch, git-ignored (*.local)
 LAUNCHER_PORT = 43170  # skins / fonts relay target (the ROM Deck launcher)
-CAB_DIR = HERE.parent.parent / "CAB"  # cc.cab (Maker_CC/CAB): the cabinet writer in the side dock
+# cc.cab, the cabinet writer in the side dock. Private layout: Maker_CC/CAB beside Maker_CC/ROM_DECK.
+# Public layout: the cab-tool repo cloned beside rom-deck-surface. First folder that has CAB's server wins.
+CAB_DIRS = (HERE.parent.parent / "CAB", HERE.parent.parent / "cab-tool", HERE.parent / "cab-tool")
+
+
+def _find_cab_dir() -> Path:
+    for d in CAB_DIRS:
+        if (d / "prod" / "cab_sys" / "server.py").is_file():
+            return d
+    return CAB_DIRS[0]
+
+
+def cab_installed() -> bool:
+    """CAB is on this desk when its folder is found, or when something already answers on CAB's port."""
+    return any((d / "prod" / "cab_sys" / "server.py").is_file() for d in CAB_DIRS) or bool(L.health_up(CAB_PORT))
+
+
+CAB_DIR = _find_cab_dir()
 CAB_PORT = 43189
 FIND_DIR = HERE.parent.parent / "FIND"  # cc.fnd (Maker_CC/FIND): one search over everything, the FIND dock button
 FIND_PORT = 43188
@@ -856,6 +873,14 @@ def read_layout(who: str = "host") -> dict[str, Any]:
     data = load_json(layout_path(who))
     if not isinstance(data.get("windows"), dict):
         data["windows"] = {}
+    settings = data.get("settings")
+    cabdock = settings.get("cabdock") if isinstance(settings, dict) else None
+    if not (isinstance(cabdock, dict) and "open" in cabdock) and not cab_installed():
+        # CAB_MISSING 20261219: a fresh desk with no CAB installed starts with the CAB dock closed
+        # (collapsed to its tab) instead of opening an empty dock that shows a 502.
+        settings = dict(settings) if isinstance(settings, dict) else {}
+        settings["cabdock"] = {**(cabdock if isinstance(cabdock, dict) else {}), "open": False}
+        data["settings"] = settings
     return data
 
 
@@ -1562,10 +1587,15 @@ class Handler(SimpleHTTPRequestHandler):
                 self._json(200, {"ok": False, "blocked": True, "id": rid, "error": "cab is not on this desk's rom list"})
                 return
             up = bool(L.health_up(CAB_PORT))
-            if not up and self.role == "owner" and (CAB_DIR / "prod" / "cab_sys" / "server.py").is_file():
-                _start_quiet([sys.executable, "server.py"], CAB_DIR / "prod" / "cab_sys", "CAB")
+            cab_dir = _find_cab_dir()
+            if not up and self.role == "owner" and (cab_dir / "prod" / "cab_sys" / "server.py").is_file():
+                _start_quiet([sys.executable, "server.py"], cab_dir / "prod" / "cab_sys", "CAB")
+            if not up and not (cab_dir / "prod" / "cab_sys" / "server.py").is_file():
+                # CAB_MISSING 20261219: nothing to load; the desk shows a friendly note instead of a 502 page
+                self._json(200, {"ok": True, "id": rid, "installed": False, "up": False})
+                return
             url = f"/rom/{rid}/" if LAN_ON else f"http://{HOST}:{proxy_for(CAB_PORT, rid)}/"
-            self._json(200, {"ok": True, "id": rid, "url": url, "up": up})
+            self._json(200, {"ok": True, "id": rid, "url": url, "up": up, "installed": True})
             return
         if path == "/api/finddock":
             # the dock's FIND button: cc.fnd, started quietly if down (host only); read-only, the desk
