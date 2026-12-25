@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>ROM Surface Desk · cc.srf</title>
+<link rel="icon" href="data:,">
 <script>
 /* cover-off 20261121: drop any leftover mindset-cover seed; do not paint a veil */
 (function () {
@@ -12,19 +13,14 @@
 })();
 </script>
 <script src="mindset-veil.js?v=20261209-veil"></script>
-<link rel="stylesheet" href="app.css?v=20261213-cabhead">
+<link rel="stylesheet" href="app.css?v=20261225-cleanup1">
 <link rel="stylesheet" href="fragments.css?v=20261024-frag2">
 <link rel="stylesheet" href="profiles.css?v=20261209-polish1">
 <link rel="stylesheet" href="deskstyle.css?v=20261112-dstyle">
-<script src="/skins/dsc-load.js?v=10" data-rom="cc.srf" data-pick></script>
+<script src="/skins/dsc-load.js?v=10" data-rom="cc.srf" data-pick data-launcher="/skins/"></script>
 </head>
 <body>
-<header class="srf-strip" data-deck-chrome>
-  <span class="srf-chip" id="osChip" role="button" tabindex="0" aria-haspopup="true"></span>
-  <span class="srf-whisper" id="whisper"></span>
-  <span class="srf-spacer"></span>
-  <span class="srf-zoom-reset" id="resetView" role="button" tabindex="0" title="reset view">100%</span>
-</header>
+<span class="srf-whisper" id="whisper" role="status" aria-live="polite"></span>
 <main class="srf-viewport" id="viewport">
   <div class="srf-world" id="world"></div>
   <div class="srf-hello" id="hello">
@@ -79,7 +75,8 @@
         <path fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" stroke-opacity="0.45" d="M 319.45 188.91 L 322.4 285.42"/>
       </svg>
     </button>
-<button type="button" class="srf-dock-grok" id="dockGrok" title="GrokXOI" aria-label="GrokXOI"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.5 6.2A8 8 0 1 0 19.6 15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M5 20L20 4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+    <span class="srf-chip" id="osChip" role="button" tabindex="0" aria-haspopup="true"></span>
+    <button type="button" class="srf-dock-grok" id="dockGrok" title="Grok" aria-label="Grok"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.5 6.2A8 8 0 1 0 19.6 15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M5 20L20 4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
     <button type="button" class="srf-dock-grok srf-dock-find" id="dockFind" title="FIND · search everything" aria-label="FIND"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15.5 15.5L21 21" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
     <button type="button" class="srf-dock-grok srf-dock-mic" id="dockMic" title="Dictate into the front window (click to start, click to stop)" aria-label="Dictate" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
     <div class="bm" id="dockMenu" hidden>
@@ -89,7 +86,6 @@
         <button type="button" data-act="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>Settings</button>
         <button type="button" data-act="skins"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a9 9 0 1 0 0 18c1.5 0 2-1 2-2s-1-1.5-1-2.5S14 15 15 15h2a4 4 0 0 0 4-4c0-4.4-4-8-9-8z"/><circle cx="7.5" cy="11" r="1"/><circle cx="11" cy="7" r="1"/><circle cx="15.5" cy="8" r="1"/></svg>Skins</button>
         <button type="button" data-act="reload"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg>Reload</button>
-        <button type="button" data-act="store"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16l-1.5 12h-13z"/><path d="M8 7V5a4 4 0 0 1 8 0v2"/></svg>ROM Store</button>
         <button type="button" data-act="rom"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 3v5h6V3M9 17h6"/></svg>Load cart</button>
         <button type="button" data-act="dev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Dev folder</button>
       </div>
@@ -98,9 +94,12 @@
   </div>
   <div class="srf-dock-pills" id="dockPills"></div>
   <div class="srf-dock-right">
-    <button type="button" class="srf-dock-pct" id="dockStore" title="Open the ROM Store">Store</button>
-    <button type="button" class="srf-dock-pct" id="dockUpdate" style="display:none" title="Update: pull the newest Surface and rom code (your data stays), then restart Surface">Update</button>
-    <button type="button" class="srf-dock-pct" id="dockGrokBot" style="display:none" title="Grok Bot: bring it to the front (starts it if closed)">Grok</button>
+    <button type="button" class="srf-dock-pct srf-dock-store" id="dockStore" title="ROM Store &amp; Updates">Store<span class="srf-dock-badge" id="dockStoreBadge" hidden></span></button>
+    <button type="button" class="srf-dock-zbtn srf-dock-fs" id="dockFullscreen" title="Toggle full screen (F11)" aria-label="Toggle full screen" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M8 3H4v4M16 3h4v4M20 16v4h-4M4 16v4h4"/>
+      </svg>
+    </button>
     <button type="button" class="srf-dock-zbtn" id="dockGather" title="Gather open roms here" aria-label="Gather open roms here">
       <svg viewBox="0 0 24 24" aria-hidden="true" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
         <rect x="3" y="3" width="7" height="7" rx="1.2"/>
@@ -162,7 +161,17 @@
 <script src="srf-down.js?v=20261210-sleepfix"></script>
 <dialog class="srf-ask srf-store" id="romStore">
   <form method="dialog">
-    <p class="srf-ask-title">ROM Store <small id="storeLibLabel"></small></p>
+    <p class="srf-ask-title">ROM Store &amp; Updates <small id="storeLibLabel"></small></p>
+    <div class="srf-store-sys" id="storeSysUpdate" hidden>
+      <div class="srf-store-sys-copy">
+        <b>Surface System Update</b>
+        <span id="storeSysNote">Check for newer Surface shell code (your data stays intact).</span>
+      </div>
+      <div class="srf-store-sys-actions">
+        <button type="button" class="srf-ghost" id="storeSysCheck">Check update</button>
+        <button type="button" class="srf-keep" id="storeSysApply" hidden>Apply &amp; restart</button>
+      </div>
+    </div>
     <div class="srf-store-list" id="storeList"></div>
     <p class="srf-store-note" id="storeNote"></p>
     <div class="srf-ask-row">
@@ -172,9 +181,9 @@
   </form>
 </dialog>
 <script src="cart-art.js?v=20261224-cartart"></script>
-<script src="app.js?v=20261225-store"></script>
+<script src="app.js?v=20261225-cleanup1"></script>
 <script src="fragments.js?v=20261209-ctxmenus"></script>
-<script src="profiles.js?v=20261209-polish1"></script>
+<script src="profiles.js?v=20261225-cleanup1"></script>
 <link rel="stylesheet" href="/mypi/libs/colorpick/colorpick.css">
 <script src="/mypi/libs/colorpick/colorpick.js"></script>
 <script src="deskstyle.js?v=20261122-savekeys"></script>

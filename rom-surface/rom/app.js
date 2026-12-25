@@ -34,7 +34,7 @@
     var o = body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
     return fetch(path, o).then(function (r) { return r.json().catch(function () { return { ok: false, error: "bad reply" }; }); });
   }
-  function say(msg) { whisper.textContent = msg || ""; }
+  function say(msg) { if (whisper) whisper.textContent = msg || ""; }
 
   // ---------- view ----------
   function paint() {
@@ -92,17 +92,22 @@
     api("/api/window/leave-fullscreen", {}).then(function (j) { if (!j.ok) say(j.error || "couldn\u2019t leave full screen"); })
       .catch(function () { say("couldn\u2019t leave full screen"); });
   }
-  var fsExit = document.createElement("span");
-  fsExit.className = "srf-fs-exit"; fsExit.id = "fsExit"; fsExit.setAttribute("role", "button"); fsExit.tabIndex = 0;
-  fsExit.title = "Leave full screen (F11)"; fsExit.textContent = "exit full screen";
-  $("#resetView").parentNode.insertBefore(fsExit, $("#resetView"));
-  function paintFsExit() { fsExit.hidden = !isFull(); }
-  fsExit.addEventListener("click", leaveFullscreen);
-  window.addEventListener("resize", paintFsExit);
-  document.addEventListener("fullscreenchange", paintFsExit);
-  paintFsExit();
+  var fsBtn = $("#dockFullscreen");
+  function paintFsBtn() {
+    if (!fsBtn) return;
+    var on = isFull();
+    fsBtn.classList.toggle("is-on", on);
+    fsBtn.setAttribute("aria-pressed", on ? "true" : "false");
+    fsBtn.title = on ? "Exit full screen (F11)" : "Enter full screen (F11)";
+  }
+  if (fsBtn) fsBtn.addEventListener("click", function () {
+    if (isFull()) leaveFullscreen();
+    else toggleDeskFullscreen();
+  });
+  window.addEventListener("resize", paintFsBtn);
+  document.addEventListener("fullscreenchange", paintFsBtn);
+  paintFsBtn();
   function resetView() { view = { x: 60, y: 40, z: 1 }; paint(); remember(); }
-  $("#resetView").addEventListener("click", resetView);
   window.addEventListener("keydown", function (e) {
     if (e.target.closest && e.target.closest("input,textarea")) return;
     if (e.key === "Escape" && taken) { e.preventDefault(); exitTakeover(); return; }
@@ -458,6 +463,7 @@
       var locked = [];
       Object.keys(wins).forEach(function (id) {
         var w = wins[id];
+        if (w.spec && w.spec.native) return;
         var r = w.max || w;
         var layer = w.el.classList.contains("is-pin") || (w.spec && w.spec.layer === "pin") ? "pin"
           : w.el.classList.contains("is-back") || (w.spec && w.spec.layer === "bg") ? "bg" : "";
@@ -1026,13 +1032,17 @@
     drawDock();
     // the desk server stops the rom's server if it started it, once no window of that rom
     // (main or pop-out, same origin) is left on the desk
-    var org = scopeOf(w.frame.src), owner = w.spec.child ? w.spec.parent : id;
-    var still = Object.keys(wins).some(function (k) { return scopeOf(wins[k].frame.src) === org; });
-    if (!still && owner) api("/api/release", { id: owner });
-    memory.windows[id] = Object.assign({}, memory.windows[id] || {}, w.max ? w.max : { x: w.x, y: w.y, w: w.w, h: w.h }, { open: false });
+    if (w.frame && !(w.spec && w.spec.native)) {
+      var org = scopeOf(w.frame.src), owner = w.spec.child ? w.spec.parent : id;
+      var still = Object.keys(wins).some(function (k) { return wins[k].frame && scopeOf(wins[k].frame.src) === org; });
+      if (!still && owner) api("/api/release", { id: owner });
+      memory.windows[id] = Object.assign({}, memory.windows[id] || {}, w.max ? w.max : { x: w.x, y: w.y, w: w.w, h: w.h }, { open: false });
+    }
+    if (id === GROK_WIN_ID) paintGrok();
     paint(); remember();
   }
   function tellState(w) {
+    if (!w || !w.frame || !w.frame.contentWindow) return;
     try { w.frame.contentWindow.postMessage({ desk: "cc.srf", t: "state", max: !!w.max }, originOf(w.frame.src)); } catch (e) {}
   }
   function cabOnDesk() { // the docked cabinet is in the page and actually painted
@@ -1176,10 +1186,11 @@
   var handing = null;
   var handWait = null;
   function tell(w, msg) {
+    if (!w || !w.frame || !w.frame.contentWindow) return;
     try { w.frame.contentWindow.postMessage(Object.assign({ desk: "cc.srf" }, msg), originOf(w.frame.src)); } catch (e) {}
   }
   function frameHolds(w, px, py) {
-    var r = w.frame.getBoundingClientRect();
+    var r = (w.frame || w.el).getBoundingClientRect();
     return px >= r.left && py >= r.top && px <= r.right && py <= r.bottom;
   }
   function winAt(px, py, skip) {
@@ -1265,7 +1276,7 @@
     var d = e.data;
     if (!d || d.desk !== "cc.srf") return;
     var w = null;
-    Object.keys(wins).forEach(function (k) { if (wins[k].frame.contentWindow === e.source) w = wins[k]; });
+    Object.keys(wins).forEach(function (k) { if (wins[k].frame && wins[k].frame.contentWindow === e.source) w = wins[k]; });
     if (!w || e.origin !== originOf(w.frame.src)) return; // only our own seated frames
     if (d.t === "mindset-ready") { w._ready = true; if (w._veil) w._veil.onReady(); }
     else if (d.t === "focus") { hideCtx(); if (d.mod) setSel(w, !sel[w.spec.id]); wakeWin(w); front(w); }
@@ -1490,7 +1501,7 @@
     setTimeout(function () {
       var a = document.activeElement;
       if (!a || a.tagName !== "IFRAME") return;
-      Object.keys(wins).forEach(function (k) { if (wins[k].frame === a) front(wins[k]); });
+      Object.keys(wins).forEach(function (k) { if (wins[k].frame && wins[k].frame === a) front(wins[k]); });
     }, 0);
   });
 
@@ -1599,12 +1610,154 @@
   var pins = [], tiles = [], tileById = {};
   var pillsEl = $("#dockPills"), search = $("#dockSearch");
   var ext = {}; // running external-window roms (GrokXOI etc.) -> chip in the dock
-  var GROK_ID = "elle-xoi", grokBtn = $("#dockGrok"); // GrokXOI: own button by the hamburger, not a dock chip
-  function paintGrok() { if (grokBtn) grokBtn.classList.toggle("is-on", !!ext[GROK_ID]); }
-  if (grokBtn) grokBtn.addEventListener("click", function () {
-    if (ext[GROK_ID]) api("/api/rom/" + GROK_ID + "/focus", {}).then(function (j) { if (!j.ok) pollExt(); });
-    else openRom(GROK_ID);
-  });
+  var sysConfig = { grok: false, update: false };
+  var GROK_ID = "elle-xoi", GROK_WIN_ID = "cc.grok", grokBtn = $("#dockGrok");
+  function paintGrok() {
+    if (!grokBtn) return;
+    var w = wins[GROK_WIN_ID];
+    var on = !!(w && !w.el.hidden) || !!ext[GROK_ID];
+    grokBtn.classList.toggle("is-on", on);
+  }
+  function updateGrokCards(el) {
+    if (!el) return;
+    var botBtn = $(".srf-grok-bot", el);
+    if (botBtn) {
+      botBtn.disabled = !sysConfig.grok;
+      var sm = $("small", botBtn);
+      if (sm) sm.textContent = sysConfig.grok ? "Raise or start the Grok Bot desktop app." : "Available on Linux desktops with wmctrl.";
+    }
+    var xoiBtn = $(".srf-grok-xoi", el);
+    if (xoiBtn) {
+      var hasXoi = !!tileById[GROK_ID];
+      xoiBtn.disabled = !hasXoi;
+      var xsm = $("small", xoiBtn);
+      if (xsm) xsm.textContent = hasXoi ? "Open or focus the seated GrokXOI cartridge." : "Install GrokXOI from the deck to launch here.";
+    }
+  }
+  function openGrokWin() {
+    var existing = wins[GROK_WIN_ID];
+    if (existing) {
+      existing.el.hidden = false;
+      updateGrokCards(existing.el);
+      front(existing);
+      seekWin(existing);
+      paintGrok();
+      var inp0 = $(".srf-grok-input", existing.el);
+      if (inp0) inp0.focus();
+      return;
+    }
+    var w = {
+      w: 540, h: 360,
+      x: (viewCenter().x - view.x) / view.z - 270,
+      y: (viewCenter().y - view.y) / view.z - 180,
+      z: ++topZ,
+      wz: 1,
+      _ready: true,
+      spec: { id: GROK_WIN_ID, title: "Grok", chip: "cc.grok", native: true, width: 540, height: 360 }
+    };
+    placeNew(w);
+    var el = document.createElement("section");
+    el.id = "grokWin";
+    el.className = "srf-win srf-grok-win";
+    el.setAttribute("data-rom", GROK_WIN_ID);
+    el.setAttribute("role", "region");
+    el.setAttribute("aria-label", "Grok");
+    el.innerHTML =
+      '<header class="srf-grok-bar">' +
+        '<span class="srf-grok-chip">GROK</span>' +
+        '<span class="srf-grok-title">Grok</span>' +
+        '<div class="srf-grok-ctrls">' +
+          '<button type="button" class="srf-grok-ctrl is-min" title="Minimize" aria-label="Minimize">\u2014</button>' +
+          '<button type="button" class="srf-grok-ctrl is-max" title="Maximize" aria-label="Maximize">\u25a1</button>' +
+          '<button type="button" class="srf-grok-ctrl is-close" title="Close" aria-label="Close">\u00d7</button>' +
+        '</div>' +
+      '</header>' +
+      '<div class="srf-grok-body">' +
+        '<p class="srf-grok-intro">Launch Grok from one place, styled with your active Mira DSC skin.</p>' +
+        '<form class="srf-grok-form">' +
+          '<input type="text" class="srf-grok-input" placeholder="Ask Grok anything\u2026" autocomplete="off">' +
+          '<button type="submit" class="srf-grok-send">Ask</button>' +
+        '</form>' +
+        '<div class="srf-grok-grid">' +
+          '<button type="button" class="srf-grok-card srf-grok-bot"><b>Grok Bot</b><small>Raise or start the Grok Bot desktop app.</small></button>' +
+          '<button type="button" class="srf-grok-card srf-grok-xoi"><b>GrokXOI</b><small>Open or focus the seated GrokXOI cartridge.</small></button>' +
+          '<button type="button" class="srf-grok-card srf-grok-web"><b>grok.com</b><small>Open Grok on the web in a new tab.</small></button>' +
+        '</div>' +
+        '<div class="srf-grok-status" aria-live="polite"></div>' +
+      '</div>' +
+      '<div class="srf-win-grip" title="resize"></div>';
+    w.el = el;
+    world.appendChild(el);
+    wins[GROK_WIN_ID] = w;
+    updateGrokCards(el);
+    place(w);
+    front(w);
+    paint();
+    drawDock();
+    paintGrok();
+
+    var statusEl = $(".srf-grok-status", el);
+    function setStatus(msg) { if (statusEl) statusEl.textContent = msg || ""; }
+
+    dragger($(".srf-grok-bar", el), w, "move");
+    dragger($(".srf-win-grip", el), w, "size");
+    el.addEventListener("pointerdown", function () { front(w); });
+
+    $(".is-min", el).addEventListener("click", function (e) {
+      e.stopPropagation();
+      el.hidden = true;
+      paintGrok();
+      drawDock();
+    });
+    $(".is-max", el).addEventListener("click", function (e) {
+      e.stopPropagation();
+      if (w.max) {
+        var s = w.max; w.max = null;
+        w.x = s.x; w.y = s.y; w.w = s.w; w.h = s.h;
+        el.classList.remove("is-max");
+        place(w);
+      } else {
+        w.max = { x: w.x, y: w.y, w: w.w, h: w.h };
+        el.classList.add("is-max");
+        fitMax(w);
+      }
+    });
+    $(".is-close", el).addEventListener("click", function (e) {
+      e.stopPropagation();
+      closeWin(w);
+    });
+    $(".srf-grok-form", el).addEventListener("submit", function (e) {
+      e.preventDefault();
+      var q = ($(".srf-grok-input", el).value || "").trim();
+      var url = q ? ("https://grok.com/?q=" + encodeURIComponent(q)) : "https://grok.com/";
+      window.open(url, "_blank", "noopener");
+      setStatus(q ? "Opened grok.com with your prompt." : "Opened grok.com.");
+    });
+    $(".srf-grok-bot", el).addEventListener("click", function () {
+      setStatus("Connecting to Grok Bot\u2026");
+      api("/api/grok", {}).then(function (j) {
+        setStatus(j.ok ? (j.action === "launched" ? "Starting Grok Bot\u2026" : "Grok Bot brought to front.") : (j.error || "Grok Bot did not answer."));
+      });
+    });
+    $(".srf-grok-xoi", el).addEventListener("click", function () {
+      if (ext[GROK_ID]) {
+        api("/api/rom/" + GROK_ID + "/focus", {}).then(function (j) {
+          setStatus(j.ok ? "Focused GrokXOI." : (j.error || "Could not focus GrokXOI."));
+          if (!j.ok) pollExt();
+        });
+      } else {
+        setStatus("Opening GrokXOI\u2026");
+        openRom(GROK_ID);
+      }
+    });
+    $(".srf-grok-web", el).addEventListener("click", function () {
+      window.open("https://grok.com/", "_blank", "noopener");
+      setStatus("Opened grok.com.");
+    });
+    var inp = $(".srf-grok-input", el);
+    if (inp) inp.focus();
+  }
+  if (grokBtn) grokBtn.addEventListener("click", openGrokWin);
   // FIND (cc.fnd): one search over everything, in a desk window (started quietly by the desk if down)
   var FIND_WIN = "cc.fnd~dock", findBtn = $("#dockFind");
   if (findBtn) findBtn.addEventListener("click", function () {
@@ -2336,41 +2489,60 @@
     remember();
   });
   // desk zoom slider (log scale) + % reset
-  // Update button: ask the source what changed, confirm, pull code only, wait for Surface to come back, reload.
-  var updBtn = $("#dockUpdate");
+  // Surface System Update (lives inside the unified ROM Store & Updates dialog; no browser confirm())
   function waitForDesk(tries) {
     fetch("/api/health", { cache: "no-store" }).then(function (r) { if (!r.ok) throw 0; location.reload(); })
       .catch(function () { if (tries > 0) setTimeout(function () { waitForDesk(tries - 1); }, 1000); else say("Surface did not come back. Reload this page."); });
   }
-  if (updBtn) updBtn.addEventListener("click", function () {
-    if (updBtn.disabled) return;
-    updBtn.disabled = true;
-    say("checking for updates\u2026");
+  var sysCheckBtn = $("#storeSysCheck"), sysApplyBtn = $("#storeSysApply"), sysNoteEl = $("#storeSysNote");
+  if (sysCheckBtn) sysCheckBtn.addEventListener("click", function () {
+    if (sysCheckBtn.disabled) return;
+    sysCheckBtn.disabled = true;
+    if (sysApplyBtn) sysApplyBtn.hidden = true;
+    if (sysNoteEl) sysNoteEl.textContent = "Checking for Surface updates\u2026";
     api("/api/update/check", {}).then(function (j) {
-      if (!j.ok) { say(j.error || "update check failed"); updBtn.disabled = false; return; }
-      if (!j.changed) { say("Surface is up to date."); updBtn.disabled = false; return; }
-      if (!window.confirm(j.changed + " file" + (j.changed === 1 ? "" : "s") + " to update (code only; your data stays). Update and restart Surface?")) { say(""); updBtn.disabled = false; return; }
-      say("updating\u2026");
-      api("/api/update/apply", {}).then(function (r) {
-        if (!r.ok) { say(r.error || "update failed"); updBtn.disabled = false; return; }
-        if (!r.restarting) { say("Surface is up to date."); updBtn.disabled = false; return; }
-        say("updated " + r.changed + " files, restarting Surface\u2026");
-        if (window.SRF_DOWN) window.SRF_DOWN.hush(90000); // restarting on purpose: not a "Surface stopped"
-        setTimeout(function () { waitForDesk(60); }, 3000);
-      });
-    }).catch(function () { say("update failed"); updBtn.disabled = false; });
+      sysCheckBtn.disabled = false;
+      if (!j.ok) { if (sysNoteEl) sysNoteEl.textContent = j.error || "Update check failed."; return; }
+      if (!j.changed) { if (sysNoteEl) sysNoteEl.textContent = "Surface is up to date."; return; }
+      if (sysNoteEl) sysNoteEl.textContent = j.changed + " file" + (j.changed === 1 ? "" : "s") + " ready to update (code only; your data stays).";
+      if (sysApplyBtn) sysApplyBtn.hidden = false;
+    }).catch(function () {
+      sysCheckBtn.disabled = false;
+      if (sysNoteEl) sysNoteEl.textContent = "Update check failed.";
+    });
   });
-  // the chip's system menu (profiles.js) reuses these: same reload, same Update button, same Skins dialog
+  if (sysApplyBtn) sysApplyBtn.addEventListener("click", function () {
+    if (sysApplyBtn.disabled) return;
+    sysApplyBtn.disabled = true;
+    if (sysCheckBtn) sysCheckBtn.disabled = true;
+    if (sysNoteEl) sysNoteEl.textContent = "Applying update & restarting Surface\u2026";
+    api("/api/update/apply", {}).then(function (r) {
+      if (!r.ok) {
+        if (sysNoteEl) sysNoteEl.textContent = r.error || "Update failed.";
+        sysApplyBtn.disabled = false;
+        if (sysCheckBtn) sysCheckBtn.disabled = false;
+        return;
+      }
+      if (!r.restarting) {
+        if (sysNoteEl) sysNoteEl.textContent = "Surface is up to date.";
+        sysApplyBtn.hidden = true; sysApplyBtn.disabled = false;
+        if (sysCheckBtn) sysCheckBtn.disabled = false;
+        return;
+      }
+      say("updated " + r.changed + " files, restarting Surface\u2026");
+      if (window.SRF_DOWN) window.SRF_DOWN.hush(90000);
+      setTimeout(function () { waitForDesk(60); }, 3000);
+    }).catch(function () {
+      if (sysNoteEl) sysNoteEl.textContent = "Update failed.";
+      sysApplyBtn.disabled = false;
+      if (sysCheckBtn) sysCheckBtn.disabled = false;
+    });
+  });
+  // the chip's system menu (profiles.js) reuses these: same reload and Skins dialog
   window.SRF_SYS = {
     reload: function () { location.reload(); },
-    canUpdate: function () { return !!(updBtn && updBtn.style.display !== "none"); },
-    update: function () { if (updBtn) updBtn.click(); },
     skins: function () { paintSkins(); $("#skins").showModal(); }
   };
-  var grokBot = $("#dockGrokBot");
-  if (grokBot) grokBot.addEventListener("click", function () {
-    api("/api/grok", {}).then(function (j) { say(j.ok ? (j.action === "launched" ? "starting Grok Bot\u2026" : "") : (j.error || "Grok Bot did not answer")); });
-  });
   var zs = $("#dockZoom"), zp = $("#dockPct");
   var LMIN = Math.log(Z_MIN), LMAX = Math.log(Z_MAX);
   window.__dockZoom = function () {
@@ -2527,10 +2699,15 @@
 
   // ---------- boot ----------
   api("/api/config").then(function (c) {
-    if (c && c.os_label && !c.accounts && !c.mindsets) $("#osChip").textContent = c.os_label;
-    var gp = $("#dockGrokBot");
-    if (gp) gp.style.display = c && c.grok ? "" : "none";
-    if (updBtn) updBtn.style.display = c && c.update ? "" : "none";  // Update button: only where an update source is set  // Grok pill: only where /api/grok works (Linux + wmctrl)
+    if (c && c.os_label && !c.accounts && !c.mindsets) {
+      var chipEl = $("#osChip");
+      if (chipEl) chipEl.textContent = c.os_label;
+    }
+    sysConfig.grok = !!(c && c.grok);
+    sysConfig.update = !!(c && c.update);
+    var sysRow = $("#storeSysUpdate");
+    if (sysRow) sysRow.hidden = !sysConfig.update;
+    if (wins[GROK_WIN_ID]) updateGrokCards(wins[GROK_WIN_ID].el);
     if (c && (c.accounts || c.mindsets) && c.profile) tellAllMindsets(c.profile);
   });
   api("/api/layout").then(function (m) {
@@ -3234,8 +3411,10 @@
           var srcTag = d.source === "live" ? "live" : (d.source || "");
           libEl.textContent = (srcTag ? "· " + srcTag + " " : "") + (d.library_dir ? "· " + d.library_dir : "");
         }
+        var roms = d.roms || [];
+        updateStoreBadge(roms.filter(function (x) { return x && x.status === "update"; }).length);
         listEl.innerHTML = "";
-        (d.roms || []).forEach(function (rom) {
+        roms.forEach(function (rom) {
           var card = document.createElement("div");
           card.className = "srf-store-card";
           card.setAttribute("data-rom-id", rom.id);
@@ -3335,6 +3514,20 @@
         if (noteEl) noteEl.textContent = "Store load error: " + err;
       });
   }
+  function updateStoreBadge(count) {
+    var b = $("#dockStoreBadge");
+    if (!b) return;
+    if (count > 0) { b.textContent = String(count); b.hidden = false; }
+    else { b.textContent = ""; b.hidden = true; }
+  }
+  // Quietly check for ROM updates on boot to light up the Store badge when updates exist
+  fetch("/api/store", { cache: "no-store" })
+    .then(function (r) { return r.json(); })
+    .then(function (data) {
+      if (data && data.ok && Array.isArray(data.roms)) {
+        updateStoreBadge(data.roms.filter(function (x) { return x && x.status === "update"; }).length);
+      }
+    }).catch(function () {});
   var dockStoreBtn = $("#dockStore");
   if (dockStoreBtn) dockStoreBtn.addEventListener("click", openStore);
   var storeRefreshBtn = $("#storeRefresh");

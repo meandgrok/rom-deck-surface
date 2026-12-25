@@ -56,44 +56,37 @@
   background-size: 36px 36px;
 }
 
-/* ═══ TOP STATUS RAIL ═══ */
-.srf-strip {
-  background: #191715;
-  color: #EAE2D1;
-  border-bottom: 1.5px solid rgba(234, 226, 209, 0.16);
-  font-family: var(--dex-font-mono);
-}
+/* ═══ OS CHIP & FLOATING WHISPER (UNIFIED BAR) ═══ */
 .srf-chip {
   background: #E46038;
   color: #FFFDF9;
-  border: 1.5px solid #F3C87B;
+  border: 1.5px solid #1D1815;
   border-radius: 999px;
-  padding: 2px 13px;
+  padding: 3px 11px 2px;
   font-family: var(--dex-font-mono);
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.04em;
-  box-shadow: 0 2px 0 #110E0C;
+  box-shadow: 0 1.5px 0 #1D1815;
 }
 .srf-chip:hover {
   background: #EE6C44;
 }
 .srf-whisper {
-  color: #CFC4B0;
+  background: #191715;
+  color: #F2ECE0;
+  border: 1.5px solid #1D1815;
   font-family: var(--dex-font-mono);
   font-size: 11px;
 }
-.srf-zoom-reset,
-.srf-fs-exit {
-  color: #CFC4B0;
+.srf-grok-win .srf-grok-input {
+  background: #D8DFC8;
+  color: #1F1A17;
+  border: 1.5px solid #1D1815;
   font-family: var(--dex-font-mono);
-  font-size: 11px;
-  opacity: 0.85;
 }
-.srf-zoom-reset:hover,
-.srf-fs-exit:hover {
-  color: #FFFDF9;
-  opacity: 1;
+.srf-grok-win .srf-grok-input::placeholder {
+  color: #46503D;
 }
 
 /* ═══ SPATIAL GROUPS & OPEN WINDOWS ═══ */

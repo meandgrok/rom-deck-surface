@@ -224,10 +224,7 @@
     if (menu) { hideAll(); return; }
     var S = sys();
     menu = el("div", "srf-who-menu srf-who-root"); menu.setAttribute("role", "menu");
-    var r = chip.getBoundingClientRect();
-    menu.style.left = Math.round(r.left) + "px"; menu.style.top = Math.round(r.bottom + 6) + "px";
     menu.appendChild(menuItem("Reload Surface", function () { hideAll(); if (S.reload) S.reload(); else location.reload(); }));
-    if (S.canUpdate && S.canUpdate()) menu.appendChild(menuItem("Update", function () { hideAll(); S.update(); }));
     menu.appendChild(el("hr"));
     menu.appendChild(menuItem("Skins", function () { hideAll(); if (S.skins) S.skins(); }));
     // deskstyle-p1: owner always; a guest only while the owner allows it
@@ -241,6 +238,13 @@
     menu.appendChild(menuItem("About", function () { hideAll(); openAbout(); }));
     menu.addEventListener("keydown", function (e) { if (e.target.parentNode === menu) walk(menu, e); });
     document.body.appendChild(menu);
+    var r = chip.getBoundingClientRect(), mr = menu.getBoundingClientRect();
+    var left = Math.max(4, Math.min(r.left, window.innerWidth - mr.width - 4));
+    var top = (r.bottom + 6 + mr.height <= window.innerHeight - 4)
+      ? (r.bottom + 6)
+      : Math.max(4, r.top - mr.height - 6);
+    menu.style.left = Math.round(left) + "px";
+    menu.style.top = Math.round(top) + "px";
     chip.setAttribute("aria-expanded", "true");
     var first = menu.querySelector("button"); if (first) first.focus();
   }

@@ -1500,6 +1500,24 @@ class Handler(SimpleHTTPRequestHandler):
             if self.command not in ("GET", "HEAD") and self.role != "owner":
                 self._json(403, {"ok": False, "error": "host only"})
                 return True
+            if self.command == "POST" and path == "/skins/active" and not _launcher_up():
+                code = str(self._body().get("code") or "").strip()
+                res = L.skin_set(code)
+                self._json(200 if res.get("ok") else 400, res)
+                return True
+            if self.command in ("GET", "HEAD") and path.startswith("/mypi/") and not _launcher_up():
+                rel = unquote(path[len("/mypi/"):]).lstrip("/")
+                mypi_root = (HERE.parent / ".mypi").resolve()
+                target = (mypi_root / rel).resolve()
+                if str(target).startswith(str(mypi_root)) and target.is_file():
+                    raw = target.read_bytes()
+                    self.send_response(200)
+                    self.send_header("Content-Type", mimetypes.guess_type(target.name)[0] or "application/octet-stream")
+                    self.send_header("Content-Length", str(len(raw)))
+                    self.end_headers()
+                    if self.command == "GET":
+                        self.wfile.write(raw)
+                    return True
             if self.command in ("GET", "HEAD") and path.startswith("/skins/"):
                 if path in ("/skins/active", "/skins/list", "/skins/rev") and not _launcher_up():
                     self._skins_without_launcher(path)

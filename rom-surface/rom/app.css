@@ -62,7 +62,7 @@
   --srf-plum: var(--dex-accent);
   --srf-plum-hi: var(--dex-accent-hi);
   --srf-radius: var(--dex-radius);
-  --srf-strip-h: var(--dex-strip-h);
+  --srf-strip-h: 0px;
   --srf-font: var(--dex-font);
   --srf-font-chip: var(--dex-font-chip);
   --srf-cap-h: var(--dex-cap-h);
@@ -980,19 +980,324 @@ html.srf-veiling.srf-veil-out::after { animation: srf-veil-out .3s ease-in both;
 .srf-down-restart:disabled { opacity: .55; cursor: default; }
 
 
-/* Cartridge ROM Store dialog */
-.srf-store { width: min(600px, 92vw); }
-.srf-store .srf-ask-title small { font-weight: 400; opacity: 0.65; font-size: 11px; margin-left: 6px; }
-.srf-store-list { display: flex; flex-direction: column; gap: 10px; max-height: 58vh; overflow: auto; margin: 10px 0; }
-.srf-store-card { border: 1px solid rgba(255,255,255,0.14); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; background: rgba(255,255,255,0.03); }
+/* ---- Mira DSC semantic token contract (--dsc-*) ----
+   Maps directly to the active DSC skin's --dex-* tokens so DEX_DARK, DEX_LIGHT,
+   VOSS, and any future .dsc skin (or explicit --dsc-* overrides) restyle Surface
+   chrome, Store & Updates, and the Grok window natively with zero hardcoded colors. */
+:root {
+  --dsc-bg: var(--dex-paper);
+  --dsc-surface: var(--dex-panel);
+  --dsc-surface-hi: var(--dex-panel-hi);
+  --dsc-well: var(--dex-well, var(--dex-paper-deep));
+  --dsc-border: var(--dex-border, var(--dex-cap-rule));
+  --dsc-border-soft: var(--dex-border-soft, var(--dex-ghost-rule));
+  --dsc-ink: var(--dex-ink);
+  --dsc-ink-muted: var(--dex-mute);
+  --dsc-placeholder: var(--dex-input-placeholder, var(--dex-role-field-placeholder, var(--dex-mute)));
+  --dsc-accent: var(--dex-accent);
+  --dsc-accent-ink: var(--dex-accent-ink, var(--dex-chip-ink, #ffffff));
+  --dsc-hover: var(--dex-hover);
+  --dsc-good: var(--dex-good, var(--dex-warm, #4cb87a));
+  --dsc-warn: var(--dex-warn, #e0a63a);
+  --dsc-radius: var(--dex-radius, 10px);
+  --dsc-shadow: var(--dex-win-shadow);
+  --dsc-cap-bg: var(--dex-cap-bg);
+  --dsc-cap-ink: var(--dex-cap-ink);
+  --dsc-cap-h: var(--dex-cap-h, 36px);
+  --dsc-cap-close: var(--dex-cap-close, #c42b1c);
+  --dsc-cap-close-ink: var(--dex-cap-close-ink, #ffffff);
+  --dsc-font: var(--dex-font);
+  --dsc-font-mono: var(--dex-font-mono);
+}
+
+/* Unified bar: floating status whisper pill (hidden when empty) */
+.srf-whisper {
+  position: fixed;
+  left: 50%;
+  bottom: 64px;
+  transform: translateX(-50%);
+  z-index: 60;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--dsc-surface);
+  color: var(--dsc-ink);
+  border: 1px solid var(--dsc-border);
+  box-shadow: var(--dsc-shadow);
+  font: 12px/1.2 var(--dsc-font-mono);
+  pointer-events: none;
+  max-width: min(560px, 84vw);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.srf-whisper:empty { display: none; }
+
+/* Unified bar: compact OS chip, Store badge, and Fullscreen toggle */
+.srf-dock .srf-chip {
+  font-size: 11px;
+  padding: 3px 10px 2px;
+  cursor: pointer;
+}
+.srf-dock-store {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.srf-dock-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--dsc-accent);
+  color: var(--dsc-accent-ink);
+  font: 700 10px/1 var(--dsc-font-mono);
+}
+.srf-dock-badge[hidden] { display: none; }
+.srf-dock-fs.is-on {
+  border-color: var(--dsc-accent);
+  color: var(--dsc-accent);
+  background: var(--dsc-hover);
+}
+
+/* Cartridge ROM Store & Updates dialog (DSC-themed) */
+.srf-store {
+  width: min(620px, 92vw);
+  background: var(--dsc-surface);
+  color: var(--dsc-ink);
+  border-color: var(--dsc-border);
+}
+.srf-store .srf-ask-title small {
+  font-weight: 400;
+  color: var(--dsc-ink-muted);
+  font-size: 11px;
+  margin-left: 6px;
+}
+.srf-store-sys {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  margin: 8px 0 10px;
+  border-radius: var(--dsc-radius);
+  border: 1px solid var(--dsc-border);
+  background: var(--dsc-well);
+}
+.srf-store-sys[hidden] { display: none; }
+.srf-store-sys-copy { display: flex; flex-direction: column; gap: 2px; font-size: 12px; }
+.srf-store-sys-copy b { font-size: 12.5px; color: var(--dsc-ink); }
+.srf-store-sys-copy span { color: var(--dsc-ink-muted); }
+.srf-store-sys-actions { display: flex; gap: 6px; flex-shrink: 0; }
+.srf-store-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 56vh;
+  overflow: auto;
+  margin: 10px 0;
+}
+.srf-store-card {
+  border: 1px solid var(--dsc-border-soft);
+  border-radius: var(--dsc-radius);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: var(--dsc-surface-hi);
+  color: var(--dsc-ink);
+}
 .srf-store-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.srf-store-title { font-weight: 600; font-size: 14px; }
-.srf-store-meta { font-size: 11px; opacity: 0.72; }
-.srf-store-desc { font-size: 12px; opacity: 0.88; line-height: 1.4; }
-.srf-store-log { font-size: 11px; opacity: 0.76; border-left: 2px solid rgba(255,255,255,0.22); padding-left: 8px; }
+.srf-store-title { font-weight: 600; font-size: 14px; color: var(--dsc-ink); }
+.srf-store-meta { font-size: 11px; color: var(--dsc-ink-muted); font-family: var(--dsc-font-mono); }
+.srf-store-desc { font-size: 12px; color: var(--dsc-ink); opacity: 0.9; line-height: 1.4; }
+.srf-store-log {
+  font-size: 11px;
+  color: var(--dsc-ink-muted);
+  border-left: 2px solid var(--dsc-accent);
+  padding-left: 8px;
+}
 .srf-store-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 2px; }
-.srf-store-badge { font-size: 11px; padding: 2px 7px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.2); }
-.srf-store-badge.is-update { border-color: #f5b942; color: #f5b942; }
-.srf-store-badge.is-installed { border-color: #5cd68d; color: #5cd68d; }
+.srf-store-badge {
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--dsc-border-soft);
+  color: var(--dsc-ink-muted);
+  font-family: var(--dsc-font-mono);
+}
+.srf-store-badge.is-update { border-color: var(--dsc-warn); color: var(--dsc-warn); }
+.srf-store-badge.is-installed { border-color: var(--dsc-good); color: var(--dsc-good); }
 .srf-store-actions { display: flex; gap: 6px; }
-.srf-store-note { font-size: 12px; min-height: 16px; opacity: 0.85; margin: 4px 0 8px; }
+.srf-store-note { font-size: 12px; min-height: 16px; color: var(--dsc-ink-muted); margin: 4px 0 8px; }
+
+/* ---- Native Mira DSC Grok Window (.srf-grok-win) ---- */
+.srf-grok-win {
+  display: flex;
+  flex-direction: column;
+  background: var(--dsc-bg);
+  color: var(--dsc-ink);
+  border: 1px solid var(--dsc-border);
+  border-radius: var(--dsc-radius);
+  box-shadow: var(--dsc-shadow);
+  font-family: var(--dsc-font);
+  overflow: hidden;
+}
+.srf-grok-bar {
+  flex: 0 0 var(--dsc-cap-h);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px 0 10px;
+  background: var(--dsc-cap-bg);
+  color: var(--dsc-cap-ink);
+  border-bottom: 1px solid var(--dsc-border);
+  cursor: grab;
+  user-select: none;
+}
+.srf-grok-bar:active { cursor: grabbing; }
+.srf-grok-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: var(--dsc-accent);
+  color: var(--dsc-accent-ink);
+  font: 700 10.5px/1.2 var(--dsc-font-mono);
+  letter-spacing: 0.08em;
+}
+.srf-grok-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--dsc-cap-ink);
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.srf-grok-ctrls {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+.srf-grok-ctrl {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--dsc-cap-ink);
+  font: 600 14px/1 var(--dsc-font);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.srf-grok-ctrl:hover {
+  background: var(--dsc-hover);
+  border-color: var(--dsc-border-soft);
+}
+.srf-grok-ctrl.is-close:hover {
+  background: var(--dsc-cap-close);
+  color: var(--dsc-cap-close-ink);
+  border-color: transparent;
+}
+.srf-grok-body {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  background: var(--dsc-bg);
+  color: var(--dsc-ink);
+  overflow: auto;
+}
+.srf-grok-intro {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--dsc-ink-muted);
+}
+.srf-grok-form {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+.srf-grok-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 9px 12px;
+  border-radius: 7px;
+  border: 1px solid var(--dsc-border);
+  background: var(--dsc-well);
+  color: var(--dsc-ink);
+  font: 13px/1.3 var(--dsc-font);
+}
+.srf-grok-input::placeholder {
+  color: var(--dsc-placeholder);
+  opacity: 1;
+}
+.srf-grok-input:focus {
+  outline: 2px solid var(--dsc-accent);
+  outline-offset: 1px;
+  border-color: var(--dsc-accent);
+}
+.srf-grok-send {
+  padding: 9px 16px;
+  border-radius: 7px;
+  border: 1px solid var(--dsc-accent);
+  background: var(--dsc-accent);
+  color: var(--dsc-accent-ink);
+  font: 600 13px/1 var(--dsc-font);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.srf-grok-send:hover { filter: brightness(1.08); }
+.srf-grok-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+.srf-grok-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 11px 12px;
+  border-radius: var(--dsc-radius);
+  border: 1px solid var(--dsc-border-soft);
+  background: var(--dsc-surface);
+  color: var(--dsc-ink);
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+.srf-grok-card:hover:not(:disabled) {
+  background: var(--dsc-surface-hi);
+  border-color: var(--dsc-accent);
+}
+.srf-grok-card:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.srf-grok-card b {
+  font-size: 13px;
+  color: var(--dsc-ink);
+}
+.srf-grok-card small {
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--dsc-ink-muted);
+}
+.srf-grok-status {
+  margin-top: auto;
+  min-height: 18px;
+  font: 12px/1.35 var(--dsc-font-mono);
+  color: var(--dsc-ink-muted);
+}
