@@ -889,15 +889,16 @@
     st.id = "dsc-pick-css";
     st.textContent =
       "#dsc-pick-menu{position:fixed;z-index:2147483002;min-width:180px;padding:4px 0;" +
-      "background:var(--dex-panel,#12151e);color:var(--dex-ink,#e4e8f0);" +
-      "border:1px solid var(--dex-menu-rule,var(--dex-cap-rule,rgba(120,140,200,.3)));" +
-      "border-radius:var(--dex-radius,6px);box-shadow:var(--dex-menu-shadow,0 12px 32px rgba(0,0,0,.55));" +
-      "font:13px/1.3 var(--dex-font,system-ui,sans-serif)}" +
+      "background:var(--dex-role-menu,var(--dex-menu-bg,var(--dex-panel,#12151e)));background-image:var(--dex-role-menu-image,none);" +
+      "color:var(--dex-role-menu-ink,var(--dex-ink,#e4e8f0));" +
+      "border:1px solid var(--dex-role-menu-edge,var(--dex-menu-rule,var(--dex-cap-rule,rgba(120,140,200,.3))));" +
+      "border-radius:var(--dex-role-menu-radius,var(--dex-radius,6px));box-shadow:var(--dex-role-menu-shadow,var(--dex-menu-shadow,0 12px 32px rgba(0,0,0,.55)));" +
+      "font:var(--dex-role-menu-size,13px)/1.3 var(--dex-role-menu-font,var(--dex-font,system-ui,sans-serif))}" +
       "#dsc-pick-menu[hidden]{display:none}" +
-      "#dsc-pick-menu button{display:block;width:100%;min-height:44px;padding:10px 16px;border:0;background:transparent;" +
+      "#dsc-pick-menu button{display:block;width:100%;min-height:44px;padding:10px 16px;border:0;border-radius:0;box-shadow:none;background:transparent;" +
       "color:inherit;text-align:left;font:inherit;cursor:pointer}" +
-      "#dsc-pick-menu button:hover,#dsc-pick-menu button:focus{background:var(--dex-hover,rgba(90,138,176,.15));outline:none}" +
-      "#dsc-pick-menu .dsc-pick-sep{height:1px;margin:4px 8px;background:var(--dex-menu-rule,var(--dex-cap-rule,rgba(120,140,200,.3)))}" +
+      "#dsc-pick-menu button:hover,#dsc-pick-menu button:focus{background:var(--dex-role-menu-hover,var(--dex-hover,rgba(90,138,176,.15)));color:var(--dex-role-menu-hover-ink,inherit);outline:none}" +
+      "#dsc-pick-menu .dsc-pick-sep{height:1px;margin:4px 8px;background:var(--dex-role-menu-sep,var(--dex-menu-rule,var(--dex-cap-rule,rgba(120,140,200,.3))))}" +
       "@media (max-width:640px){" +
       "#dsc-pick-menu{max-width:calc(100vw - 16px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px));" +
       "max-height:calc(100dvh - 16px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));" +

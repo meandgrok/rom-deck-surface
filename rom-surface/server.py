@@ -32,7 +32,8 @@ import time
 from http.server import BaseHTTPRequestHandler, SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
-from urllib.parse import quote, unquote, urlparse
+import urllib.request
+from urllib.parse import parse_qs, quote, unquote, urlparse
 
 import dictation  # dictation: local whisper.cpp speech to text (same folder; dictation.local.yaml)
 import lan_gate  # lan-p1 (same folder)
@@ -364,7 +365,180 @@ def _load_launcher():
     return mod
 
 
+if _DECK.parent.name != "Maker_CC":
+    os.environ.setdefault("DECK_HOST_ROMS", str(_DECK / "roms"))
 L = _load_launcher()  # the ROM Launcher's own logic (cc.lch)
+
+# ---------- Live ROM Store (Cartridge model) ----------
+_TOOLS_DIR = _DECK / "tools"
+if _TOOLS_DIR.is_dir() and str(_TOOLS_DIR) not in sys.path:
+    sys.path.insert(0, str(_TOOLS_DIR))
+try:
+    import rom_install as _rom_install  # noqa: E402
+except ImportError:
+    _rom_install = None
+
+_SKINS_DIR = _DECK / "skins"
+if _SKINS_DIR.is_dir() and str(_SKINS_DIR) not in sys.path:
+    sys.path.insert(0, str(_SKINS_DIR))
+try:
+    import dsc_serve as _dsc_serve  # noqa: E402
+except ImportError:
+    _dsc_serve = None
+
+STORE_INDEX_URL = "https://raw.githubusercontent.com/meandgrok/rom-deck-surface/main/store/index.json"
+STORE_BUNDLED_INDEX = _DECK / "store" / "index.json"
+_STORE_CACHE: dict[str, Any] = {"ts": 0.0, "doc": None, "source": ""}
+
+
+def _store_library() -> Path:
+    return Path(os.environ.get("DECK_HOST_ROMS") or (_DECK / "roms"))
+
+
+def _fetch_url_bytes(url: str, timeout: float = 60.0) -> bytes:
+    req = urllib.request.Request(url, headers={"User-Agent": "rom-deck-surface/store"})
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return resp.read()
+
+
+def _load_store_index(fresh: bool = False) -> tuple[dict[str, Any] | None, str, str]:
+    override = os.environ.get("ROM_STORE_INDEX", "").strip()
+    if override:
+        if override.startswith(("http://", "https://")):
+            try:
+                raw = _fetch_url_bytes(override, timeout=15.0)
+                return json.loads(raw.decode("utf-8")), f"override:{override}", ""
+            except Exception as exc:
+                return None, "error", f"Cannot fetch ROM_STORE_INDEX ({override}): {exc}"
+        p = Path(override)
+        if not p.is_file():
+            return None, "error", f"Store index not found: {p}"
+        try:
+            return json.loads(p.read_text(encoding="utf-8")), f"local:{p}", ""
+        except Exception as exc:
+            return None, "error", f"Cannot parse store index: {exc}"
+
+    now = time.monotonic()
+    if not fresh and _STORE_CACHE["doc"] is not None and (now - _STORE_CACHE["ts"]) < 30.0:
+        return _STORE_CACHE["doc"], _STORE_CACHE["source"], ""
+
+    try:
+        raw = _fetch_url_bytes(STORE_INDEX_URL, timeout=8.0)
+        doc = json.loads(raw.decode("utf-8"))
+        _STORE_CACHE.update(ts=now, doc=doc, source="live")
+        return doc, "live", ""
+    except Exception:
+        if STORE_BUNDLED_INDEX.is_file():
+            try:
+                doc = json.loads(STORE_BUNDLED_INDEX.read_text(encoding="utf-8"))
+                _STORE_CACHE.update(ts=now, doc=doc, source="bundled")
+                return doc, "bundled", ""
+            except Exception as exc:
+                return None, "error", f"Cannot parse bundled store index: {exc}"
+        return None, "error", "Store index unreachable and no bundled store/index.json found."
+
+
+def _store_catalog(fresh: bool = False) -> dict[str, Any]:
+    if _rom_install is None:
+        return {"ok": False, "error": "tools/rom_install.py is not available.", "roms": []}
+    doc, source, err = _load_store_index(fresh=fresh)
+    if doc is None:
+        return {"ok": False, "error": err, "roms": []}
+    lib = _store_library()
+    installed = _rom_install.list_installed(lib)
+    rows: list[dict[str, Any]] = []
+    for item in doc.get("roms") or []:
+        if not isinstance(item, dict):
+            continue
+        rid = str(item.get("id") or "").strip()
+        if not rid:
+            continue
+        latest = str(item.get("latest") or "").strip()
+        rec = installed.get(rid)
+        inst_ver = str((rec or {}).get("version") or "").strip()
+        if not inst_ver:
+            status = "get"
+        elif latest and inst_ver.lstrip("v") != latest.lstrip("v"):
+            status = "update"
+        else:
+            status = "installed"
+        rows.append({
+            "id": rid,
+            "tile_id": L.slugify(rid),
+            "title": str(item.get("title") or rid),
+            "repo": str(item.get("repo") or ""),
+            "visibility": str(item.get("visibility") or "public"),
+            "producer": str(item.get("producer") or ""),
+            "description": str(item.get("description") or ""),
+            "latest": latest,
+            "tag": str(item.get("tag") or ""),
+            "asset": str(item.get("asset") or ""),
+            "asset_path": str(item.get("asset_path") or ""),
+            "download_url": str(item.get("download_url") or ""),
+            "sha256_url": str(item.get("sha256_url") or ""),
+            "sha256": str(item.get("sha256") or ""),
+            "header": str(item.get("header") or ""),
+            "changelog": str(item.get("changelog") or ""),
+            "data_paths": list(item.get("data_paths") or []),
+            "installed_version": inst_ver,
+            "status": status,
+        })
+    return {"ok": True, "source": source, "library_dir": str(lib), "roms": rows}
+
+
+def _store_install_by_id(rid: str) -> dict[str, Any]:
+    if _rom_install is None:
+        return {"ok": False, "error": "tools/rom_install.py is not available."}
+    cat = _store_catalog(fresh=True)
+    if not cat.get("ok"):
+        return {"ok": False, "error": cat.get("error") or "Store unavailable."}
+    match = next((r for r in cat["roms"] if r["id"] == rid), None)
+    if match is None:
+        return {"ok": False, "error": f"ROM {rid!r} not found in store index."}
+    lib = _store_library()
+    lib.mkdir(parents=True, exist_ok=True)
+
+    # Local asset_path (offline / override index)
+    raw_asset = str(match.get("asset_path") or "").strip()
+    if raw_asset:
+        try:
+            res = _rom_install.install_rom(Path(raw_asset), lib)
+            return {"ok": True, **res}
+        except _rom_install.InstallError as exc:
+            return {"ok": False, "error": str(exc)}
+
+    # Live GitHub Release download + checksum verification
+    dl_url = str(match.get("download_url") or "").strip()
+    if not dl_url:
+        return {"ok": False, "error": f"No download_url for {rid!r} in store index."}
+    asset_name = str(match.get("asset") or f"{rid}.rom").strip()
+    expected_sha = str(match.get("sha256") or "").strip().lower()
+    sha_url = str(match.get("sha256_url") or "").strip()
+
+    import tempfile as _tempfile
+    try:
+        with _tempfile.TemporaryDirectory(prefix="rom-store-") as tmpdir:
+            tmp = Path(tmpdir)
+            rom_file = tmp / asset_name
+            sha_file = tmp / f"{asset_name}.sha256"
+            rom_bytes = _fetch_url_bytes(dl_url, timeout=120.0)
+            rom_file.write_bytes(rom_bytes)
+            if sha_url:
+                sha_text = _fetch_url_bytes(sha_url, timeout=30.0).decode("utf-8").strip()
+                remote_sha = sha_text.split()[0].lower() if sha_text else ""
+                if expected_sha and remote_sha and remote_sha != expected_sha:
+                    return {"ok": False, "error": f"SHA256 mismatch between store index and release .sha256 for {rid}"}
+                sha_file.write_text(f"{remote_sha or expected_sha}  {asset_name}\n", encoding="utf-8")
+            elif expected_sha:
+                sha_file.write_text(f"{expected_sha}  {asset_name}\n", encoding="utf-8")
+            else:
+                return {"ok": False, "error": f"No sha256 or sha256_url provided for {rid}"}
+            res = _rom_install.install_rom(rom_file, lib)
+            return {"ok": True, **res}
+    except _rom_install.InstallError as exc:
+        return {"ok": False, "error": str(exc)}
+    except Exception as exc:
+        return {"ok": False, "error": f"Download/install failed: {exc}"}
 
 sys.path.insert(0, str(HERE.parent / "shell"))
 import rom_restart  # noqa: E402  shared real "Restart server"
@@ -417,6 +591,7 @@ def _rom_env() -> dict[str, str]:
     found from this install (setdefault: a value already set wins). Same paths the repo walk gives on CS9."""
     env = dict(os.environ)
     env.setdefault("MYPI_ROOT", str(_MYPI))
+    env.setdefault("DECK_BUILTIN_SKINS", str(_DECK / "skins"))
     env.setdefault("FIND_LIB", str(_MYPI / "libs" / "find"))
     return env
 
@@ -1072,7 +1247,7 @@ _CSSURL_RE = re.compile(
     rb"""(url\(\s*["']?)/(?!/|skins/|fonts/|mypi/|__desk/|__lan/)""",
     re.I,
 )
-HOST_ONLY_POST = {"/api/install", "/api/link", "/api/release", "/api/own-window", "/api/bye", "/api/grok", "/api/update/check", "/api/update/apply", "/api/window/leave-fullscreen"}
+HOST_ONLY_POST = {"/api/install", "/api/store/install", "/api/link", "/api/release", "/api/own-window", "/api/bye", "/api/grok", "/api/update/check", "/api/update/apply", "/api/window/leave-fullscreen"}
 HOST_ONLY_RE = re.compile(r"^/api/rom/[^/]+/(restart|focus)$")
 
 
@@ -1325,10 +1500,12 @@ class Handler(SimpleHTTPRequestHandler):
             if self.command not in ("GET", "HEAD") and self.role != "owner":
                 self._json(403, {"ok": False, "error": "host only"})
                 return True
-            if self.command in ("GET", "HEAD") and path in ("/skins/active", "/skins/list", "/skins/rev") \
-                    and not _launcher_up():
-                self._skins_without_launcher(path)  # fresh install with no launcher running: answer here, no 502
-                return True
+            if self.command in ("GET", "HEAD") and path.startswith("/skins/"):
+                if path in ("/skins/active", "/skins/list", "/skins/rev") and not _launcher_up():
+                    self._skins_without_launcher(path)
+                    return True
+                if _dsc_serve is not None and _dsc_serve.try_serve(self, path, start=_SKINS_DIR):
+                    return True
             forward(self, LAUNCHER_PORT, self.path, None)
             return True
         if not LAN_ON:
@@ -1487,6 +1664,16 @@ class Handler(SimpleHTTPRequestHandler):
             return
         super().do_HEAD()
 
+    def _bytes(self, code: int, ctype: str, raw: bytes) -> None:
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(raw)))
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(raw)
+
     def _json(self, code: int, obj: Any) -> None:
         raw = json.dumps(obj, ensure_ascii=False).encode("utf-8")
         self.send_response(code)
@@ -1609,6 +1796,10 @@ class Handler(SimpleHTTPRequestHandler):
                 _start_quiet([sys.executable, "server.py"], FIND_DIR / "prod" / "fnd_sys", "FIND")
             url = f"/rom/{rid}/" if LAN_ON else f"http://{HOST}:{proxy_for(FIND_PORT, rid)}/"
             self._json(200, {"ok": True, "id": rid, "url": url, "up": up})
+            return
+        if path == "/api/store":
+            fresh = parse_qs(urlparse(self.path).query).get("fresh", ["0"])[0] in ("1", "true", "yes")
+            self._json(200, _store_catalog(fresh=fresh))
             return
         if path == "/api/tiles":
             tiles = [t for t in L.merge_tiles() if t.get("id") != "rom-surface" and self._rom_ok(str(t.get("id") or ""))]
@@ -1867,6 +2058,11 @@ class Handler(SimpleHTTPRequestHandler):
             # the launcher's ordinary launch (its own Deck Host window)
             rid = str(data.get("id") or "").strip()
             res = L.launch_rom(rid) if rid else {"ok": False, "error": "id required"}
+            self._json(200 if res.get("ok") else 400, res)
+            return
+        if path == "/api/store/install":
+            rid = str(data.get("id") or "").strip()
+            res = _store_install_by_id(rid) if rid else {"ok": False, "error": "id required"}
             self._json(200 if res.get("ok") else 400, res)
             return
         if path == "/api/install":

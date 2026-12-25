@@ -192,6 +192,18 @@
   --dex-role-field-focus: var(--dex-focus);
   --dex-role-field-bevel: none;
   --dex-role-field-radius: var(--dex-radius-sm);
+  --dex-role-field-placeholder: var(--dex-mute);
+  --dex-role-field-caret: var(--dex-accent);
+  --dex-role-field-selection-bg: var(--dex-accent);
+  --dex-role-field-selection-ink: var(--dex-accent-ink);
+  --dex-role-field-disabled-bg: var(--dex-surface);
+  --dex-role-field-disabled-ink: var(--dex-ink-faint);
+  --dex-input-placeholder: var(--dex-role-field-placeholder);
+  --dex-input-caret: var(--dex-role-field-caret);
+  --dex-input-selection-bg: var(--dex-role-field-selection-bg);
+  --dex-input-selection-ink: var(--dex-role-field-selection-ink);
+  --dex-input-disabled-bg: var(--dex-role-field-disabled-bg);
+  --dex-input-disabled-ink: var(--dex-role-field-disabled-ink);
   --dex-role-pop: var(--dex-surface-2);
   --dex-role-pop-ink: var(--dex-ink);
   --dex-role-pop-edge: var(--dex-border);
@@ -246,6 +258,19 @@
   --dex-role-bar-tape-rot: -2.5deg;
   --dex-role-bar-stamp-show: none;
   --dex-role-bar-stamp-ink: var(--dex-accent);
+  --dex-role-bar-stamp-bg: transparent;
+  --dex-role-bar-stamp-border: 1px solid var(--dex-role-bar-stamp-ink);
+  --dex-role-bar-stamp-radius: var(--dex-role-radius-sm);
+  --dex-role-bar-stamp-pad: 2px 6px;
+  --dex-role-bar-stamp-rot: 0deg;
+  --dex-role-bar-stamp-font: var(--dex-role-font-label);
+  --dex-role-bar-stamp-size: 8.5px;
+  --dex-role-bar-stamp-weight: 700;
+  --dex-role-bar-stamp-track: 0.14em;
+  --dex-role-bar-stamp-case: uppercase;
+  --dex-role-bar-stamp-shadow: none;
+  --dex-role-bar-stamp-opacity: 0.92;
+  --dex-role-bar-stamp-top: 0px;
   --dex-role-chip: var(--dex-chip-bg);
   --dex-role-chip-ink: var(--dex-chip-fg);
   --dex-role-chip-edge: transparent;
@@ -263,6 +288,7 @@
   --dex-role-cap-btn-radius: var(--dex-radius-sm);
   --dex-role-cap-btn-bevel: none;
   --dex-role-cap-btn-size: 28px;
+  --dex-role-cap-btn-icon: 11px;
   /* buttons */
   --dex-role-btn: var(--dex-btn-bg);
   --dex-role-btn-ink: var(--dex-btn-ink);
@@ -347,6 +373,12 @@
   --dex-role-menu-edge: var(--dex-role-pop-edge);
   --dex-role-menu-radius: var(--dex-role-pop-radius);
   --dex-role-menu-shadow: var(--dex-role-pop-shadow);
+  --dex-role-menu-hover: var(--dex-role-hover);
+  --dex-role-menu-hover-ink: var(--dex-role-menu-ink);
+  --dex-role-menu-sep: var(--dex-role-menu-edge);
+  --dex-role-menu-font: var(--dex-role-font);
+  --dex-role-menu-size: 13px;
+  --dex-role-menu-hint: var(--dex-role-mute);
   --dex-role-data-mix: 100%;
   --dex-role-data-ink: var(--dex-role-chip-ink);
   --dex-role-desk: var(--dex-paper);
@@ -389,9 +421,11 @@
 .dex-btn.is-on, .dex-btn[aria-pressed="true"], .dex-btn[aria-current="true"] { background: var(--dex-accent-wash); border-color: var(--dex-accent); color: var(--dex-ink); }
 
 /* fields and inputs */
-.dex-field { box-sizing: border-box; padding: 4px 8px; font: inherit; color: var(--dex-field-ink); background: var(--dex-field-bg, var(--dex-surface-sunk)); border: var(--dex-border-w) solid var(--dex-field-rule); border-radius: var(--dex-field-radius); }
+.dex-field { box-sizing: border-box; padding: 4px 8px; font: inherit; color: var(--dex-field-ink); caret-color: var(--dex-input-caret); background: var(--dex-field-bg, var(--dex-surface-sunk)); border: var(--dex-border-w) solid var(--dex-field-rule); border-radius: var(--dex-field-radius); }
 .dex-field:focus { outline: none; border-color: var(--dex-field-focus); box-shadow: 0 0 0 2px var(--dex-accent-a28); }
-.dex-field::placeholder { color: var(--dex-ink-faint); }
+.dex-field::placeholder { color: var(--dex-input-placeholder); opacity: 1; }
+.dex-field::selection { background: var(--dex-input-selection-bg); color: var(--dex-input-selection-ink); }
+.dex-field:disabled { background: var(--dex-input-disabled-bg); color: var(--dex-input-disabled-ink); cursor: not-allowed; }
 .dex-label { font: 600 10px var(--dex-font); letter-spacing: 0.12em; text-transform: uppercase; color: var(--dex-mute); }
 
 /* lists */

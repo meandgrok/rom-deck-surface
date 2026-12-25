@@ -95,3 +95,14 @@
   --dex-field-focus: var(--dex-accent);
   color-scheme: dark;
 }
+
+/* DSC-POLISH-20261224: DEX_DARK */
+:root {
+  --dex-role-field-placeholder: #858ea3;
+  --dex-role-field-caret: #6a8cff;
+  --dex-role-field-selection-bg: #6a8cff;
+  --dex-role-field-selection-ink: #ffffff;
+  --dex-role-field-disabled-bg: #151822;
+  --dex-role-field-disabled-ink: #7d8599;
+  --dex-role-cap-btn-icon: 12px;
+}

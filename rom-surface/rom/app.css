@@ -522,6 +522,8 @@ body.is-takeover .srf-pins { display: none; }
 .bm-tile:hover, .bm-tile:focus-visible { outline: 0; transform: translateY(-2px); border-color: color-mix(in srgb, var(--bm-c) var(--srf-m-data-mix), var(--srf-m-card-edge)); box-shadow: var(--srf-m-lift), 0 0 0 var(--srf-m-ring-w) color-mix(in srgb, var(--bm-c) var(--srf-m-data-mix), var(--srf-m-card-edge)), 0 0 var(--srf-m-glow-hover) color-mix(in srgb, var(--bm-c) var(--srf-m-glow-mix), transparent), inset 0 var(--srf-m-card-flag) 0 color-mix(in srgb, var(--bm-c) var(--srf-m-data-mix), var(--srf-m-card-edge)); }
 .bm-ico { width: 34px; height: 34px; border-radius: var(--srf-m-ico-radius); display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--bm-c) var(--srf-m-data-mix), var(--srf-m-card)); color: var(--srf-m-ico-ink); font: 700 13px var(--srf-m-ico-font); letter-spacing: .02em; box-shadow: var(--srf-m-ico-shadow); text-transform: uppercase; overflow: hidden; }
 .bm-ico img { width: 100%; height: 100%; object-fit: cover; }
+/* rom.bar label art on Box of ROMs items: carried in the DOM for skins, hidden unless a skin shows it */
+.bm-cart-art { display: none; }
 .bm-name { font-weight: 600; line-height: 1.2; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .bm-chip { margin-top: auto; padding: 1px 7px; border-radius: var(--srf-m-chip-radius); background: color-mix(in srgb, var(--bm-c) var(--srf-m-chip-wash), var(--srf-m-chip-bg)); color: color-mix(in srgb, var(--bm-c) var(--srf-m-chip-mix), var(--srf-m-card-ink)); font: 11px var(--srf-m-chip-font); }
 .bm-note { padding: 18px 4px; color: var(--srf-m-mute); font-size: 13px; }
@@ -976,3 +978,21 @@ html.srf-veiling.srf-veil-out::after { animation: srf-veil-out .3s ease-in both;
 .srf-down-restart { font: inherit; font-size: 14px; padding: 7px 16px; border-radius: 6px; cursor: pointer;
   border: 1px solid var(--dex-accent, #6a8cff); background: var(--dex-accent, #6a8cff); color: #fff; }
 .srf-down-restart:disabled { opacity: .55; cursor: default; }
+
+
+/* Cartridge ROM Store dialog */
+.srf-store { width: min(600px, 92vw); }
+.srf-store .srf-ask-title small { font-weight: 400; opacity: 0.65; font-size: 11px; margin-left: 6px; }
+.srf-store-list { display: flex; flex-direction: column; gap: 10px; max-height: 58vh; overflow: auto; margin: 10px 0; }
+.srf-store-card { border: 1px solid rgba(255,255,255,0.14); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; background: rgba(255,255,255,0.03); }
+.srf-store-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.srf-store-title { font-weight: 600; font-size: 14px; }
+.srf-store-meta { font-size: 11px; opacity: 0.72; }
+.srf-store-desc { font-size: 12px; opacity: 0.88; line-height: 1.4; }
+.srf-store-log { font-size: 11px; opacity: 0.76; border-left: 2px solid rgba(255,255,255,0.22); padding-left: 8px; }
+.srf-store-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 2px; }
+.srf-store-badge { font-size: 11px; padding: 2px 7px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.2); }
+.srf-store-badge.is-update { border-color: #f5b942; color: #f5b942; }
+.srf-store-badge.is-installed { border-color: #5cd68d; color: #5cd68d; }
+.srf-store-actions { display: flex; gap: 6px; }
+.srf-store-note { font-size: 12px; min-height: 16px; opacity: 0.85; margin: 4px 0 8px; }

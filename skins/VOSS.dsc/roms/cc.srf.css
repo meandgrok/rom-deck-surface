@@ -1,0 +1,690 @@
+/* VOSS / roms/cc.srf.css — Approved Voss v3 Surface Reskin ("CSS Zen Garden").
+ * Decorates and elevates the real Surface DOM without hiding or removing a single control:
+ *  - Forest-charcoal OLFA cutting-mat checkered desk + subtle hairline grid
+ *  - Dark top rail with vermilion IOX OS badge + monospace zoom/fullscreen controls
+ *  - Vermilion right-edge CAB tab + warm cream PIN keycap
+ *  - Box of ROMs (#dockMenu): warm parchment case, sage LCD search bar, espresso-felt RECENT
+ *    cartridge bay with colorful toy ROM cartridges & gold edge pins, crisp Hobonichi ALL ROMS
+ *    index, and 5 tactile cream footer keycaps
+ *  - Warm cream bottom dock with vermilion start keycap, sage LCD search, recessed espresso
+ *    window-group tray, colorful toy cartridge dock pills, tactile zoom slider & sage LCD clock */
+
+:root {
+  --srf-desk: #1E2522;
+  --srf-desk-image:
+    linear-gradient(rgba(234, 226, 209, 0.032) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(234, 226, 209, 0.032) 1px, transparent 1px);
+  --srf-desk-grid: rgba(234, 226, 209, 0.035);
+  --srf-desk-grid-major: rgba(234, 226, 209, 0.065);
+  --srf-paper: #1E2522;
+  --srf-ink: #1F1A17;
+  --srf-mute: #6E6254;
+  --srf-plum: #E46038;
+  --srf-gold: #D4921E;
+  --srf-gold-hi: #F3C87B;
+  --srf-cap-bg: #191715;
+  --srf-cap-rule: #1D1815;
+  --srf-strip-ink: #F2ECE0;
+  --srf-radius: 8px;
+  --srf-win-shadow: 0 18px 40px rgba(0, 0, 0, 0.44), 0 3px 0 #1D1815;
+  --srf-font: var(--dex-font);
+  --srf-grp-bg: rgba(25, 23, 21, 0.36);
+  --srf-grp-rule: rgba(234, 226, 209, 0.24);
+  --srf-grp-bar: rgba(25, 23, 21, 0.72);
+  --srf-grp-ink: #EAE2D1;
+  --srf-ptab-bg: #26201B;
+  --srf-ptab-rule: #1D1815;
+  --srf-ptab-ink: #EAE2D1;
+  --srf-ptab-live: #F3C87B;
+}
+
+/* ═══ CUTTING-MAT DESKTOP CANVAS ═══ */
+:root:not([data-srf-grid="plain"]) .srf-viewport {
+  background-color: #1E2522;
+  background-image:
+    linear-gradient(45deg, #242C28 25%, transparent 25%),
+    linear-gradient(-45deg, #242C28 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #242C28 75%),
+    linear-gradient(-45deg, transparent 75%, #242C28 75%);
+  background-size: 72px 72px;
+  background-position: 0 0, 0 36px, 36px -36px, -36px 0;
+}
+:root:not([data-srf-grid="plain"]) .srf-viewport::before {
+  background-image:
+    linear-gradient(rgba(234, 226, 209, 0.032) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(234, 226, 209, 0.032) 1px, transparent 1px);
+  background-size: 36px 36px;
+}
+
+/* ═══ TOP STATUS RAIL ═══ */
+.srf-strip {
+  background: #191715;
+  color: #EAE2D1;
+  border-bottom: 1.5px solid rgba(234, 226, 209, 0.16);
+  font-family: var(--dex-font-mono);
+}
+.srf-chip {
+  background: #E46038;
+  color: #FFFDF9;
+  border: 1.5px solid #F3C87B;
+  border-radius: 999px;
+  padding: 2px 13px;
+  font-family: var(--dex-font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  box-shadow: 0 2px 0 #110E0C;
+}
+.srf-chip:hover {
+  background: #EE6C44;
+}
+.srf-whisper {
+  color: #CFC4B0;
+  font-family: var(--dex-font-mono);
+  font-size: 11px;
+}
+.srf-zoom-reset,
+.srf-fs-exit {
+  color: #CFC4B0;
+  font-family: var(--dex-font-mono);
+  font-size: 11px;
+  opacity: 0.85;
+}
+.srf-zoom-reset:hover,
+.srf-fs-exit:hover {
+  color: #FFFDF9;
+  opacity: 1;
+}
+
+/* ═══ SPATIAL GROUPS & OPEN WINDOWS ═══ */
+.srf-grp {
+  background: rgba(25, 23, 21, 0.34);
+  border: 1px solid rgba(234, 226, 209, 0.22);
+  border-radius: 8px;
+}
+.srf-grp-bar {
+  background: rgba(25, 23, 21, 0.65);
+  color: #EAE2D1;
+  border-bottom: 1px solid rgba(234, 226, 209, 0.14);
+  font-family: var(--dex-font-mono);
+  font-size: 11px;
+}
+.srf-win {
+  border: 1.5px solid #1D1815;
+  border-radius: 8px;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.44), 0 3px 0 #1D1815;
+  overflow: hidden;
+  background: #FDFBF5;
+}
+.srf-win.is-front {
+  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.56), 0 4px 0 #1D1815;
+}
+
+/* ═══ RIGHT-EDGE CAB TAB & BOTTOM-RIGHT PIN BUTTON ═══ */
+.srf-cab-tab {
+  background: #E46038;
+  color: #FFFDF9;
+  border: 1.5px solid #1D1815;
+  border-right: 0;
+  border-radius: 7px 0 0 7px;
+  padding: 13px 6px;
+  font-family: var(--dex-font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  box-shadow: -2px 2px 0 #110E0C;
+}
+body.cab-left .srf-cab-tab {
+  border-right: 1.5px solid #1D1815;
+  border-left: 0;
+  border-radius: 0 7px 7px 0;
+  box-shadow: 2px 2px 0 #110E0C;
+}
+.srf-cab-tab:hover {
+  background: #EE6C44;
+}
+
+.srf-pin-add,
+.srf-pin {
+  background: #FAF6EC;
+  color: #1F1A17;
+  border: 1.5px solid #1D1815;
+  border-radius: 999px;
+  font-family: var(--dex-font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  box-shadow: 0 2px 0 #110E0C;
+  padding: 4px 14px;
+}
+.srf-pin-add:hover,
+.srf-pin:hover {
+  background: #FDFBF5;
+  transform: translateY(-1px);
+}
+
+/* ═══ BOX OF ROMS (#dockMenu.bm) ═══ */
+.bm {
+  background: #F2ECE0;
+  color: #1F1A17;
+  border: 2px solid #1D1815;
+  border-radius: 12px;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.54), 0 4px 0 #1D1815;
+  padding: 12px 12px 0;
+  bottom: 52px;
+  width: 730px;
+}
+
+/* Sage-green LCD search bar inside Box of ROMs */
+.bm-search {
+  background: #D8DFC8;
+  color: #36402E;
+  border: 1.5px solid #1D1815;
+  border-radius: 7px;
+  height: 36px;
+  padding: 0 12px;
+  box-shadow: inset 0 2px 4px rgba(29, 24, 21, 0.14);
+}
+.bm-search:focus-within {
+  border-color: #2F66C4;
+  box-shadow: inset 0 2px 4px rgba(29, 24, 21, 0.12), 0 0 0 2px rgba(47, 102, 196, 0.25);
+}
+.bm-search input {
+  color: #1F1A17;
+  font-family: var(--dex-font-mono);
+  font-size: 13px;
+  font-weight: 500;
+}
+.bm-search input::placeholder {
+  color: #46503D;
+  opacity: 1;
+}
+
+.bm-body {
+  gap: 12px;
+  margin-top: 10px;
+  margin-bottom: 10px;
+}
+
+/* Left bay: Espresso-felt RECENT cartridge tray */
+.bm-recent {
+  background: #26201B;
+  background-image: radial-gradient(rgba(234, 226, 209, 0.06) 1px, transparent 1px);
+  background-size: 10px 10px;
+  border: 1.5px solid #1D1815;
+  border-radius: 8px;
+  padding: 10px 10px 12px;
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.45);
+}
+.bm-recent .bm-title {
+  color: #CFC4B0;
+  font-family: var(--dex-font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  margin: 0 2px 10px;
+}
+.bm-recent .bm-grid {
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+/* Toy ROM Cartridges (.bm-tile) with gold edge-connector pins! */
+.bm-tile {
+  --cart-bg: #2F66C4;
+  --cart-hi: #4B82DE;
+  --cart-lo: #1E468D;
+  position: relative;
+  min-height: 122px;
+  padding: 9px 9px 18px;
+  border: 1.5px solid #110E0C;
+  border-radius: 7px 14px 5px 5px;
+  background:
+    linear-gradient(180deg, var(--cart-hi) 0%, var(--cart-bg) 28%, var(--cart-lo) 100%);
+  color: #FFFDF9;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 3px 0 #110E0C,
+    0 6px 12px rgba(0, 0, 0, 0.42);
+  gap: 6px;
+}
+.bm-tile:nth-child(6n + 1) { --cart-bg: #7E4EB3; --cart-hi: #9767CC; --cart-lo: #5B338A; }
+.bm-tile:nth-child(6n + 2) { --cart-bg: #E46038; --cart-hi: #F27A54; --cart-lo: #B5411F; }
+.bm-tile:nth-child(6n + 3) { --cart-bg: #2F66C4; --cart-hi: #4B82DE; --cart-lo: #1E468D; }
+.bm-tile:nth-child(6n + 4) { --cart-bg: #2E8F63; --cart-hi: #45AB7D; --cart-lo: #1E6645; }
+.bm-tile:nth-child(6n + 5) { --cart-bg: #D4921E; --cart-hi: #E6A93C; --cart-lo: #9E680D; }
+.bm-tile:nth-child(6n + 6) { --cart-bg: #1F858A; --cart-hi: #34A1A6; --cart-lo: #145D61; }
+
+/* Gold edge-connector pins along the bottom of every cartridge! */
+.bm-tile::after {
+  content: "";
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 0;
+  height: 10px;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      #E2B659 0px,
+      #E2B659 5px,
+      #191512 5px,
+      #191512 8px
+    );
+  border-top: 1.5px solid #110E0C;
+  border-left: 1.5px solid #110E0C;
+  border-right: 1.5px solid #110E0C;
+  border-radius: 2px 2px 0 0;
+}
+.bm-tile:hover,
+.bm-tile:focus-visible {
+  transform: translateY(-3px);
+  border-color: #F3C87B;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 5px 0 #110E0C,
+    0 10px 18px rgba(0, 0, 0, 0.52);
+}
+.bm-tile .bm-ico {
+  width: 28px;
+  height: 22px;
+  border-radius: 4px;
+  background: #191715;
+  color: #FFFDF9;
+  border: 1px solid rgba(255, 253, 249, 0.45);
+  font-family: var(--dex-font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  box-shadow: none;
+}
+.bm-tile .bm-name {
+  background: #191715;
+  color: #FFFDF9;
+  border: 1px solid rgba(255, 253, 249, 0.25);
+  border-radius: 4px;
+  padding: 4px 6px;
+  width: 100%;
+  font-family: var(--dex-font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  line-height: 1.25;
+}
+.bm-tile .bm-chip {
+  background: rgba(17, 14, 12, 0.55);
+  color: #F2ECE0;
+  border-radius: 3px;
+  padding: 1px 6px;
+  font-family: var(--dex-font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.04em;
+}
+.bm-recent .bm-note {
+  color: #CFC4B0;
+  font-family: var(--dex-font-mono);
+  font-size: 12px;
+}
+
+/* Right pane: Crisp Hobonichi cream ALL ROMS index */
+.bm-all {
+  flex: 0 0 250px;
+  background: #FDFBF5;
+  border: 1.5px solid #1D1815;
+  border-radius: 8px;
+  padding: 10px 10px 0;
+  border-left: 1.5px solid #1D1815;
+}
+.bm-all .bm-title {
+  color: #6E6254;
+  font-family: var(--dex-font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+  margin: 0 2px 6px;
+}
+.bm-all .bm-head {
+  color: #4F453B;
+  font-family: var(--dex-font-mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+}
+.bm-all .bm-head .bm-dot {
+  box-shadow: none;
+  border: 1px solid #1D1815;
+}
+.bm-row {
+  color: #1F1A17;
+  border-radius: 5px;
+  padding: 5px 6px;
+  font-family: var(--dex-font);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.bm-row:hover,
+.bm-row:focus-visible {
+  background: #F3ECE0;
+}
+.bm-row .bm-ico {
+  background: var(--bm-c, #2F66C4);
+  color: #FFFDF9;
+  border: 1px solid #1D1815;
+  border-radius: 4px;
+  font-family: var(--dex-font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  box-shadow: none;
+}
+.bm-row .bm-chip {
+  background: transparent;
+  color: #6E6254;
+  font-family: var(--dex-font-mono);
+  font-size: 10px;
+}
+
+/* Tactile cream keycap footer (Settings, Skins, Reload, Load cart, Dev folder) */
+.bm-foot {
+  background: #EAE2D1;
+  border-top: 1.5px solid #1D1815;
+  margin: 0 -12px;
+  padding: 9px 12px;
+  gap: 8px;
+}
+.bm-foot button {
+  flex-direction: row;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 8px;
+  background: #FDFBF5;
+  color: #1F1A17;
+  border: 1.5px solid #1D1815;
+  border-radius: 7px;
+  box-shadow: 0 2px 0 #1D1815;
+  font-family: var(--dex-font);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.bm-foot button:hover {
+  background: #FAF6EC;
+  color: #1F1A17;
+  transform: translateY(-1px);
+  box-shadow: 0 3px 0 #1D1815;
+}
+.bm-foot button:active {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 #1D1815;
+}
+.bm-foot svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+/* ═══ BOTTOM DOCK ═══ */
+.srf-dock {
+  background: #EAE2D1;
+  color: #1F1A17;
+  border-top: 1.5px solid #1D1815;
+  box-shadow: inset 0 1px 0 rgba(255, 253, 249, 0.75);
+  min-height: 46px;
+  padding: 0 12px;
+}
+.srf-dock-burger {
+  width: 32px;
+  height: 32px;
+  background: #E46038;
+  color: #FFFDF9;
+  border: 1.5px solid #1D1815;
+  border-radius: 7px;
+  box-shadow: 0 2px 0 #1D1815;
+  padding: 5px;
+}
+.srf-dock-burger span {
+  background: #FFFDF9;
+}
+.srf-dock-burger:hover,
+.srf-dock-burger[aria-expanded="true"] {
+  background: #EE6C44;
+  color: #FFFDF9;
+}
+
+.srf-dock-grok {
+  width: 30px;
+  height: 30px;
+  background: #FAF6EC;
+  color: #1F1A17;
+  opacity: 1;
+  border: 1.5px solid #CFC4B0;
+  border-radius: 7px;
+  box-shadow: 0 1.5px 0 #1D1815;
+}
+.srf-dock-grok:hover {
+  background: #FDFBF5;
+  border-color: #1D1815;
+  opacity: 1;
+}
+.srf-dock-grok.is-on {
+  background: #2F66C4;
+  color: #FFFDF9;
+  border-color: #1D1815;
+  filter: none;
+}
+
+/* Sage LCD dock quick-find */
+.srf-dock-search {
+  background: #D8DFC8;
+  color: #36402E;
+  border: 1.5px solid #1D1815;
+  border-radius: 6px;
+  height: 30px;
+  box-shadow: inset 0 1.5px 3px rgba(29, 24, 21, 0.14);
+}
+.srf-dock-search input {
+  color: #1F1A17;
+  font-family: var(--dex-font-mono);
+  font-size: 12px;
+}
+.srf-dock-search input::placeholder {
+  color: #46503D;
+  opacity: 1;
+}
+
+/* Espresso recessed group tray in dock */
+.srf-ptab {
+  background: #26201B;
+  border: 1.5px solid #1D1815;
+  border-radius: 9px;
+  padding: 3px 5px 3px 4px;
+  gap: 5px;
+  box-shadow: inset 0 1.5px 4px rgba(0, 0, 0, 0.45);
+}
+.srf-ptab-head {
+  color: #EAE2D1;
+  font-family: var(--dex-font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 0 6px;
+}
+.srf-ptab-n {
+  background: #D4921E;
+  color: #191715;
+  opacity: 1;
+  font-weight: 700;
+  font-size: 10px;
+  padding: 0 5px;
+  border-radius: 4px;
+}
+
+/* Toy cartridge dock pills */
+.srf-pill {
+  --pill-bg: #2F66C4;
+  height: 28px;
+  background: var(--pill-bg);
+  color: #FFFDF9;
+  border: 1.5px solid #1D1815;
+  border-radius: 7px;
+  box-shadow: 0 1.5px 0 #1D1815;
+  opacity: 0.92;
+  font-family: var(--dex-font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+.srf-pill:nth-of-type(5n + 1) { --pill-bg: #2F66C4; }
+.srf-pill:nth-of-type(5n + 2) { --pill-bg: #E46038; }
+.srf-pill:nth-of-type(5n + 3) { --pill-bg: #7E4EB3; }
+.srf-pill:nth-of-type(5n + 4) { --pill-bg: #2E8F63; }
+.srf-pill:nth-of-type(5n + 5) { --pill-bg: #D4921E; }
+.srf-pill-code {
+  background: #191715;
+  color: #FFFDF9;
+  font-family: var(--dex-font-mono);
+  font-size: 10px;
+  padding: 0 7px;
+  border-right: 1px solid rgba(255, 253, 249, 0.2);
+}
+.srf-pill-name {
+  color: #FFFDF9;
+  text-transform: uppercase;
+  padding: 0 10px 0 8px;
+}
+.srf-pill.is-open,
+.srf-pill.is-focus {
+  opacity: 1;
+  background: var(--pill-bg);
+  color: #FFFDF9;
+  border-color: #1D1815;
+}
+.srf-pill.is-open .srf-pill-code,
+.srf-pill.is-focus .srf-pill-code {
+  background: #191715;
+  color: #FFFDF9;
+}
+.srf-pill.is-focus {
+  box-shadow: 0 0 0 2px #F3C87B, 0 2px 0 #1D1815;
+}
+.srf-pill.is-focus::after {
+  content: "";
+  position: static;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #3BD490;
+  box-shadow: 0 0 5px #3BD490;
+  align-self: center;
+  margin-right: 7px;
+  left: auto;
+  right: auto;
+  bottom: auto;
+}
+.srf-pill.is-min {
+  opacity: 0.65;
+  background: #FAF6EC;
+  color: #1F1A17;
+  border: 1.5px dashed #1D1815;
+}
+.srf-pill.is-min .srf-pill-name {
+  color: #1F1A17;
+}
+
+/* Right dock controls & sage LCD clock */
+.srf-dock-right {
+  color: #4F453B;
+}
+.srf-dock-right input[type="range"] {
+  accent-color: #E46038;
+}
+.srf-dock-zbtn {
+  color: #1F1A17;
+  background: #FAF6EC;
+  border: 1px solid #CFC4B0;
+  border-radius: 5px;
+  width: 24px;
+  height: 24px;
+}
+.srf-dock-zbtn:hover {
+  border-color: #1D1815;
+  background: #FDFBF5;
+  color: #E46038;
+}
+.srf-dock-pct {
+  font-family: var(--dex-font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: #4F453B;
+}
+.srf-dock-clock {
+  background: #D8DFC8;
+  color: #1F1A17;
+  border: 1.5px solid #1D1815;
+  border-radius: 6px;
+  padding: 3px 9px;
+  font-family: var(--dex-font-mono);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  box-shadow: inset 0 1.5px 3px rgba(29, 24, 21, 0.14);
+}
+
+/* ═══ SURFACE DIALOGS & CONTEXT MENUS ═══ */
+.srf-ctx,
+.srf-ask {
+  background: #FDFBF5;
+  color: #1F1A17;
+  border: 1.5px solid #1D1815;
+  border-radius: 10px;
+  box-shadow: 0 16px 36px rgba(29, 24, 21, 0.36), 0 3px 0 #1D1815;
+}
+.srf-ctx button:hover {
+  background: #F3ECE0;
+}
+.srf-ctx hr {
+  border-top-color: #CFC4B0;
+}
+
+/* === ROM BAR LABEL ART ON THE BOX OF ROMS CARTRIDGES ===
+ * Surface carries each ROM's real rom.bar label sticker (.bm-cart-art, hidden by default).
+ * VOSS shows it as the printed label on each toy cartridge in the RECENT bay, in place of the
+ * plain monogram chip, and as a tiny label logo on each ALL ROMS index row. */
+.bm-tile .bm-cart-art {
+  display: block;
+  order: -1;
+  width: 100%;
+  aspect-ratio: 84 / 83;
+  border: 1.5px solid #110E0C;
+  border-radius: 3px;
+  overflow: hidden;
+  background: #FDFBF5;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.22), 0 2px 4px rgba(0, 0, 0, 0.35);
+}
+.bm-tile .bm-cart-art svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.bm-tile:has(> .bm-cart-art) .bm-ico {
+  display: none;
+}
+.bm-tile:has(> .bm-cart-art) {
+  min-height: 0;
+  padding-top: 8px;
+}
+.bm-row .bm-cart-art {
+  display: block;
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  border: 1px solid #1D1815;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #FDFBF5;
+}
+.bm-row .bm-cart-art svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.bm-row:has(> .bm-cart-art) .bm-ico {
+  display: none;
+}

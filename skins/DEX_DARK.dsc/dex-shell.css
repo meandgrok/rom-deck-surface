@@ -43,11 +43,14 @@
 :root[data-dsc-skin] .dex-shell-title { font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; position: static; }
 :root[data-dsc-skin] .dex-shell-mark:hover { background: none; color: var(--dex-role-bar-stamp-ink); }
 :root[data-dsc-skin] .dex-shell-mark::after {
-  content: attr(data-shell-stamp); display: var(--dex-role-bar-stamp-show);
-  padding: 1px 5px 0; position: relative; top: -2px;
-  font: 700 8px/1.2 var(--dex-role-font-label); letter-spacing: 0.24em; text-transform: uppercase;
-  color: var(--dex-role-bar-stamp-ink); border: 1.25px solid var(--dex-role-bar-stamp-ink);
-  border-radius: var(--dex-role-radius-sm); transform: rotate(-3deg); opacity: 0.85;
+  content: none; display: none; /* stamp slot hidden by default; only DETECTIVE opts in (DSC-STAMP 20261224) */
+  padding: var(--dex-role-bar-stamp-pad); position: relative; top: var(--dex-role-bar-stamp-top);
+  font: var(--dex-role-bar-stamp-weight) var(--dex-role-bar-stamp-size)/1.2 var(--dex-role-bar-stamp-font);
+  letter-spacing: var(--dex-role-bar-stamp-track); text-transform: var(--dex-role-bar-stamp-case);
+  color: var(--dex-role-bar-stamp-ink); background: var(--dex-role-bar-stamp-bg);
+  border: var(--dex-role-bar-stamp-border); border-radius: var(--dex-role-bar-stamp-radius);
+  box-shadow: var(--dex-role-bar-stamp-shadow);
+  transform: rotate(var(--dex-role-bar-stamp-rot)); opacity: var(--dex-role-bar-stamp-opacity); white-space: nowrap;
 }
 :root[data-dsc-skin] .dex-shell-chip {
   padding: 2px 6px; font: 11px var(--dex-role-font-label); letter-spacing: 0.06em;
@@ -69,12 +72,16 @@
 :root[data-dsc-skin] .dex-shell [data-deck-window-controls] { display: flex; align-items: center; gap: 4px; align-self: stretch; }
 :root[data-dsc-skin] .dex-shell [data-deck-window-controls] .dh-cap-btn {
   width: var(--dex-role-cap-btn-size); height: var(--dex-role-cap-btn-size); padding: 0; margin: auto 0;
-  display: grid; place-items: center; opacity: 1;
+  display: grid; place-items: center; opacity: 1; line-height: 1;
   background: var(--dex-role-cap-btn); color: var(--dex-role-cap-btn-ink);
   border: var(--dex-role-edge-w) solid var(--dex-role-cap-btn-edge); border-radius: var(--dex-role-cap-btn-radius);
   box-shadow: var(--dex-role-cap-btn-bevel); font: 600 11px/1 var(--dex-role-font);
 }
-:root[data-dsc-skin] .dex-shell [data-deck-window-controls] .dh-cap-btn svg { width: 10px; height: 10px; stroke: currentColor; }
+:root[data-dsc-skin] .dex-shell [data-deck-window-controls] .dh-cap-btn svg {
+  display: block; width: var(--dex-role-cap-btn-icon, 11px); height: var(--dex-role-cap-btn-icon, 11px);
+  margin: 0; fill: none; stroke: currentColor; stroke-width: 1.85; stroke-linecap: round; stroke-linejoin: round;
+}
+:root[data-dsc-skin] .dex-shell [data-deck-window-controls] .dh-cap-btn .dh-eye { margin: 0; display: grid; place-items: center; }
 :root[data-dsc-skin] .dex-shell [data-deck-window-controls] .dh-cap-btn:hover { background: var(--dex-role-cap-btn-hover); color: var(--dex-role-cap-btn-ink); }
 :root[data-dsc-skin] .dex-shell [data-deck-window-controls] .dh-cap-btn:active { box-shadow: var(--dex-role-btn-bevel-in); }
 :root[data-dsc-skin] .dex-shell [data-deck-window-controls] .dh-cap-btn.close:hover { background: var(--dex-role-cap-btn-close); color: var(--dex-role-cap-btn-close-ink); }
@@ -91,11 +98,15 @@
 :root[data-dsc-skin] .dex-btn.is-primary { background: var(--dex-role-btn-primary); color: var(--dex-role-btn-primary-ink); border-color: var(--dex-role-btn-primary-edge); }
 :root[data-dsc-skin] .dex-btn.is-primary:hover { background: var(--dex-role-btn-primary-hover); }
 :root[data-dsc-skin] .dex-field {
-  background: var(--dex-role-field); color: var(--dex-role-field-ink);
+  background: var(--dex-role-field); color: var(--dex-role-field-ink); caret-color: var(--dex-input-caret);
   border: var(--dex-role-edge-w) solid var(--dex-role-field-edge); border-radius: var(--dex-role-field-radius);
   box-shadow: var(--dex-role-field-bevel); font-family: var(--dex-role-font);
 }
 :root[data-dsc-skin] .dex-field:focus { outline: none; border-color: var(--dex-role-field-focus); }
+:root[data-dsc-skin] :where(input, textarea) { caret-color: var(--dex-input-caret); }
+:root[data-dsc-skin] :where(input, textarea)::placeholder { color: var(--dex-input-placeholder); opacity: 1; }
+:root[data-dsc-skin] :where(input, textarea)::selection { background: var(--dex-input-selection-bg); color: var(--dex-input-selection-ink); }
+:root[data-dsc-skin] :where(input, textarea):disabled { background: var(--dex-input-disabled-bg); color: var(--dex-input-disabled-ink); cursor: not-allowed; }
 :root[data-dsc-skin] .dex-tabs > button, :root[data-dsc-skin] .dex-tab {
   background: var(--dex-role-tab); color: var(--dex-role-tab-ink);
   border: var(--dex-role-edge-w) solid var(--dex-role-tab-edge); border-bottom: 0; border-radius: var(--dex-role-tab-radius);

@@ -48,11 +48,12 @@ def find_builtin_skins(start: Path | None = None) -> Path:
         return Path(os.path.expandvars(os.path.expanduser(env)))
     start = start or Path(__file__).resolve().parent
     for p in [start, *start.resolve().parents]:
-        cand = p / "Maker_CC" / "ROM_DECK" / "skins"
-        if (cand / "dsc-load.js").is_file():
-            return cand
         if p.name == "skins" and (p / "dsc-load.js").is_file():
             return p
+        for rel in ((".mypi", "skins"), ("skins",), ("_hostdata", "skins"), ("Maker_CC", "ROM_DECK", "skins"), ("vendor", "skins")):
+            cand = p.joinpath(*rel)
+            if (cand / "dsc-load.js").is_file():
+                return cand
     return Path()
 
 

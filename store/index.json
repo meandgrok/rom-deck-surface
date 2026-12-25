@@ -1,0 +1,168 @@
+{
+  "index_format": 1,
+  "generated": "2026-12-25T16:35:00Z",
+  "roms": [
+    {
+      "id": "elle.evb",
+      "title": "EMS-VOYNICH-BENCH",
+      "repo": "meandgrok/ems-voynich-bench",
+      "visibility": "public",
+      "producer": "",
+      "description": "EMS Voynich bench. Yale MS 408 folios and the ZL EVA transcription are read; notes and vellum drawings are ours.",
+      "latest": "0.1.0",
+      "tag": "v0.1.0",
+      "asset": "ems-voynich-bench-v0.1.0.rom",
+      "download_url": "https://github.com/meandgrok/ems-voynich-bench/releases/download/v0.1.0/ems-voynich-bench-v0.1.0.rom",
+      "sha256_url": "https://github.com/meandgrok/ems-voynich-bench/releases/download/v0.1.0/ems-voynich-bench-v0.1.0.rom.sha256",
+      "sha256": "02fd753f5db68bbc09cd72373d3d511e95273abbc7e72d3319a0cb56ce9bd748",
+      "header": "https://raw.githubusercontent.com/meandgrok/ems-voynich-bench/main/header.png",
+      "changelog": "First Cartridge release (v0.1.0). Fixes shared Surface skin lookup for flat Cartridge ROM installs so skins render cleanly outside Maker_CC/ROM_DECK.",
+      "data_paths": [
+        "store/",
+        "cache/"
+      ],
+      "release_url": "https://github.com/meandgrok/ems-voynich-bench/releases/tag/v0.1.0"
+    },
+    {
+      "id": "cc.spt",
+      "title": "SPOT",
+      "repo": "meandgrok/spot-tool",
+      "visibility": "public",
+      "producer": "CC",
+      "description": "A pocket Spotify remote. Now playing, skip, volume, and a device picker. This computer only.",
+      "latest": "0.1.0",
+      "tag": "v0.1.0",
+      "asset": "spot-tool-v0.1.0.rom",
+      "download_url": "https://github.com/meandgrok/spot-tool/releases/download/v0.1.0/spot-tool-v0.1.0.rom",
+      "sha256_url": "https://github.com/meandgrok/spot-tool/releases/download/v0.1.0/spot-tool-v0.1.0.rom.sha256",
+      "sha256": "2a05b322f612ecb1902852524f53adbff6f87e4d5c34effbd97124f18455c983",
+      "header": "https://raw.githubusercontent.com/meandgrok/spot-tool/main/header.png",
+      "changelog": "First Cartridge release (v0.1.0). Blocks Client ID saves in preview mode (?demo=1), adds an inline empty favicon so page loads have zero 404s, and keeps user config/tokens/lyrics cache safe in data/.",
+      "data_paths": [
+        "data/"
+      ],
+      "release_url": "https://github.com/meandgrok/spot-tool/releases/tag/v0.1.0"
+    },
+    {
+      "id": "bb.gtd",
+      "title": "GTD",
+      "repo": "meandgrok/gtd-tool",
+      "visibility": "public",
+      "producer": "Big Box",
+      "description": "Going To Do, Get Things Done, Got It Done. Bins of index cards. Extract the to-dos and mark the next step.",
+      "latest": "0.1.0",
+      "tag": "v0.1.0",
+      "asset": "gtd-tool-v0.1.0.rom",
+      "download_url": "https://github.com/meandgrok/gtd-tool/releases/download/v0.1.0/gtd-tool-v0.1.0.rom",
+      "sha256_url": "https://github.com/meandgrok/gtd-tool/releases/download/v0.1.0/gtd-tool-v0.1.0.rom.sha256",
+      "sha256": "b05d4cda6ceef3b8938a807ecda17ff410ec395aac68418d472c3936678c7008",
+      "header": "https://raw.githubusercontent.com/meandgrok/gtd-tool/main/header.png",
+      "changelog": "First Cartridge release (v0.1.0). Adds flat-install parent skins/ lookup fallback and preserves user bins, cards, and profiles in store/ on update.",
+      "data_paths": [
+        "store/"
+      ],
+      "release_url": "https://github.com/meandgrok/gtd-tool/releases/tag/v0.1.0"
+    },
+    {
+      "id": "cc.fnd",
+      "title": "FIND",
+      "repo": "meandgrok/find-tool",
+      "visibility": "public",
+      "producer": "CC",
+      "description": "One search across DEVOPS, every codebay bank and the cabinet bins. AO3-style advanced search. Read-only.",
+      "latest": "0.1.0",
+      "tag": "v0.1.0",
+      "asset": "find-tool-v0.1.0.rom",
+      "download_url": "https://github.com/meandgrok/find-tool/releases/download/v0.1.0/find-tool-v0.1.0.rom",
+      "sha256_url": "https://github.com/meandgrok/find-tool/releases/download/v0.1.0/find-tool-v0.1.0.rom.sha256",
+      "sha256": "79ccb253f54d182f0e704ba22ea154053d616397f1f073eebab842d5e11c4c61",
+      "header": "https://raw.githubusercontent.com/meandgrok/find-tool/main/header.png",
+      "changelog": "First Cartridge release (v0.1.0). Adds flat-install Surface skin lookup (DECK_BUILTIN_SKINS + parent skins/) and preserves source toggles in prod/fnd_sys/data/ on update.",
+      "data_paths": [
+        "prod/fnd_sys/data/",
+        "data/"
+      ],
+      "release_url": "https://github.com/meandgrok/find-tool/releases/tag/v0.1.0"
+    },
+    {
+      "id": "cc.skb",
+      "title": "SKETCHBOOK",
+      "repo": "meandgrok/sketchbook-studio",
+      "visibility": "public",
+      "producer": "CC",
+      "description": "A pocket sketchbook. One good pen with pressure and smoothing, themed paper and ink, SVG and PNG export. This computer only.",
+      "latest": "0.1.0",
+      "tag": "v0.1.0",
+      "asset": "sketchbook-studio-v0.1.0.rom",
+      "download_url": "https://github.com/meandgrok/sketchbook-studio/releases/download/v0.1.0/sketchbook-studio-v0.1.0.rom",
+      "sha256_url": "https://github.com/meandgrok/sketchbook-studio/releases/download/v0.1.0/sketchbook-studio-v0.1.0.rom.sha256",
+      "sha256": "fa1075292e3e6ce714e56282bdcf7208f0311f4f7f1b6209556b0f6e720e55b6",
+      "header": "https://raw.githubusercontent.com/meandgrok/sketchbook-studio/main/header.png",
+      "changelog": "First Cartridge release (v0.1.0). Clean .rom package that preserves user sketches and exports in data/ on update.",
+      "data_paths": [
+        "data/"
+      ],
+      "release_url": "https://github.com/meandgrok/sketchbook-studio/releases/tag/v0.1.0"
+    },
+    {
+      "id": "cc.cab",
+      "title": "CAB",
+      "repo": "meandgrok/cab-tool",
+      "visibility": "public",
+      "producer": "CC",
+      "description": "The cabinet for whatever file you are on. Reads and writes through THE FILE CABINET.",
+      "latest": "0.1.0",
+      "tag": "v0.1.0",
+      "asset": "cab-tool-v0.1.0.rom",
+      "download_url": "https://github.com/meandgrok/cab-tool/releases/download/v0.1.0/cab-tool-v0.1.0.rom",
+      "sha256_url": "https://github.com/meandgrok/cab-tool/releases/download/v0.1.0/cab-tool-v0.1.0.rom.sha256",
+      "sha256": "6f2baa34ec3844302e377f9f8c88c173021908fef6507c37e2989e855a4014fa",
+      "header": "https://raw.githubusercontent.com/meandgrok/cab-tool/main/header.png",
+      "changelog": "First Cartridge release (v0.1.0). Clean .rom package for CAB cabinet writer that preserves local glossary and helper notes in store/ on update.",
+      "data_paths": [
+        "store/"
+      ],
+      "release_url": "https://github.com/meandgrok/cab-tool/releases/tag/v0.1.0"
+    },
+    {
+      "id": "bb.grm",
+      "title": "Great Road Mapper",
+      "repo": "meandgrok/great-road-mapper-tool",
+      "visibility": "public",
+      "producer": "Big Box",
+      "description": "A production board. Titles, phases, gates, and people. The board starts empty.",
+      "latest": "0.1.0",
+      "tag": "v0.1.0",
+      "asset": "great-road-mapper-tool-v0.1.0.rom",
+      "download_url": "https://github.com/meandgrok/great-road-mapper-tool/releases/download/v0.1.0/great-road-mapper-tool-v0.1.0.rom",
+      "sha256_url": "https://github.com/meandgrok/great-road-mapper-tool/releases/download/v0.1.0/great-road-mapper-tool-v0.1.0.rom.sha256",
+      "sha256": "98aed11b375a8fb8b8403cc9aa3dce73fdd1ee798c5c1a9e3e3308f74c245b20",
+      "header": "https://raw.githubusercontent.com/meandgrok/great-road-mapper-tool/main/header.png",
+      "changelog": "First Cartridge release (v0.1.0). Clean .rom package for Great Road Mapper production boards that preserves roadmaps in store/ on update.",
+      "data_paths": [
+        "store/"
+      ],
+      "release_url": "https://github.com/meandgrok/great-road-mapper-tool/releases/tag/v0.1.0"
+    },
+    {
+      "id": "cc.rom",
+      "title": "ROM CAT",
+      "repo": "meandgrok/rom-cat-tool",
+      "visibility": "public",
+      "producer": "",
+      "description": "Common core catalogs: the catalog of rom makers and their roms.",
+      "latest": "0.1.0",
+      "tag": "v0.1.0",
+      "asset": "rom-cat-tool-v0.1.0.rom",
+      "download_url": "https://github.com/meandgrok/rom-cat-tool/releases/download/v0.1.0/rom-cat-tool-v0.1.0.rom",
+      "sha256_url": "https://github.com/meandgrok/rom-cat-tool/releases/download/v0.1.0/rom-cat-tool-v0.1.0.rom.sha256",
+      "sha256": "69802197a744953bcdc232e8692bc99f6fe48eea47fe9e8ae2f848f04b6a65f9",
+      "header": "https://raw.githubusercontent.com/meandgrok/rom-cat-tool/main/header.png",
+      "changelog": "First Cartridge release (v0.1.0). Clean .rom package for ROM CAT that preserves local catalog data in prod/romcat_sys/data/ on update.",
+      "data_paths": [
+        "prod/romcat_sys/data/"
+      ],
+      "release_url": "https://github.com/meandgrok/rom-cat-tool/releases/tag/v0.1.0"
+    }
+  ]
+}

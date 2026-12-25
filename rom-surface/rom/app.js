@@ -2069,6 +2069,24 @@
     var w = String(name || "?").replace(/^the\s+/i, "").split(/[\s\-]+/).filter(Boolean);
     return (w.length > 1 ? w[0][0] + w[1][0] : w[0].slice(0, 2)).toUpperCase();
   }
+  // Box of ROMs cartridge label art: the same little ROM label rom.bar draws (cart-art.js),
+  // cropped to its label sticker. Hidden by default in app.css, so every skin keeps its look;
+  // a skin (VOSS) may show it on its toy cartridges.
+  var bmArtSeq = 0;
+  function bmCartArt(b, t) {
+    if (!window.RomCartArt || typeof window.RomCartArt.renderCartridgeSvg !== "function") return;
+    try {
+      var rom = { id: t.id, sku: t.chip_code || "", title: t.name, monogram: t.label || "" };
+      var svg = window.RomCartArt.renderCartridgeSvg(rom, "bm" + (++bmArtSeq) + "-" + String(t.id || "rom").replace(/[^a-zA-Z0-9_-]/g, ""), { mini: true });
+      svg = svg.replace(/viewBox="[^"]*"/, 'viewBox="12 28 84 83"').replace(/\swidth="100%"\sheight="100%"/, "");
+      var art = document.createElement("span");
+      art.className = "bm-cart-art";
+      art.setAttribute("aria-hidden", "true");
+      art.innerHTML = svg;
+      var ico = b.querySelector(".bm-ico");
+      b.insertBefore(art, ico ? ico.nextSibling : b.firstChild);
+    } catch (e) {}
+  }
   function bmTile(t, go) {
     var b = document.createElement("button"); b.type = "button"; b.className = "bm-tile";
     b.style.setProperty("--bm-c", bmColor(bmMaker(t)));
@@ -2079,6 +2097,8 @@
     b.querySelector(".bm-name").textContent = t.name;
     b.querySelector(".bm-chip").textContent = t.chip_code || "";
     b.title = t.name + (t.chip_code ? " \u00b7 " + t.chip_code : "");
+    b.setAttribute("data-rom", t.id || "");
+    bmCartArt(b, t);
     b.addEventListener("click", function () { go(t); });
     return b;
   }
@@ -2090,6 +2110,8 @@
     b.querySelector(".bm-name").textContent = t.name;
     b.querySelector(".bm-chip").textContent = t.chip_code || "";
     b.title = t.name + (t.chip_code ? " \u00b7 " + t.chip_code : "");
+    b.setAttribute("data-rom", t.id || "");
+    bmCartArt(b, t);
     b.addEventListener("click", function () { go(t); });
     return b;
   }
@@ -2152,6 +2174,7 @@
     var act = b.getAttribute("data-act");
     if (act === "settings") { paintSettings(); $("#settings").showModal(); return; }
     if (act === "skins") { paintSkins(); $("#skins").showModal(); return; }
+    if (act === "store") { openStore(); return; }
     if (act === "reload") { location.reload(); return; }
     if (act === "rom") pickThen("rom", "Load a .rom cart", "/api/install").then(loadTiles);
     else if (act === "dev") pickThen("dev", "Point at a dev folder", "/api/link").then(loadTiles);
@@ -3187,4 +3210,134 @@
     win: function (id) { var w = wins[id]; return w && { x: w.x, y: w.y, w: w.w, h: w.h, wz: w.wz, max: !!w.max, taken: taken === w }; },
     setWz: function (id, z) { if (wins[id]) setWz(wins[id], z); },
     centered: function (id) { return !!wins[id] && isCentered(wins[id]); } };
+
+  // ---------- Cartridge ROM Store ----------
+  function openStore() {
+    var dlg = $("#romStore");
+    if (!dlg) return;
+    paintStore(false);
+    if (!dlg.open) dlg.showModal();
+  }
+  function paintStore(fresh) {
+    var listEl = $("#storeList"), noteEl = $("#storeNote"), libEl = $("#storeLibLabel");
+    if (!listEl) return;
+    listEl.innerHTML = "<div class='srf-store-meta'>Loading store catalog...</div>";
+    fetch("/api/store" + (fresh ? "?fresh=1" : ""), { cache: "no-store" })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d || !d.ok) {
+          listEl.innerHTML = "";
+          if (noteEl) noteEl.textContent = (d && d.error) || "Store catalog unavailable.";
+          return;
+        }
+        if (libEl) {
+          var srcTag = d.source === "live" ? "live" : (d.source || "");
+          libEl.textContent = (srcTag ? "· " + srcTag + " " : "") + (d.library_dir ? "· " + d.library_dir : "");
+        }
+        listEl.innerHTML = "";
+        (d.roms || []).forEach(function (rom) {
+          var card = document.createElement("div");
+          card.className = "srf-store-card";
+          card.setAttribute("data-rom-id", rom.id);
+
+          var head = document.createElement("div");
+          head.className = "srf-store-head";
+          var title = document.createElement("span");
+          title.className = "srf-store-title";
+          title.textContent = rom.title + (rom.producer ? " · " + rom.producer : "");
+          var ver = document.createElement("span");
+          ver.className = "srf-store-meta";
+          ver.textContent = rom.installed_version
+            ? "installed " + rom.installed_version + " · latest " + rom.latest
+            : "v" + rom.latest;
+          head.appendChild(title);
+          head.appendChild(ver);
+
+          var desc = document.createElement("div");
+          desc.className = "srf-store-desc";
+          desc.textContent = rom.description || rom.repo || rom.id;
+
+          card.appendChild(head);
+          card.appendChild(desc);
+
+          if (rom.changelog) {
+            var log = document.createElement("div");
+            log.className = "srf-store-log";
+            log.textContent = rom.changelog;
+            card.appendChild(log);
+          }
+
+          var foot = document.createElement("div");
+          foot.className = "srf-store-foot";
+
+          var badge = document.createElement("span");
+          badge.className = "srf-store-badge " + (rom.status === "update" ? "is-update" : rom.status === "installed" ? "is-installed" : "");
+          badge.textContent = rom.status === "update" ? "Update available" : rom.status === "installed" ? "Installed" : "Available";
+          foot.appendChild(badge);
+
+          var actions = document.createElement("div");
+          actions.className = "srf-store-actions";
+
+          if (rom.status === "get" || rom.status === "update") {
+            var btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "srf-keep";
+            btn.textContent = rom.status === "update" ? "Update" : "Get";
+            btn.addEventListener("click", function () {
+              btn.disabled = true;
+              if (noteEl) noteEl.textContent = (rom.status === "update" ? "Downloading & updating " : "Downloading & installing ") + rom.title + "...";
+              fetch("/api/store/install", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ id: rom.id }),
+              })
+                .then(function (r) { return r.json(); })
+                .then(function (res) {
+                  if (res && res.ok) {
+                    if (noteEl) {
+                      noteEl.textContent = (res.action === "update" ? "Updated " : "Installed ") + rom.title + " v" + res.version +
+                        (res.backup_path ? " (backup saved)" : "") + ".";
+                    }
+                    if (typeof loadTiles === "function") loadTiles();
+                    paintStore(false);
+                  } else {
+                    btn.disabled = false;
+                    if (noteEl) noteEl.textContent = "Failed: " + ((res && res.error) || "unknown error");
+                  }
+                })
+                .catch(function (err) {
+                  btn.disabled = false;
+                  if (noteEl) noteEl.textContent = "Error: " + err;
+                });
+            });
+            actions.appendChild(btn);
+          }
+
+          if (rom.status === "installed" || rom.status === "update") {
+            var openBtn = document.createElement("button");
+            openBtn.type = "button";
+            openBtn.className = "srf-ghost";
+            openBtn.textContent = "Open";
+            openBtn.addEventListener("click", function () {
+              var dlg = $("#romStore");
+              if (dlg && dlg.open) dlg.close();
+              if (typeof openRom === "function") openRom(rom.tile_id || rom.id);
+            });
+            actions.appendChild(openBtn);
+          }
+
+          foot.appendChild(actions);
+          card.appendChild(foot);
+          listEl.appendChild(card);
+        });
+      })
+      .catch(function (err) {
+        if (noteEl) noteEl.textContent = "Store load error: " + err;
+      });
+  }
+  var dockStoreBtn = $("#dockStore");
+  if (dockStoreBtn) dockStoreBtn.addEventListener("click", openStore);
+  var storeRefreshBtn = $("#storeRefresh");
+  if (storeRefreshBtn) storeRefreshBtn.addEventListener("click", function () { paintStore(true); });
+
 })();

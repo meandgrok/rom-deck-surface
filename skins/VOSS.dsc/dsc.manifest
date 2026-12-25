@@ -1,0 +1,15 @@
+{
+  "code": "cc.vos",
+  "name": "VOSS",
+  "version": 1,
+  "scheme": "light",
+  "builtin": false,
+  "set": "Pocket Ledger & OLFA cutting-mat desk",
+  "preview": [
+    "#1E2522",
+    "#FDFBF5",
+    "#E46038",
+    "#D8DFC8",
+    "#1F1A17"
+  ]
+}

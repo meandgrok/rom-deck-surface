@@ -1,0 +1,218 @@
+/* VOSS / roms/_all.css — Pocket Ledger tactile chrome worn by every ROM under VOSS (cc.vos).
+ * Loaded after tokens.css and dex-shell.css, before roms/<rom>.css.
+ * Keeps .dex-shell-mark::after hidden (DETECTIVE-only opt-in) and guarantees >= 4.5:1 contrast
+ * for typed text and placeholders across every input surface. */
+
+@font-face {
+  font-family: "VossMono";
+  src: url("../fonts/IBMPlexMono-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "VossMono";
+  src: url("../fonts/IBMPlexMono-Medium.woff2") format("woff2");
+  font-weight: 500 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --dex-makers: off;
+
+  /* Core palette aliases */
+  --dex-bg: #F2ECE0;
+  --dex-surface: #FDFBF5;
+  --dex-surface-2: #FAF6EC;
+  --dex-surface-sunk: #EAE2D1;
+  --dex-chrome: #F2ECE0;
+  --dex-chrome-ink: #1F1A17;
+
+  /* Cabinet house colors darkened for >= 4.5:1 on warm cream paper */
+  --dex-house-io: #236B49;
+  --dex-house-cu: #8F5B0B;
+  --dex-house-ab: #B03622;
+  --dex-house-dx: #1E54A3;
+  --dex-house-tps: #5D378C;
+
+  /* Surface hierarchy roles */
+  --dex-role-desk: #1E2522;
+  --dex-role-desk-alt: #242C28;
+  --dex-role-topbar: #191715;
+  --dex-role-felt: #26201B;
+  --dex-role-app: #FDFBF5;
+  --dex-role-app-image: none;
+  --dex-role-panel: #F2ECE0;
+  --dex-role-card: #FAF6EC;
+  --dex-role-card-image: none;
+  --dex-role-card-ink: #1F1A17;
+  --dex-role-card-edge: #CFC4B0;
+  --dex-role-card-radius: 6px;
+  --dex-role-card-shadow: 0 1.5px 0 #1D1815;
+  --dex-role-cab: #EAE2D1;
+  --dex-role-pop: #FDFBF5;
+  --dex-role-pop-shadow: 0 14px 32px rgba(29, 24, 21, 0.30), 0 3px 0 #1D1815;
+  --dex-role-lcd: #D8DFC8;
+  --dex-role-hover: #F3ECE0;
+  --dex-role-select: #E7F0FD;
+  --dex-role-select-ink: #1F1A17;
+  --dex-role-select-mark: #2F66C4;
+  --dex-role-link: #2F66C4;
+  --dex-role-mute: #6E6254;
+  --dex-role-faint: #685C4E;
+  --dex-role-data-ink: #FFFDF9;
+
+  /* Inputs & fields (WCAG >= 4.5:1 verified) */
+  --dex-role-field: #FDFBF5;
+  --dex-role-field-ink: #1F1A17;
+  --dex-role-field-edge: #1D1815;
+  --dex-role-field-focus: #2F66C4;
+  --dex-role-field-radius: 5px;
+  --dex-role-field-bevel: inset 0 1px 2px rgba(29, 24, 21, 0.08);
+  --dex-role-field-caret: #2F66C4;
+  --dex-role-field-selection: rgba(47, 102, 196, 0.24);
+  --dex-role-field-disabled: #EFE9DD;
+  --dex-input-placeholder: #685C4E;
+
+  /* Structural borders & typography */
+  --dex-role-edge: #1D1815;
+  --dex-role-edge-soft: #CFC4B0;
+  --dex-role-edge-w: 1.5px;
+  --dex-role-radius: 6px;
+  --dex-role-radius-sm: 4px;
+  --dex-role-shadow: 0 1.5px 0 #1D1815;
+  --dex-role-font: var(--dex-font);
+  --dex-role-font-body: var(--dex-font);
+  --dex-role-font-display: var(--dex-font-display);
+  --dex-role-font-label: var(--dex-font-mono);
+  --dex-role-font-mono: var(--dex-font-mono);
+  --dex-role-label-track: 0.08em;
+  --dex-role-control-size: 11px;
+
+  /* Titlebar (.dex-shell) */
+  --dex-role-bar: #F2ECE0;
+  --dex-role-bar-ink: #1F1A17;
+  --dex-role-bar-edge: #1D1815;
+  --dex-role-bar-edge-w: 0 0 1.5px 0;
+  --dex-role-bar-radius: 0px;
+  --dex-role-bar-shadow: none;
+  --dex-role-bar-margin: 0;
+  --dex-role-bar-h: 34px;
+  --dex-role-bar-font: var(--dex-font-display);
+  --dex-role-bar-weight: 700;
+  --dex-role-bar-size: 13px;
+  --dex-role-bar-track: 0.04em;
+  --dex-role-bar-case: uppercase;
+  --dex-role-bar-spine-w: 5px;
+  --dex-role-bar-spine: #E46038;
+  --dex-role-bar-spine-edge: #1D1815;
+  --dex-role-bar-tape-w: 0px;
+  --dex-role-bar-tape: transparent;
+
+  /* Centered square tactile window control buttons (- □ ×) */
+  --dex-role-cap-btn-size: 22px;
+  --dex-role-cap-btn-radius: 4px;
+  --dex-role-cap-btn-bg: #FAF6EC;
+  --dex-role-cap-btn-ink: #1F1A17;
+  --dex-role-cap-btn-edge: #1D1815;
+  --dex-role-cap-btn-hover: #EAE2D1;
+  --dex-role-cap-btn-close: #FAF6EC;
+  --dex-role-cap-btn-close-hover: #E46038;
+  --dex-role-cap-btn-close-ink: #C93B2B;
+  --dex-role-cap-icon-size: 10px;
+  --dex-role-cap-icon-ink: #1F1A17;
+
+  /* Tactile cream keycap buttons */
+  --dex-role-btn: #FAF6EC;
+  --dex-role-btn-ink: #1F1A17;
+  --dex-role-btn-edge: #1D1815;
+  --dex-role-btn-hover: #EAE2D1;
+  --dex-role-btn-radius: 5px;
+  --dex-role-btn-font: var(--dex-font);
+  --dex-role-btn-bevel: 0 1.5px 0 #1D1815;
+  --dex-role-btn-primary: #E46038;
+  --dex-role-btn-primary-ink: #FFFDF9;
+  --dex-role-btn-primary-edge: #1D1815;
+
+  /* Chips & tabs */
+  --dex-role-chip: #E46038;
+  --dex-role-chip-ink: #FFFDF9;
+  --dex-role-chip-edge: #1D1815;
+  --dex-role-chip-radius: 5px;
+  --dex-role-tab: #EAE2D1;
+  --dex-role-tab-ink: #4F453B;
+  --dex-role-tab-edge: #1D1815;
+  --dex-role-tab-on: #FDFBF5;
+  --dex-role-tab-on-ink: #1F1A17;
+  --dex-role-tab-on-edge: #1D1815;
+
+  /* Unified stationery context & Deck Host menus */
+  --dex-role-menu: #FDFBF5;
+  --dex-role-menu-bg: #FDFBF5;
+  --dex-role-menu-image: none;
+  --dex-role-menu-ink: #1F1A17;
+  --dex-role-menu-edge: #1D1815;
+  --dex-role-menu-rule: #CFC4B0;
+  --dex-role-menu-hover: #F3ECE0;
+  --dex-role-menu-hover-ink: #1F1A17;
+  --dex-role-menu-shadow: 0 14px 30px rgba(29, 24, 21, 0.30), 0 3px 0 #1D1815;
+  --dex-role-menu-radius: 8px;
+  --dex-role-menu-font: var(--dex-font);
+}
+
+/* Crisp field contrast, caret, selection & disabled state */
+:root[data-dsc-skin="cc.vos"] input,
+:root[data-dsc-skin="cc.vos"] textarea,
+:root[data-dsc-skin="cc.vos"] select {
+  caret-color: var(--dex-role-field-caret);
+}
+:root[data-dsc-skin="cc.vos"] input::placeholder,
+:root[data-dsc-skin="cc.vos"] textarea::placeholder {
+  color: var(--dex-input-placeholder);
+  opacity: 1;
+}
+:root[data-dsc-skin="cc.vos"] input::selection,
+:root[data-dsc-skin="cc.vos"] textarea::selection {
+  background: var(--dex-role-field-selection);
+}
+:root[data-dsc-skin="cc.vos"] input:disabled,
+:root[data-dsc-skin="cc.vos"] textarea:disabled {
+  background-color: var(--dex-role-field-disabled);
+  color: var(--dex-mute);
+}
+
+/* Centered square tactile window controls in caption.js & dex-shell */
+:root[data-dsc-skin="cc.vos"] [data-deck-window-controls] .dh-cap-btn,
+:root[data-dsc-skin="cc.vos"] .dex-shell [data-deck-window-controls] button {
+  background: var(--dex-role-cap-btn-bg);
+  color: var(--dex-role-cap-btn-ink);
+  border: 1.5px solid var(--dex-role-cap-btn-edge);
+  border-radius: var(--dex-role-cap-btn-radius);
+  box-shadow: 0 1px 0 #1D1815;
+}
+:root[data-dsc-skin="cc.vos"] [data-deck-window-controls] .dh-cap-btn:hover,
+:root[data-dsc-skin="cc.vos"] .dex-shell [data-deck-window-controls] button:hover {
+  background: var(--dex-role-cap-btn-hover);
+}
+:root[data-dsc-skin="cc.vos"] [data-deck-window-controls] .dh-cap-btn[data-act="close"],
+:root[data-dsc-skin="cc.vos"] [data-deck-window-controls] .dh-cap-close {
+  color: #C93B2B;
+}
+:root[data-dsc-skin="cc.vos"] [data-deck-window-controls] .dh-cap-btn[data-act="close"]:hover,
+:root[data-dsc-skin="cc.vos"] [data-deck-window-controls] .dh-cap-close:hover {
+  background: #E46038;
+  color: #FFFDF9;
+  border-color: #1D1815;
+}
+
+/* Deck Host ROM menu & spellcheck menu stationery finish */
+:root[data-dsc-skin="cc.vos"] #deck-host-menu,
+:root[data-dsc-skin="cc.vos"] .dsc-spell-menu,
+:root[data-dsc-skin="cc.vos"] [data-dsc-role="menu"] {
+  background: var(--dex-role-menu);
+  color: var(--dex-role-menu-ink);
+  border: 1.5px solid var(--dex-role-menu-edge);
+  border-radius: var(--dex-role-menu-radius);
+  box-shadow: var(--dex-role-menu-shadow);
+}

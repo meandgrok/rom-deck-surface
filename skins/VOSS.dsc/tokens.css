@@ -1,0 +1,113 @@
+/* VOSS.dsc / tokens.css — cc.vos, Pocket Ledger & OLFA cutting-mat desk.
+ * High-contrast hybrid: forest-charcoal cutting-mat Surface desk + crisp Hobonichi cream
+ * paper ROM interiors, deep ink borders, vermilion/cobalt accents, sage LCD wells. */
+:root {
+  --dex-cap-h: 34px;
+  --dex-cap-bg: #F2ECE0;
+  --dex-cap-ink: #1F1A17;
+  --dex-cap-rule: #1D1815;
+  --dex-cap-gem: linear-gradient(135deg, #E46038, #C93B2B);
+  --dex-cap-close: #E46038;
+  --dex-cap-close-ink: #FFFDF9;
+  --dex-cap-shadow: 0 1.5px 0 #1D1815;
+  --dex-cap-mark-hover: rgba(31, 26, 23, 0.08);
+  --dex-cap-btn-hover: #EAE2D1;
+  --dex-cap-gem-glow: 0 0 6px rgba(228, 96, 56, 0.35);
+
+  --dex-menu-rule: #1D1815;
+  --dex-menu-shadow: 0 12px 28px rgba(29, 24, 21, 0.28), 0 3px 0 #1D1815;
+  --dex-menu-sep: #CFC4B0;
+
+  --dex-hint-ink: #4F453B;
+  --dex-hint-rule: #CFC4B0;
+
+  --dex-panel: #F2ECE0;
+  --dex-panel-hi: #FAF6EC;
+  --dex-panel-mid: #EAE2D1;
+  --dex-well: #EAE2D1;
+
+  --dex-strip: #191715;
+  --dex-strip-ink: #F2ECE0;
+  --dex-strip-rule: rgba(234, 226, 209, 0.18);
+  --dex-strip-soft: rgba(242, 236, 224, 0.72);
+  --dex-strip-soft-hi: rgba(242, 236, 224, 0.92);
+
+  --dex-ghost: rgba(31, 26, 23, 0.05);
+  --dex-ghost-rule: #CFC4B0;
+  --dex-ghost-edge: #1D1815;
+
+  --dex-paper: #FDFBF5;
+  --dex-paper-deep: #F2ECE0;
+  --dex-paper-deep-a90: rgba(242, 236, 224, 0.92);
+  --dex-grid: rgba(207, 196, 176, 0.55);
+  --dex-grid-major: rgba(155, 143, 126, 0.48);
+
+  --dex-ink: #1F1A17;
+  --dex-ink-soft: #4F453B;
+  --dex-mute: #6E6254;
+  --dex-ink-faint: #9B8F7E;
+  --dex-input-placeholder: #685C4E;
+
+  --dex-accent: #E46038;
+  --dex-accent-2: #2F66C4;
+  --dex-accent-ink: #FFFDF9;
+  --dex-accent-wash: #E7F0FD;
+  --dex-accent-a16: rgba(228, 96, 56, 0.16);
+  --dex-accent-a28: rgba(228, 96, 56, 0.28);
+  --dex-accent-a45: rgba(228, 96, 56, 0.45);
+  --dex-accent-a55: rgba(228, 96, 56, 0.55);
+  --dex-accent-a70: rgba(228, 96, 56, 0.70);
+
+  --dex-warm: #D4921E;
+  --dex-warm-hi: #E2B659;
+  --dex-warm-a40: rgba(212, 146, 30, 0.40);
+  --dex-warm-a60: rgba(212, 146, 30, 0.60);
+
+  --dex-good: #2E8F63;
+  --dex-warn: #D4921E;
+  --dex-bad: #C93B2B;
+  --dex-danger: #C93B2B;
+  --dex-danger-soft: rgba(201, 59, 43, 0.14);
+  --dex-info: #2F66C4;
+  --dex-led-on: #3BD490;
+
+  --dex-hover: #F3ECE0;
+  --dex-select: #E7F0FD;
+  --dex-focus: #2F66C4;
+
+  --dex-border: #1D1815;
+  --dex-border-soft: #CFC4B0;
+  --dex-border-hairline: #E6DFCE;
+  --dex-border-w: 1.5px;
+
+  --dex-radius: 8px;
+  --dex-radius-sm: 5px;
+  --dex-shadow-tint: #1D1815;
+  --dex-win-shadow: 0 18px 40px rgba(0, 0, 0, 0.44), 0 3px 0 #1D1815;
+  --dex-win-shadow-front: 0 22px 48px rgba(0, 0, 0, 0.54), 0 4px 0 #1D1815;
+
+  --dex-scroll-size: 8px;
+  --dex-scroll-thumb: #B8AC97;
+  --dex-scroll-track: transparent;
+
+  --dex-font: "DM Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --dex-font-display: "Space Grotesk", "DM Sans", "Segoe UI", system-ui, sans-serif;
+  --dex-font-mono: "VossMono", "IBM Plex Mono", "Cascadia Mono", Consolas, ui-monospace, monospace;
+  --dex-font-chip: "VossMono", "IBM Plex Mono", "Cascadia Mono", Consolas, ui-monospace, monospace;
+  --dex-font-hand: "DM Sans", "Segoe UI", system-ui, sans-serif;
+
+  --dex-tag-1: #E46038;
+  --dex-tag-2: #2F66C4;
+  --dex-tag-3: #2E8F63;
+  --dex-tag-4: #7E4EB3;
+  --dex-tag-5: #D4921E;
+  --dex-tag-6: #4A5E82;
+  --dex-tag-7: #1F858A;
+  --dex-tag-8: #C43B5A;
+}
+
+html[data-maker] {
+  --dex-accent: #E46038;
+  --dex-accent-2: #2F66C4;
+  --dex-accent-ink: #FFFDF9;
+}
