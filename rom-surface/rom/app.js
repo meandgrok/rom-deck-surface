@@ -1779,10 +1779,16 @@
   var MIC_DECODE_MS = 6000;    // turning the recording into WAV
   var MIC_POST_MS = 45000;     // the whole transcription (CS9 up to 20 s, then the local model)
   function micPaint() {
-    if (!micBtn) return;
-    micBtn.classList.toggle("is-rec", !!mic.rec);
-    micBtn.classList.toggle("is-busy", mic.busy);
-    micBtn.setAttribute("aria-pressed", mic.rec ? "true" : "false");
+    if (micBtn) {
+      micBtn.classList.toggle("is-rec", !!mic.rec);
+      micBtn.classList.toggle("is-busy", mic.busy);
+      micBtn.setAttribute("aria-pressed", mic.rec ? "true" : "false");
+    }
+    var wh = $("#whisper");
+    if (wh) {
+      wh.classList.toggle("is-rec", !!mic.rec);
+      wh.classList.toggle("is-busy", !!mic.busy);
+    }
   }
   function micReset() { // the button always comes back to idle, whatever happened
     if (mic.stopTimer) { clearTimeout(mic.stopTimer); mic.stopTimer = null; }
@@ -1962,7 +1968,7 @@
       }
       mic.rec = rec || { stop: function () { if (mic.stopTimer) { clearTimeout(mic.stopTimer); mic.stopTimer = null; } micFinish(null); } };
       if (!rec && !mic.proc) { mic.rec = null; say("This browser can't record here."); micReset(); return; }
-      micPaint(); say("Listening… click the mic again to stop.");
+      micPaint(); say("● Listening… press Ctrl+Shift+M to stop.");
       micLog("start", {});
     }, function (e) {
       mic.starting = false;
@@ -1970,16 +1976,24 @@
       micReset();
     });
   }
+  function toggleDictation() {
+    if (mic.busy || mic.starting) return;
+    if (mic.rec) micStop(); else micStart();
+  }
+  window.__srfToggleDictation = toggleDictation;
   if (micBtn) {
-    micBtn.addEventListener("mousedown", function (e) { e.preventDefault(); }); // keep focus where it is
-    micBtn.addEventListener("click", function () {
-      if (mic.busy || mic.starting) return;
-      if (mic.rec) micStop(); else micStart();
-    });
+    micBtn.addEventListener("mousedown", function (e) { e.preventDefault(); });
+    micBtn.addEventListener("click", toggleDictation);
     fetch("/api/dictate/ping", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) {
       if (!j || !j.ok || j.role === "off") micBtn.hidden = true;
     }).catch(function () { micBtn.hidden = true; });
   }
+  document.addEventListener("keydown", function (e) {
+    if ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && (e.key === "M" || e.key === "m")) {
+      e.preventDefault();
+      toggleDictation();
+    }
+  });
   var extBusy = false;
   function pollExt() {
     if (extBusy) return; extBusy = true; // one poll at a time; slow checks must not pile up
@@ -2207,9 +2221,40 @@
     ], e.clientX, e.clientY);
   });
   search.addEventListener("input", drawDock);
-  search.addEventListener("keydown", function (e) {
-    if (e.key === "Enter") { var ids = dockIds(); if (ids.length) { pillGo(ids[0]); search.value = ""; drawDock(); search.blur(); } }
-    else if (e.key === "Escape") { search.value = ""; drawDock(); search.blur(); }
+  var searchWrap = $("#dockSearchWrap"), searchToggle = $("#dockSearchToggle");
+  function setSearchOpen(open) {
+    if (!searchWrap) return;
+    searchWrap.classList.toggle("is-open", !!open);
+    if (searchToggle) searchToggle.setAttribute("aria-expanded", open ? "true" : "false");
+    if (search) search.tabIndex = open ? 0 : -1;
+    if (open && search) setTimeout(function () { search.focus(); }, 30);
+  }
+  if (searchToggle) {
+    searchToggle.addEventListener("click", function () {
+      var open = searchWrap && searchWrap.classList.contains("is-open");
+      if (open && !search.value.trim()) { setSearchOpen(false); }
+      else if (open) { search.focus(); }
+      else { setSearchOpen(true); }
+    });
+  }
+  if (search) {
+    search.addEventListener("blur", function () {
+      setTimeout(function () {
+        if (!search.value.trim() && document.activeElement !== searchToggle) setSearchOpen(false);
+      }, 120);
+    });
+    search.addEventListener("keydown", function (e) {
+      if (e.key === "Enter") { var ids = dockIds(); if (ids.length) { pillGo(ids[0]); search.value = ""; drawDock(); search.blur(); setSearchOpen(false); } }
+      else if (e.key === "Escape") { search.value = ""; drawDock(); search.blur(); setSearchOpen(false); }
+    });
+  }
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      var t = document.activeElement;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+      e.preventDefault();
+      setSearchOpen(true);
+    }
   });
   // hamburger = the Load menu's actions
   var burger = $("#dockBurger"), dmenu = $("#dockMenu");
@@ -2328,6 +2373,8 @@
     if (act === "settings") { paintSettings(); $("#settings").showModal(); return; }
     if (act === "skins") { paintSkins(); $("#skins").showModal(); return; }
     if (act === "store") { openStore(); return; }
+    if (act === "about") { if (window.SRF_PROFILES && window.SRF_PROFILES.openAbout) window.SRF_PROFILES.openAbout(); return; }
+    if (act === "deskstyle") { if (window.SRF_PROFILES && window.SRF_PROFILES.openStyling) window.SRF_PROFILES.openStyling(); return; }
     if (act === "reload") { location.reload(); return; }
     if (act === "rom") pickThen("rom", "Load a .rom cart", "/api/install").then(loadTiles);
     else if (act === "dev") pickThen("dev", "Point at a dev folder", "/api/link").then(loadTiles);
@@ -2558,6 +2605,31 @@
   var zg = $("#dockGather");
   if (zg) zg.addEventListener("click", function () { if (!taken) gatherHere(); });
   // clock
+  var ctrlWrap = $("#dockControlsWrap"), ctrlToggle = $("#dockControlsToggle"), ctrlTray = $("#dockControlsTray");
+  function setControlsOpen(open) {
+    if (!ctrlWrap) return;
+    ctrlWrap.classList.toggle("is-open", !!open);
+    if (ctrlToggle) ctrlToggle.setAttribute("aria-expanded", open ? "true" : "false");
+    if (ctrlTray) ctrlTray.setAttribute("aria-hidden", open ? "false" : "true");
+  }
+  if (ctrlToggle) {
+    ctrlToggle.addEventListener("click", function () {
+      setControlsOpen(!(ctrlWrap && ctrlWrap.classList.contains("is-open")));
+    });
+  }
+  document.addEventListener("pointerdown", function (e) {
+    if (ctrlWrap && ctrlWrap.classList.contains("is-open") && !ctrlWrap.contains(e.target)) setControlsOpen(false);
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && ctrlWrap && ctrlWrap.classList.contains("is-open")) setControlsOpen(false);
+  });
+  var skinToggle = $("#dockSkinToggle");
+  if (skinToggle) {
+    skinToggle.addEventListener("click", function () {
+      var cur = (activeSkin && activeSkin.code) || document.documentElement.getAttribute("data-dsc-skin") || "cc.dex";
+      useSkin(cur === "cc.dxl" ? "cc.dex" : "cc.dxl");
+    });
+  }
   var clk = $("#dockClock");
   function tick() { clk.textContent = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); }
   tick(); setInterval(tick, 15000);
@@ -3263,7 +3335,7 @@
           var b = document.createElement("i"); b.style.background = c; sw.appendChild(b);
         });
         var nm = document.createElement("span"); nm.className = "srf-skin-name";
-        nm.textContent = s.name;
+        nm.textContent = s.label || s.name;
         var cd = document.createElement("small"); cd.textContent = s.code + (s.builtin ? " · built in" : "");
         nm.appendChild(cd);
         var use = document.createElement("button"); use.type = "button";

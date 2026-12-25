@@ -1,0 +1,288 @@
+/* Orbital Obsidian (cc.dex) — Surface Shell v2
+ * Modern Spaceship OS: atmospheric horizon canvas, precision crosshair grid,
+ * frosted obsidian-glass windows with 2px luminous teal-to-brass horizon beams,
+ * unified flight-deck dock, and museum-clean spacing & optical alignment. */
+
+:root,
+:root[data-dsc-skin] {
+  --srf-desk: #06090E;
+  --srf-desk-grid: rgba(130, 178, 190, 0.048);
+  --srf-desk-grid-major: rgba(200, 165, 108, 0.095);
+  --srf-beam: linear-gradient(90deg, rgba(66,178,184,0) 0%, rgba(66,178,184,0.85) 20%, #E5C17B 50%, #F0B254 78%, rgba(240,178,84,0) 100%);
+  --srf-dock-hairline: linear-gradient(90deg, rgba(66,178,184,0.14) 0%, rgba(66,178,184,0.46) 28%, rgba(232,185,108,0.74) 50%, rgba(66,178,184,0.42) 72%, rgba(66,178,184,0.14) 100%);
+  --srf-btn-primary-bg: linear-gradient(180deg, #E4C17D 0%, #C49448 100%);
+  --srf-btn-primary-edge: rgba(250, 230, 184, 0.50);
+  --srf-btn-primary-ink: #110E09;
+  --srf-m-bg: rgba(15, 19, 27, 0.96);
+  --srf-m-edge: rgba(223, 185, 119, 0.42);
+  --srf-m-radius: 10px;
+  --srf-m-shadow: 0 26px 64px rgba(0, 0, 0, 0.80), 0 0 0 1px rgba(223, 185, 119, 0.20);
+  --srf-m-field: #070A0F;
+  --srf-m-field-edge: rgba(164, 180, 198, 0.22);
+  --srf-m-field-focus: #D6AE66;
+  --srf-m-field-ring: 0 0 0 2px rgba(214, 174, 102, 0.24), 0 0 14px rgba(66, 178, 184, 0.12);
+  --srf-m-field-radius: 8px;
+  --srf-m-card: rgba(22, 27, 36, 0.90);
+  --srf-m-card-edge: rgba(164, 180, 198, 0.16);
+  --srf-m-card-radius: 8px;
+  --srf-m-foot: rgba(11, 15, 22, 0.96);
+  --srf-m-foot-edge: rgba(180, 198, 214, 0.12);
+  --srf-m-foot-ink: #A5ACB6;
+  --srf-m-foot-hover: rgba(228, 193, 125, 0.12);
+  --srf-m-foot-hover-ink: #EFECE4;
+  --srf-p-bg: rgba(24, 30, 41, 0.90);
+  --srf-p-ink: #EFECE4;
+  --srf-p-edge: rgba(164, 180, 198, 0.18);
+  --srf-p-radius: 7px;
+  --srf-p-rest: 0.86;
+  --srf-p-open: rgba(28, 35, 48, 0.95);
+  --srf-p-open-edge: rgba(164, 180, 198, 0.28);
+  --srf-p-code-bg: rgba(10, 14, 21, 0.72);
+  --srf-p-code-ink: #A5ACB6;
+  --srf-p-open-code-bg: rgba(43, 143, 150, 0.22);
+  --srf-p-open-code-ink: #85DFE4;
+  --srf-p-on: linear-gradient(180deg, #E4C17D 0%, #C49448 100%);
+  --srf-p-on-edge: rgba(250, 230, 184, 0.55);
+  --srf-p-on-ink: #120F0A;
+  --srf-p-on-shadow: 0 4px 16px rgba(228, 193, 125, 0.22);
+  --srf-p-on-code-bg: rgba(17, 14, 9, 0.20);
+  --srf-p-on-mark: transparent;
+  --srf-ds-bg: #070A0F;
+  --srf-ds-ink: #F5F2EB;
+  --srf-ds-mute: #8B93A0;
+  --srf-ds-edge: rgba(164, 180, 198, 0.22);
+  --srf-ds-radius: 8px;
+  --srf-cab-bar: #121721;
+  --srf-cab-bar-ink: #EFECE4;
+  --srf-cab-bar-edge: rgba(180, 198, 214, 0.14);
+  --srf-cab-chip: linear-gradient(180deg, #E4C17D 0%, #C49448 100%);
+  --srf-cab-chip-ink: #110E09;
+  --srf-cab-on: #E4C17D;
+  --srf-cab-tab: linear-gradient(180deg, #E4C17D 0%, #C49448 100%);
+  --srf-cab-tab-ink: #110E09;
+  --srf-cab-tab-r: 7px;
+  --srf-cab-tab-shadow: -4px 0 18px rgba(0, 0, 0, 0.45);
+}
+
+/* ---- Orbital Obsidian Canvas: atmospheric horizon + precision + crosshair grid ---- */
+.srf-viewport {
+  background-color: #06090E;
+}
+.srf-viewport::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-image:
+    radial-gradient(ellipse 72% 24% at 50% 99%, rgba(235, 172, 82, 0.17) 0%, rgba(200, 145, 70, 0.06) 42%, transparent 74%),
+    radial-gradient(ellipse 92% 38% at 50% 94%, rgba(42, 152, 160, 0.15) 0%, rgba(22, 74, 88, 0.06) 48%, transparent 78%),
+    radial-gradient(ellipse 85% 42% at 50% 0%, rgba(30, 72, 92, 0.15) 0%, transparent 65%),
+    url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22128%22%20height%3D%22128%22%20viewBox%3D%220%200%20128%20128%22%3E%3Cpath%20d%3D%22M0%204V0H4M128%204V0H124M0%20124V128H4M128%20124V128H124%22%20stroke%3D%22rgba(223%2C185%2C119%2C0.34)%22%20stroke-width%3D%221%22%20fill%3D%22none%22%2F%3E%3C%2Fsvg%3E"),
+    linear-gradient(180deg, rgba(6, 9, 14, 0.35) 0%, rgba(10, 16, 24, 0.20) 62%, rgba(13, 22, 30, 0.35) 100%);
+  background-repeat: no-repeat, no-repeat, no-repeat, repeat, no-repeat;
+  background-size: 100% 100%, 100% 100%, 100% 100%, 128px 128px, 100% 100%;
+}
+.srf-world {
+  z-index: 1;
+}
+
+/* ---- Frosted Obsidian Windows + 2px Luminous Active Horizon Beam ---- */
+.srf-win {
+  border-radius: 8px;
+  background: rgba(15, 19, 26, 0.94);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(156, 178, 196, 0.18);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.64), inset 0 1px 0 rgba(235, 245, 255, 0.07);
+}
+.srf-win.is-front {
+  border-color: rgba(223, 185, 119, 0.62);
+  box-shadow: 0 26px 64px rgba(0, 0, 0, 0.78), 0 0 0 1px rgba(223, 185, 119, 0.22), 0 0 36px rgba(66, 178, 184, 0.10), 0 0 24px rgba(223, 185, 119, 0.12);
+}
+.srf-win.is-front::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--srf-beam);
+  pointer-events: none;
+  z-index: 25;
+}
+
+/* ---- Native Mira DSC Grok Window ---- */
+.srf-grok-win {
+  background: rgba(15, 19, 26, 0.95);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-color: rgba(156, 178, 196, 0.22);
+}
+.srf-grok-win.is-front {
+  border-color: rgba(223, 185, 119, 0.62);
+}
+.srf-grok-bar {
+  background: linear-gradient(180deg, rgba(28, 34, 45, 0.97) 0%, rgba(20, 24, 33, 0.97) 100%);
+  border-bottom: 1px solid rgba(180, 198, 214, 0.12);
+}
+.srf-grok-win.is-front .srf-grok-bar {
+  background: linear-gradient(180deg, rgba(35, 36, 36, 0.97) 0%, rgba(22, 25, 32, 0.97) 100%);
+}
+.srf-grok-chip {
+  background: linear-gradient(180deg, #35A6AE 0%, #247B82 100%);
+  color: #FFFDF8;
+  border: 1px solid rgba(133, 223, 228, 0.35);
+}
+.srf-grok-ctrl {
+  background: rgba(255, 250, 240, 0.04);
+  border: 1px solid rgba(180, 196, 212, 0.16);
+  color: #9BA4B0;
+}
+.srf-grok-ctrl:hover {
+  background: rgba(228, 193, 125, 0.14);
+  border-color: rgba(228, 193, 125, 0.42);
+  color: #EFECE4;
+}
+.srf-grok-ctrl.is-close {
+  color: #DC9682;
+}
+.srf-grok-ctrl.is-close:hover {
+  background: #B84C42;
+  border-color: rgba(255, 210, 200, 0.35);
+  color: #FFFDF8;
+}
+.srf-grok-body {
+  background: transparent;
+}
+.srf-grok-input {
+  background: #070A0F;
+  border-color: rgba(164, 180, 198, 0.22);
+  color: #F5F2EB;
+}
+.srf-grok-input:focus {
+  outline: none;
+  border-color: #D6AE66;
+  box-shadow: 0 0 0 2px rgba(214, 174, 102, 0.24), 0 0 14px rgba(66, 178, 184, 0.12);
+}
+.srf-grok-send {
+  background: var(--srf-btn-primary-bg);
+  border: 1px solid var(--srf-btn-primary-edge);
+  color: var(--srf-btn-primary-ink);
+}
+.srf-grok-card {
+  background: rgba(22, 27, 36, 0.88);
+  border-color: rgba(164, 180, 198, 0.16);
+}
+.srf-grok-card:hover:not(:disabled) {
+  background: rgba(30, 37, 49, 0.96);
+  border-color: rgba(223, 185, 119, 0.50);
+}
+
+/* ---- Unified Flight-Deck Bottom Dock ---- */
+.srf-dock {
+  background: linear-gradient(180deg, rgba(18, 23, 31, 0.95) 0%, rgba(10, 13, 19, 0.98) 100%);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-top: 1px solid rgba(156, 178, 196, 0.14);
+}
+.srf-dock::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: var(--srf-dock-hairline);
+  pointer-events: none;
+}
+.srf-dock-grok.is-on {
+  background: rgba(56, 168, 176, 0.22);
+  border-color: rgba(82, 196, 203, 0.65);
+  color: #7AE2E8;
+  filter: none;
+}
+.srf-dock-clock {
+  color: #E4C17D;
+}
+.srf-dock-controls-tray {
+  background: rgba(14, 19, 27, 0.92);
+  border-color: rgba(164, 180, 198, 0.20);
+}
+.srf-dock-right input[type="range"] {
+  accent-color: #E4C17D;
+}
+
+/* ---- Start Menu (.bm) + Modals (.srf-ask, .srf-store) ---- */
+.bm {
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+.bm::before,
+.srf-ask::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--srf-beam);
+  pointer-events: none;
+  z-index: 5;
+}
+.srf-ask {
+  position: relative;
+  background: rgba(15, 19, 27, 0.97);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(223, 185, 119, 0.44);
+  border-radius: 10px;
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.80), 0 0 0 1px rgba(223, 185, 119, 0.16);
+}
+.srf-ask-title {
+  color: #EFECE4;
+  font-family: var(--dex-font);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+.srf-keep {
+  background: var(--srf-btn-primary-bg);
+  border: 1px solid var(--srf-btn-primary-edge);
+  color: var(--srf-btn-primary-ink);
+  font-weight: 600;
+}
+.srf-ghost {
+  background: rgba(28, 34, 44, 0.92);
+  border: 1px solid rgba(176, 194, 212, 0.20);
+  color: #E3E6EB;
+}
+.srf-ghost:hover {
+  border-color: rgba(228, 193, 125, 0.55);
+  color: #E4C17D;
+}
+.srf-store-card {
+  background: rgba(22, 27, 36, 0.86);
+  border-color: rgba(164, 180, 198, 0.16);
+}
+.srf-store-log {
+  border-left-color: #42B2B8;
+}
+.srf-store-badge {
+  background: rgba(43, 143, 150, 0.14);
+  border-color: rgba(74, 186, 194, 0.34);
+  color: #85DFE4;
+}
+
+/* ---- View Pins ---- */
+.srf-pin-add,
+.srf-pin {
+  background: rgba(18, 23, 31, 0.90);
+  border: 1px solid rgba(164, 180, 198, 0.22);
+  color: #EFECE4;
+  backdrop-filter: blur(10px);
+}
+.srf-pin-add:hover,
+.srf-pin:hover {
+  border-color: rgba(228, 193, 125, 0.55);
+  color: #E4C17D;
+}

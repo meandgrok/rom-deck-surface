@@ -8,35 +8,35 @@
 
   /* wrapper / caption (Deck Host) */
   --dex-cap-h: 36px;
-  --dex-cap-bg: #0a0c12;
+  --dex-cap-bg: #141821;
   --dex-cap-ink: #d8dee8;
   --dex-cap-rule: rgba(120, 140, 200, 0.35);
   --dex-cap-gem: linear-gradient(135deg, #6a8cff, #a070ff);
   --dex-cap-close: #c42b1c;
-  --dex-panel: #12151e;
-  --dex-panel-hi: #1c2030;
+  --dex-panel: #0F131A;
+  --dex-panel-hi: #181E29;
   --dex-hover: rgba(106, 140, 255, 0.18);
 
   /* desk surface — dark twin of the cream prototype */
   --dex-strip: #0a0c12;
   --dex-strip-ink: #d8dee8;
   --dex-strip-rule: rgba(120, 140, 200, 0.35);
-  --dex-paper: #12151e;
+  --dex-paper: #06090E;
   --dex-paper-deep: #1a1e2a;
   --dex-grid: rgba(106, 140, 255, 0.08);
   --dex-grid-major: rgba(106, 140, 255, 0.16);
-  --dex-ink: #e4e8f0;
-  --dex-mute: #8b93a7;
-  --dex-accent: #6a8cff;
-  --dex-accent-hi: #a070ff;
-  --dex-accent-lo: #4a6ad4;
+  --dex-ink: #EFECE4;
+  --dex-mute: #A5ACB6;
+  --dex-accent: #E4C17D;
+  --dex-accent-hi: #F0D297;
+  --dex-accent-lo: #A57834;
   --dex-warm: #6bbf7a;
   --dex-radius: 10px;
   --dex-strip-h: 40px;
   --dex-font: "Segoe UI", system-ui, sans-serif;
   --dex-font-chip: "Special Elite", "Courier New", monospace;
   --dex-win-shadow: 0 10px 34px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.35);
-  --dex-chip-ink: #0a0c12;
+  --dex-chip-ink: #110E09;
 
   /* scrollbars - default pack, matches the wrapper */
   --dex-scroll-size: 8px;
@@ -1300,4 +1300,537 @@ html.srf-veiling.srf-veil-out::after { animation: srf-veil-out .3s ease-in both;
   min-height: 18px;
   font: 12px/1.35 var(--dsc-font-mono);
   color: var(--dsc-ink-muted);
+}
+
+
+/* ============================================================================
+ * SURFACE CORE V2 — POSH FLIGHT-DECK DOCK, START MENU & OPTICAL ALIGNMENT
+ * Consistent spacing, pixel-clean centering on every control, tiny Voss icons
+ * in Start Menu, expandable search, expandable right-side Control Panel, and
+ * keyboard-driven dictation indicator.
+ * ============================================================================ */
+
+/* Unified dock: exact vertical centering, generous breathing room */
+.srf-dock {
+  flex: 0 0 54px;
+  height: 54px;
+  padding: 0 16px;
+  gap: 10px;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+}
+.srf-dock-left,
+.srf-dock-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.srf-dock-pills {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+/* Shared 32x32 icon-button geometry: dead-center optical alignment */
+.srf-dock-burger,
+.srf-dock-grok,
+.srf-dock-iconbtn {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--dsc-ink-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  cursor: pointer;
+  flex: 0 0 auto;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease, transform 120ms ease;
+}
+.srf-dock-grok {
+  opacity: 0.84;
+}
+.srf-dock-grok:hover,
+.srf-dock-iconbtn:hover,
+.srf-dock-burger:hover {
+  background: var(--dsc-hover);
+  border-color: var(--dsc-border-soft);
+  color: var(--dsc-ink);
+  opacity: 1;
+}
+.srf-dock-grok svg,
+.srf-dock-iconbtn svg {
+  width: 17px;
+  height: 17px;
+  display: block;
+  flex-shrink: 0;
+}
+
+/* Start button carrying Lilah's Direction A Horizon Tile icon */
+.srf-dock-burger {
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  border-color: var(--dsc-border-soft);
+  background: var(--dsc-surface-hi);
+}
+.srf-dock-burger[aria-expanded="true"] {
+  border-color: var(--dsc-accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--dsc-accent) 24%, transparent);
+}
+.srf-start-ico {
+  width: 24px;
+  height: 24px;
+  border-radius: 5px;
+  display: block;
+  object-fit: cover;
+}
+.srf-start-dot {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--dsc-accent);
+  box-shadow: 0 0 0 2px var(--dsc-surface);
+}
+.srf-start-dot[hidden] { display: none; }
+
+/* Expandable "Find a rom" search: magnifying glass only until clicked */
+.srf-dock-search-wrap {
+  display: inline-flex;
+  align-items: center;
+  height: 34px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  overflow: hidden;
+  transition: background 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+.srf-dock-search-wrap.is-open {
+  background: var(--srf-ds-bg);
+  border-color: var(--srf-ds-edge);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--dsc-accent) 20%, transparent);
+}
+.srf-dock-search-wrap.is-open .srf-dock-search-btn {
+  border-color: transparent;
+  background: transparent;
+  color: var(--dsc-accent);
+}
+.srf-dock-search-input {
+  width: 0;
+  opacity: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--srf-ds-ink);
+  font: 13px/1.2 var(--dsc-font);
+  pointer-events: none;
+  transition: width 200ms cubic-bezier(0.22, 1, 0.36, 1), opacity 150ms ease, padding 180ms ease;
+}
+.srf-dock-search-input::placeholder {
+  color: var(--dsc-placeholder);
+  opacity: 1;
+}
+.srf-dock-search-wrap.is-open .srf-dock-search-input {
+  width: 196px;
+  opacity: 1;
+  padding: 0 12px 0 2px;
+  pointer-events: auto;
+}
+
+/* Taskbar pills: consistent height & crisp centered alignment */
+.srf-pill {
+  height: 32px;
+  display: inline-flex;
+  align-items: stretch;
+  line-height: 1;
+  border-radius: var(--srf-p-radius);
+}
+.srf-pill-code {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 8px;
+  font: 700 10.5px/1 var(--dsc-font-mono);
+  letter-spacing: 0.06em;
+}
+.srf-pill-name {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 11px 0 8px;
+  font: 500 12.5px/1 var(--dsc-font);
+}
+.srf-pill.is-focus::after {
+  display: none;
+}
+
+/* Expandable right-side Control Panel: collapsed to toggle + clock by default */
+.srf-dock-controls-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  height: 34px;
+}
+.srf-dock-controls-tray {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  max-width: 0;
+  opacity: 0;
+  padding: 0;
+  margin: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  overflow: hidden;
+  pointer-events: none;
+  white-space: nowrap;
+  transition: max-width 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms ease, padding 200ms ease, margin 200ms ease, border-color 180ms ease;
+}
+.srf-dock-controls-wrap.is-open .srf-dock-controls-tray {
+  max-width: 410px;
+  opacity: 1;
+  padding: 0 10px;
+  margin-right: 6px;
+  border-color: var(--dsc-border-soft);
+  pointer-events: auto;
+}
+.srf-dock-controls-wrap.is-open .srf-dock-ctrl-toggle {
+  background: var(--dsc-hover);
+  border-color: var(--dsc-accent);
+  color: var(--dsc-accent);
+}
+.srf-dock-controls-tray input[type="range"] {
+  width: 96px;
+  height: 18px;
+  margin: 0 2px;
+  cursor: pointer;
+}
+.srf-dock-zbtn {
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  padding: 0;
+  font: 600 14px/1 var(--dsc-font);
+  color: var(--dsc-ink-muted);
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+.srf-dock-zbtn:hover {
+  background: var(--dsc-hover);
+  border-color: var(--dsc-border-soft);
+  color: var(--dsc-ink);
+}
+.srf-dock-pct {
+  height: 26px;
+  min-width: 44px;
+  padding: 0 6px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font: 600 11.5px/1 var(--dsc-font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--dsc-ink);
+}
+.srf-dock-pct:hover {
+  background: var(--dsc-hover);
+  color: var(--dsc-accent);
+}
+.srf-dock-sep {
+  width: 1px;
+  height: 16px;
+  background: var(--dsc-border-soft);
+  margin: 0 2px;
+  flex: 0 0 1px;
+}
+.srf-dock-clock {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  height: 34px;
+  min-width: 72px;
+  padding: 0 4px 0 6px;
+  font: 600 12px/1 var(--dsc-font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+/* Start Menu (.bm): posh spacing, top system strip, tiny Voss icons, 6-action footer */
+.bm {
+  bottom: 60px;
+  left: 0;
+  width: 736px;
+  padding: 14px 16px 0;
+}
+.bm-sys {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--srf-m-sep);
+}
+.bm-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 10px 0 7px;
+  border-radius: 7px;
+  border: 1px solid var(--dsc-border-soft);
+  background: var(--dsc-surface-hi);
+  color: var(--srf-m-ink);
+  font: 600 12px/1 var(--dsc-font-mono);
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+.bm-brand:hover {
+  border-color: var(--dsc-accent);
+  background: var(--dsc-hover);
+}
+.bm-brand img {
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+  display: block;
+}
+.bm-brand-chev {
+  width: 13px;
+  height: 13px;
+  opacity: 0.7;
+  display: block;
+}
+.bm-sys-acts {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.bm-sys-btn {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 1px solid var(--dsc-border-soft);
+  background: transparent;
+  color: var(--srf-m-mute);
+  font: 500 11.5px/1 var(--dsc-font);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: border-color 140ms ease, color 140ms ease, background 140ms ease;
+}
+.bm-sys-btn:hover {
+  border-color: var(--dsc-accent);
+  color: var(--srf-m-ink);
+  background: var(--dsc-hover);
+}
+.bm-search {
+  height: 38px;
+  padding: 0 14px;
+  gap: 10px;
+}
+.bm-search input::placeholder {
+  color: var(--dsc-placeholder);
+  opacity: 1;
+}
+.bm-body {
+  gap: 16px;
+  margin-top: 14px;
+}
+.bm-recent .bm-grid {
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+.bm-tile {
+  min-height: 98px;
+  padding: 12px;
+  gap: 8px;
+}
+.bm-all {
+  flex: 0 0 256px;
+  padding-left: 16px;
+}
+.bm-row {
+  padding: 6px 8px;
+  gap: 9px;
+}
+
+/* Tiny crisp Voss cartridge label icons in Start Menu (RECENT & ALL ROMS) */
+.bm-row .bm-cart-art {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  border: 1px solid color-mix(in srgb, var(--dsc-border) 85%, transparent);
+  overflow: hidden;
+  background: #FDFBF5;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
+}
+.bm-tile .bm-cart-art {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  border-radius: 5px;
+  border: 1px solid color-mix(in srgb, var(--dsc-border) 90%, transparent);
+  overflow: hidden;
+  background: #FDFBF5;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.24);
+}
+.bm-row .bm-cart-art svg,
+.bm-tile .bm-cart-art svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.bm-row:has(> .bm-cart-art) .bm-ico,
+.bm-tile:has(> .bm-cart-art) .bm-ico {
+  display: none;
+}
+
+/* Start Menu footer: 6 evenly spaced actions with Store badge */
+.bm-foot {
+  margin: 0 -16px;
+  padding: 10px 12px;
+  gap: 6px;
+}
+.bm-foot button {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 8px 6px;
+  border-radius: 8px;
+  line-height: 1;
+  transition: background 140ms ease, color 140ms ease;
+}
+.bm-foot button .srf-dock-badge {
+  position: absolute;
+  top: 3px;
+  right: calc(50% - 22px);
+}
+
+/* Dictation live whisper indicator + Settings kbd styling */
+.srf-whisper.is-rec {
+  border-color: #D85A4F;
+  color: #FFE5E2;
+  background: rgba(150, 38, 32, 0.94);
+  box-shadow: 0 8px 24px rgba(180, 48, 40, 0.38);
+}
+.srf-whisper.is-busy {
+  border-color: var(--dsc-accent);
+}
+.srf-set-hint {
+  cursor: default;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--dsc-border-soft);
+  background: var(--dsc-well);
+}
+.srf-set-hint kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--dsc-border);
+  background: var(--dsc-surface-hi);
+  color: var(--dsc-ink);
+  font: 600 11px/1.3 var(--dsc-font-mono);
+}
+
+/* Posh spacing & optical centering for Grok window + Modals */
+.srf-grok-bar {
+  height: 36px;
+  flex: 0 0 36px;
+  padding: 0 10px 0 12px;
+}
+.srf-grok-ctrl {
+  width: 24px;
+  height: 22px;
+  border-radius: 5px;
+  font: 600 13px/1 var(--dsc-font);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+.srf-grok-body {
+  padding: 18px 20px;
+  gap: 14px;
+}
+.srf-grok-input {
+  height: 40px;
+  padding: 0 14px;
+}
+.srf-grok-send {
+  height: 40px;
+  padding: 0 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.srf-grok-card {
+  padding: 13px 14px;
+  gap: 5px;
+}
+.srf-ask {
+  padding: 20px 22px;
+}
+.srf-ask .srf-ghost,
+.srf-ask .srf-keep {
+  height: 34px;
+  padding: 0 16px;
+  border-radius: 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  cursor: pointer;
+}
+.srf-store {
+  width: min(636px, 92vw);
+}
+.srf-store-card {
+  padding: 13px 15px;
+  gap: 8px;
+}
+.srf-store-actions button {
+  height: 30px;
+  padding: 0 14px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
 }

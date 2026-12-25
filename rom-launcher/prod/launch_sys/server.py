@@ -1323,6 +1323,7 @@ def skin_list() -> list[dict[str, Any]]:
             out.append({
                 "code": man["code"],
                 "name": man["name"],
+                "label": str(man.get("label") or man["name"]),
                 "scheme": str(man.get("scheme") or "dark"),
                 "preview": [str(c) for c in (man.get("preview") or [])][:8],
                 "builtin": builtin,

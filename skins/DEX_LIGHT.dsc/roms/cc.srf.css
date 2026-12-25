@@ -1,0 +1,285 @@
+/* Solar Alabaster (cc.dxl) — Surface Shell v2
+ * Modern Spaceship OS (Cupola Daylight): sunlit aerospace-ceramic canvas,
+ * pearl-gold horizon sheen, bronze crosshair ticks, frosted ceramic glass,
+ * brushed-bronze active horizon beams, and smoked-obsidian contrast anchors. */
+
+:root,
+:root[data-dsc-skin] {
+  --srf-desk: #ECEEF0;
+  --srf-desk-grid: rgba(90, 102, 116, 0.075);
+  --srf-desk-grid-major: rgba(148, 128, 96, 0.16);
+  --srf-beam: linear-gradient(90deg, rgba(35,124,130,0) 0%, rgba(35,124,130,0.55) 22%, #B5843A 50%, #C79649 78%, rgba(199,150,73,0) 100%);
+  --srf-dock-hairline: linear-gradient(90deg, rgba(35,124,130,0.14) 0%, rgba(35,124,130,0.42) 28%, rgba(181,132,58,0.72) 50%, rgba(35,124,130,0.38) 72%, rgba(35,124,130,0.14) 100%);
+  --srf-btn-primary-bg: linear-gradient(180deg, #C79649 0%, #A6762E 100%);
+  --srf-btn-primary-edge: #926624;
+  --srf-btn-primary-ink: #FFFDF8;
+  --srf-m-bg: rgba(251, 249, 245, 0.97);
+  --srf-m-edge: #C4B497;
+  --srf-m-radius: 10px;
+  --srf-m-shadow: 0 22px 54px rgba(30, 26, 18, 0.20), 0 0 0 1px rgba(196, 180, 151, 0.55);
+  --srf-m-field: #FFFFFF;
+  --srf-m-field-edge: #C4B9A5;
+  --srf-m-field-focus: #B5843A;
+  --srf-m-field-ring: 0 0 0 2px rgba(181, 132, 58, 0.22);
+  --srf-m-field-radius: 8px;
+  --srf-m-card: #F6F3EC;
+  --srf-m-card-edge: #DCD3C3;
+  --srf-m-card-radius: 8px;
+  --srf-m-foot: #EFECE5;
+  --srf-m-foot-edge: #DCD3C3;
+  --srf-m-foot-ink: #555B65;
+  --srf-m-foot-hover: rgba(181, 132, 58, 0.12);
+  --srf-m-foot-hover-ink: #16191F;
+  --srf-p-bg: rgba(251, 249, 245, 0.92);
+  --srf-p-ink: #1E222A;
+  --srf-p-edge: #CEC3B0;
+  --srf-p-radius: 7px;
+  --srf-p-rest: 0.92;
+  --srf-p-open: #FFFFFF;
+  --srf-p-open-edge: #C4B497;
+  --srf-p-code-bg: #ECE7DE;
+  --srf-p-code-ink: #4F545E;
+  --srf-p-open-code-bg: rgba(35, 124, 130, 0.13);
+  --srf-p-open-code-ink: #1B686E;
+  --srf-p-on: linear-gradient(180deg, #22262E 0%, #15181E 100%);
+  --srf-p-on-edge: #B88B41;
+  --srf-p-on-ink: #F5EFE4;
+  --srf-p-on-shadow: 0 4px 14px rgba(22, 25, 31, 0.22);
+  --srf-p-on-code-bg: rgba(184, 139, 65, 0.24);
+  --srf-p-on-mark: transparent;
+  --srf-ds-bg: #FFFFFF;
+  --srf-ds-ink: #16191F;
+  --srf-ds-mute: #6B707A;
+  --srf-ds-edge: #C4B9A5;
+  --srf-ds-radius: 8px;
+  --srf-cab-bar: #EFECE5;
+  --srf-cab-bar-ink: #16191F;
+  --srf-cab-bar-edge: #D6CCBA;
+  --srf-cab-chip: linear-gradient(180deg, #22262E 0%, #15181E 100%);
+  --srf-cab-chip-ink: #E8C98A;
+  --srf-cab-on: #B5843A;
+  --srf-cab-tab: linear-gradient(180deg, #22262E 0%, #15181E 100%);
+  --srf-cab-tab-ink: #E8C98A;
+  --srf-cab-tab-r: 7px;
+  --srf-cab-tab-shadow: -3px 0 14px rgba(22, 25, 31, 0.20);
+}
+
+/* ---- Solar Alabaster Canvas: sunlit ceramic + pearl-gold horizon + bronze + crosshairs ---- */
+.srf-viewport {
+  background-color: #ECEEF0;
+}
+.srf-viewport::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-image:
+    radial-gradient(ellipse 74% 24% at 50% 99%, rgba(212, 162, 82, 0.18) 0%, rgba(196, 148, 72, 0.06) 44%, transparent 74%),
+    radial-gradient(ellipse 92% 38% at 50% 93%, rgba(56, 150, 158, 0.09) 0%, transparent 74%),
+    radial-gradient(ellipse 85% 42% at 50% 0%, rgba(255, 255, 255, 0.72) 0%, transparent 65%),
+    url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22128%22%20height%3D%22128%22%20viewBox%3D%220%200%20128%20128%22%3E%3Cpath%20d%3D%22M0%204V0H4M128%204V0H124M0%20124V128H4M128%20124V128H124%22%20stroke%3D%22rgba(176%2C130%2C58%2C0.44)%22%20stroke-width%3D%221%22%20fill%3D%22none%22%2F%3E%3C%2Fsvg%3E"),
+    linear-gradient(180deg, rgba(236, 238, 240, 0.42) 0%, rgba(241, 239, 234, 0.24) 55%, rgba(242, 236, 224, 0.46) 100%);
+  background-repeat: no-repeat, no-repeat, no-repeat, repeat, no-repeat;
+  background-size: 100% 100%, 100% 100%, 100% 100%, 128px 128px, 100% 100%;
+}
+.srf-world {
+  z-index: 1;
+}
+
+/* ---- Frosted Ceramic Windows + 2px Brushed-Bronze Active Horizon Beam ---- */
+.srf-win {
+  border-radius: 8px;
+  background: rgba(251, 249, 245, 0.95);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid #CFC5B4;
+  box-shadow: 0 12px 32px rgba(30, 26, 18, 0.11), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+.srf-win.is-front {
+  border-color: #B5843A;
+  box-shadow: 0 20px 50px rgba(30, 26, 18, 0.18), 0 0 0 1px rgba(181, 132, 58, 0.26), 0 0 24px rgba(181, 132, 58, 0.10);
+}
+.srf-win.is-front::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--srf-beam);
+  pointer-events: none;
+  z-index: 25;
+}
+
+/* ---- Native Mira DSC Grok Window ---- */
+.srf-grok-win {
+  background: rgba(251, 249, 245, 0.96);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-color: #CFC5B4;
+}
+.srf-grok-win.is-front {
+  border-color: #B5843A;
+}
+.srf-grok-bar {
+  background: linear-gradient(180deg, rgba(244, 240, 233, 0.97) 0%, rgba(236, 231, 222, 0.97) 100%);
+  border-bottom: 1px solid #DCD3C3;
+}
+.srf-grok-chip {
+  background: linear-gradient(180deg, #278B92 0%, #1D6E74 100%);
+  color: #FFFDF8;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+}
+.srf-grok-ctrl {
+  background: rgba(22, 25, 31, 0.04);
+  border: 1px solid #CEC4B2;
+  color: #4F545E;
+}
+.srf-grok-ctrl:hover {
+  background: rgba(181, 132, 58, 0.12);
+  border-color: #B5843A;
+  color: #16191F;
+}
+.srf-grok-ctrl.is-close {
+  color: #A2493E;
+}
+.srf-grok-ctrl.is-close:hover {
+  background: #B04A3F;
+  border-color: transparent;
+  color: #FFFDF8;
+}
+.srf-grok-body {
+  background: transparent;
+}
+.srf-grok-input {
+  background: #FFFFFF;
+  border-color: #C4B9A5;
+  color: #16191F;
+}
+.srf-grok-input:focus {
+  outline: none;
+  border-color: #B5843A;
+  box-shadow: 0 0 0 2px rgba(181, 132, 58, 0.22);
+}
+.srf-grok-send {
+  background: var(--srf-btn-primary-bg);
+  border: 1px solid var(--srf-btn-primary-edge);
+  color: var(--srf-btn-primary-ink);
+}
+.srf-grok-card {
+  background: #F4F0E8;
+  border-color: #DCD3C3;
+}
+.srf-grok-card:hover:not(:disabled) {
+  background: #FFFFFF;
+  border-color: #B5843A;
+}
+
+/* ---- Unified Flight-Deck Bottom Dock ---- */
+.srf-dock {
+  background: linear-gradient(180deg, rgba(246, 243, 237, 0.96) 0%, rgba(235, 230, 220, 0.98) 100%);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-top: 1px solid #CEC3B0;
+}
+.srf-dock::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: var(--srf-dock-hairline);
+  pointer-events: none;
+}
+.srf-dock-grok.is-on {
+  background: rgba(35, 124, 130, 0.14);
+  border-color: #237C82;
+  color: #1B686E;
+  filter: none;
+}
+.srf-dock-clock {
+  color: #1E222A;
+}
+.srf-dock-controls-tray {
+  background: rgba(251, 249, 245, 0.96);
+  border-color: #C4B9A5;
+}
+.srf-dock-right input[type="range"] {
+  accent-color: #B5843A;
+}
+
+/* ---- Start Menu (.bm) + Modals (.srf-ask, .srf-store) ---- */
+.bm {
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+.bm::before,
+.srf-ask::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--srf-beam);
+  pointer-events: none;
+  z-index: 5;
+}
+.srf-ask {
+  position: relative;
+  background: rgba(251, 249, 245, 0.98);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid #C4B497;
+  border-radius: 10px;
+  box-shadow: 0 24px 60px rgba(30, 26, 18, 0.22);
+}
+.srf-ask-title {
+  color: #16191F;
+  font-family: var(--dex-font);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+.srf-keep {
+  background: var(--srf-btn-primary-bg);
+  border: 1px solid var(--srf-btn-primary-edge);
+  color: var(--srf-btn-primary-ink);
+  font-weight: 600;
+}
+.srf-ghost {
+  background: #F3EFE7;
+  border: 1px solid #CEC3B0;
+  color: #23272F;
+}
+.srf-ghost:hover {
+  border-color: #B5843A;
+  color: #926624;
+}
+.srf-store-card {
+  background: #F5F1E9;
+  border-color: #DCD3C3;
+}
+.srf-store-log {
+  border-left-color: #237C82;
+}
+.srf-store-badge {
+  background: rgba(35, 124, 130, 0.10);
+  border-color: rgba(35, 124, 130, 0.30);
+  color: #1D696E;
+}
+
+/* ---- View Pins ---- */
+.srf-pin-add,
+.srf-pin {
+  background: rgba(251, 249, 245, 0.95);
+  border: 1px solid #C4B9A5;
+  color: #1E222A;
+  box-shadow: 0 2px 8px rgba(30, 26, 18, 0.08);
+}
+.srf-pin-add:hover,
+.srf-pin:hover {
+  border-color: #B5843A;
+  color: #926624;
+}

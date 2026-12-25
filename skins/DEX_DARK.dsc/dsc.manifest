@@ -1,14 +1,15 @@
 {
   "code": "cc.dex",
   "name": "DEX_DARK",
-  "version": 1,
+  "label": "Orbital Obsidian",
+  "version": 2,
   "scheme": "dark",
   "builtin": true,
   "preview": [
-    "#0a0c12",
-    "#12151e",
-    "#6a8cff",
-    "#a070ff",
-    "#e4e8f0"
+    "#06090E",
+    "#0F131A",
+    "#2B8F96",
+    "#E4C17D",
+    "#EFECE4"
   ]
 }

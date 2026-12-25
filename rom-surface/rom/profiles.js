@@ -2,7 +2,8 @@
    Mindsets are profiles under one owner login: switching never asks for a password. */
 (function () {
   "use strict";
-  var chip = document.getElementById("osChip");
+  var chip = document.getElementById("osChip") || document.getElementById("bmMindsetBtn");
+  var chipLabel = document.getElementById("bmBrandLabel") || chip;
   if (!chip) return;
   var cfg = null, menu = null, dlg = null;
   chip.classList.add("srf-chip-menu"); chip.setAttribute("aria-expanded", "false");
@@ -25,7 +26,7 @@
 
   function label() {
     var base = (cfg && cfg.os_label) || "IOX OS";
-    chip.textContent = cfg && (cfg.accounts || cfg.mindsets) ? base + " \u00b7 " + (cfg.display || cfg.profile) : base;
+    chipLabel.textContent = cfg && (cfg.accounts || cfg.mindsets) ? base + " \u00b7 " + (cfg.display || cfg.profile) : base;
     chip.title = cfg && (cfg.accounts || cfg.mindsets) ? (cfg.role === "owner" ? "mindset: " + (cfg.display || cfg.profile) : "signed in as " + (cfg.account_display || cfg.account)) : "";
     chip.classList.add("srf-chip-menu");
   }
@@ -249,6 +250,11 @@
     var first = menu.querySelector("button"); if (first) first.focus();
   }
 
+  window.SRF_PROFILES = {
+    openAbout: openAbout,
+    openStyling: function () { if (stylingOn()) openStyling(); },
+    openDesks: openDesks
+  };
   chip.addEventListener("click", function () { showMenu(); });
   chip.addEventListener("contextmenu", function (e) { e.preventDefault(); if (!menu) showMenu(); }); // not the browser's own menu
   chip.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " " || e.key === "ArrowDown") { e.preventDefault(); showMenu(true); } });
