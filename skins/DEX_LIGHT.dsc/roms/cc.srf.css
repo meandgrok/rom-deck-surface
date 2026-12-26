@@ -283,3 +283,16 @@
   border-color: #B5843A;
   color: #926624;
 }
+
+/* Dock utility buttons trimmed to the taskbar chip height (32px); only Start (#dockBurger, 36px) stands taller. */
+#dockGrok,
+#dockFind,
+#dockSearchToggle,
+#dockControlsToggle {
+  width: 32px;
+  height: 32px;
+  border-radius: 7px;
+}
+#dockSearchWrap {
+  height: 32px;
+}
