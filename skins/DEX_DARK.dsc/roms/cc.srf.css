@@ -299,3 +299,15 @@
 #dockSearchWrap {
   height: 32px;
 }
+
+/* 7 Linux Mint-style Start Menu shelf accents (Orbital Obsidian) */
+:root {
+  --bm-shelf-core: #4FC3CA;
+  --bm-shelf-rose: #E88BA7;
+  --bm-shelf-plan: #E4C17D;
+  --bm-shelf-media: #A78BFA;
+  --bm-shelf-studio: #F0A068;
+  --bm-shelf-games: #6EE7A8;
+  --bm-shelf-research: #7EA8FF;
+  --bm-shelf-other: #94A3B8;
+}

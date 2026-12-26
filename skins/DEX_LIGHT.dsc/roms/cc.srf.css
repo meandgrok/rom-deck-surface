@@ -296,3 +296,15 @@
 #dockSearchWrap {
   height: 32px;
 }
+
+/* 7 Linux Mint-style Start Menu shelf accents (Solar Alabaster) */
+:root {
+  --bm-shelf-core: #1D7A80;
+  --bm-shelf-rose: #B84A6E;
+  --bm-shelf-plan: #A8762B;
+  --bm-shelf-media: #6D4DC4;
+  --bm-shelf-studio: #C26528;
+  --bm-shelf-games: #268052;
+  --bm-shelf-research: #3562B8;
+  --bm-shelf-other: #5A6577;
+}

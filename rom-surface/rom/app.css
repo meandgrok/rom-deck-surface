@@ -497,6 +497,14 @@ body.is-takeover .srf-pins { display: none; }
   --bm-bb: #e24b4b;
   --bm-mira: #a070ff;
   --bm-other: #6a8cff;
+  --bm-shelf-core: #4fc3ca;
+  --bm-shelf-rose: #e88ba7;
+  --bm-shelf-plan: #e4c17d;
+  --bm-shelf-media: #a78bfa;
+  --bm-shelf-studio: #f0a068;
+  --bm-shelf-games: #6ee7a8;
+  --bm-shelf-research: #7ea8ff;
+  --bm-shelf-other: #94a3b8;
   --bm-tile-ink: #e4e8f0;
   --bm-tile-bg: rgba(255, 255, 255, 0.035);
   --bm-mono-ink: #0a0c12;
@@ -1858,9 +1866,23 @@ html.srf-veiling.srf-veil-out::after { animation: srf-veil-out .3s ease-in both;
   top: 1px;
 }
 
-/* 3. ALL CAPS product names in dock taskbar pills and Start Menu (Recent tiles + All ROMs rows) */
+/* 3. Alice Case (lowerUPPER) product names in dock taskbar pills and Start Menu (Recent tiles + All ROMs rows) */
 .srf-pill .srf-pill-name,
 .bm .bm-name {
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  text-transform: none;
+  letter-spacing: 0.005em;
+}
+
+/* Store category shelf tag beside Alice Case title */
+.srf-store-cat {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  vertical-align: middle;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  opacity: 0.82;
 }

@@ -1,71 +1,53 @@
 {
   "index_format": 1,
-  "generated": "2026-12-25T16:35:00Z",
+  "generated": "2026-12-26T16:25:00Z",
   "roms": [
     {
-      "id": "elle.evb",
-      "title": "EMS-VOYNICH-BENCH",
-      "repo": "meandgrok/ems-voynich-bench",
-      "visibility": "public",
-      "producer": "",
-      "description": "EMS Voynich bench. Yale MS 408 folios and the ZL EVA transcription are read; notes and vellum drawings are ours.",
-      "latest": "0.1.0",
-      "tag": "v0.1.0",
-      "asset": "ems-voynich-bench-v0.1.0.rom",
-      "download_url": "https://github.com/meandgrok/ems-voynich-bench/releases/download/v0.1.0/ems-voynich-bench-v0.1.0.rom",
-      "sha256_url": "https://github.com/meandgrok/ems-voynich-bench/releases/download/v0.1.0/ems-voynich-bench-v0.1.0.rom.sha256",
-      "sha256": "02fd753f5db68bbc09cd72373d3d511e95273abbc7e72d3319a0cb56ce9bd748",
-      "header": "https://raw.githubusercontent.com/meandgrok/ems-voynich-bench/main/header.png",
-      "changelog": "First Cartridge release (v0.1.0). Fixes shared Surface skin lookup for flat Cartridge ROM installs so skins render cleanly outside Maker_CC/ROM_DECK.",
-      "data_paths": [
-        "store/",
-        "cache/"
-      ],
-      "release_url": "https://github.com/meandgrok/ems-voynich-bench/releases/tag/v0.1.0"
-    },
-    {
-      "id": "cc.spt",
-      "title": "SPOT",
-      "repo": "meandgrok/spot-tool",
+      "id": "cc.tfc",
+      "title": "fileCAB",
+      "category": "Core OS",
+      "repo": "meandgrok/file-cabinet-tool",
       "visibility": "public",
       "producer": "CC",
-      "description": "A pocket Spotify remote. Now playing, skip, volume, and a device picker. This computer only.",
+      "description": "A cabinet of folder connectors. Open a folder, preview a file, pop it onto the desk.",
       "latest": "0.1.0",
       "tag": "v0.1.0",
-      "asset": "spot-tool-v0.1.0.rom",
-      "download_url": "https://github.com/meandgrok/spot-tool/releases/download/v0.1.0/spot-tool-v0.1.0.rom",
-      "sha256_url": "https://github.com/meandgrok/spot-tool/releases/download/v0.1.0/spot-tool-v0.1.0.rom.sha256",
-      "sha256": "2a05b322f612ecb1902852524f53adbff6f87e4d5c34effbd97124f18455c983",
-      "header": "https://raw.githubusercontent.com/meandgrok/spot-tool/main/header.png",
-      "changelog": "First Cartridge release (v0.1.0). Blocks Client ID saves in preview mode (?demo=1), adds an inline empty favicon so page loads have zero 404s, and keeps user config/tokens/lyrics cache safe in data/.",
-      "data_paths": [
-        "data/"
-      ],
-      "release_url": "https://github.com/meandgrok/spot-tool/releases/tag/v0.1.0"
-    },
-    {
-      "id": "bb.gtd",
-      "title": "GTD",
-      "repo": "meandgrok/gtd-tool",
-      "visibility": "public",
-      "producer": "Big Box",
-      "description": "Going To Do, Get Things Done, Got It Done. Bins of index cards. Extract the to-dos and mark the next step.",
-      "latest": "0.1.0",
-      "tag": "v0.1.0",
-      "asset": "gtd-tool-v0.1.0.rom",
-      "download_url": "https://github.com/meandgrok/gtd-tool/releases/download/v0.1.0/gtd-tool-v0.1.0.rom",
-      "sha256_url": "https://github.com/meandgrok/gtd-tool/releases/download/v0.1.0/gtd-tool-v0.1.0.rom.sha256",
-      "sha256": "b05d4cda6ceef3b8938a807ecda17ff410ec395aac68418d472c3936678c7008",
-      "header": "https://raw.githubusercontent.com/meandgrok/gtd-tool/main/header.png",
-      "changelog": "First Cartridge release (v0.1.0). Adds flat-install parent skins/ lookup fallback and preserves user bins, cards, and profiles in store/ on update.",
+      "asset": "file-cabinet-tool-v0.1.0.rom",
+      "download_url": "https://github.com/meandgrok/file-cabinet-tool/releases/download/v0.1.0/file-cabinet-tool-v0.1.0.rom",
+      "sha256_url": "https://github.com/meandgrok/file-cabinet-tool/releases/download/v0.1.0/file-cabinet-tool-v0.1.0.rom.sha256",
+      "sha256": "d11d6a941d1a7db3c4bf48beb46073fb0357b38be3dd56177343bdba8088e8f9",
+      "header": "https://raw.githubusercontent.com/meandgrok/file-cabinet-tool/main/header.png",
+      "changelog": "First Cartridge release (v0.1.0). Adopts Alice Case title (fileCAB) and Core OS shelf, includes Mira DSC skin polish, and keeps folder connectors and local icons safe in store/ on update.",
       "data_paths": [
         "store/"
       ],
-      "release_url": "https://github.com/meandgrok/gtd-tool/releases/tag/v0.1.0"
+      "release_url": "https://github.com/meandgrok/file-cabinet-tool/releases/tag/v0.1.0"
+    },
+    {
+      "id": "cc.cab",
+      "title": "sideCAB",
+      "category": "Core OS",
+      "repo": "meandgrok/cab-tool",
+      "visibility": "public",
+      "producer": "CC",
+      "description": "The cabinet for whatever file you are on. Reads and writes through THE FILE CABINET.",
+      "latest": "0.1.0",
+      "tag": "v0.1.0",
+      "asset": "cab-tool-v0.1.0.rom",
+      "download_url": "https://github.com/meandgrok/cab-tool/releases/download/v0.1.0/cab-tool-v0.1.0.rom",
+      "sha256_url": "https://github.com/meandgrok/cab-tool/releases/download/v0.1.0/cab-tool-v0.1.0.rom.sha256",
+      "sha256": "6f2baa34ec3844302e377f9f8c88c173021908fef6507c37e2989e855a4014fa",
+      "header": "https://raw.githubusercontent.com/meandgrok/cab-tool/main/header.png",
+      "changelog": "First Cartridge release (v0.1.0). Clean .rom package for CAB cabinet writer that preserves local glossary and helper notes in store/ on update.",
+      "data_paths": [
+        "store/"
+      ],
+      "release_url": "https://github.com/meandgrok/cab-tool/releases/tag/v0.1.0"
     },
     {
       "id": "cc.fnd",
-      "title": "FIND",
+      "title": "fileFIND",
+      "category": "Core OS",
       "repo": "meandgrok/find-tool",
       "visibility": "public",
       "producer": "CC",
@@ -85,8 +67,51 @@
       "release_url": "https://github.com/meandgrok/find-tool/releases/tag/v0.1.0"
     },
     {
+      "id": "cc.rdm",
+      "title": "roseDOC",
+      "category": "Rose Suite",
+      "repo": "meandgrok/rosedoc-med-tool",
+      "visibility": "public",
+      "producer": "CC",
+      "description": "A word processor for rosedocs. Write on the rendered page.",
+      "latest": "0.1.0",
+      "tag": "v0.1.0",
+      "asset": "rosedoc-med-tool-v0.1.0.rom",
+      "download_url": "https://github.com/meandgrok/rosedoc-med-tool/releases/download/v0.1.0/rosedoc-med-tool-v0.1.0.rom",
+      "sha256_url": "https://github.com/meandgrok/rosedoc-med-tool/releases/download/v0.1.0/rosedoc-med-tool-v0.1.0.rom.sha256",
+      "sha256": "96b7358fa5bf99dfd4756769679e231a5090c698c5b9b33f741fe713193818e9",
+      "header": "https://raw.githubusercontent.com/meandgrok/rosedoc-med-tool/main/header.png",
+      "changelog": "First Cartridge release (v0.1.0). Adopts Alice Case title (roseDOC) and Rose Suite shelf, adds /skins/spell/ serving and Mira DSC skin polish, and keeps user papers and shelf data safe in store/ on update.",
+      "data_paths": [
+        "store/"
+      ],
+      "release_url": "https://github.com/meandgrok/rosedoc-med-tool/releases/tag/v0.1.0"
+    },
+    {
+      "id": "cc.sht",
+      "title": "roseCELL",
+      "category": "Rose Suite",
+      "repo": "meandgrok/sheet-tool",
+      "visibility": "public",
+      "producer": "CC",
+      "description": "A small local spreadsheet. Plain CSV in the file cabinet with notes beside it.",
+      "latest": "0.1.0",
+      "tag": "v0.1.0",
+      "asset": "sheet-tool-v0.1.0.rom",
+      "download_url": "https://github.com/meandgrok/sheet-tool/releases/download/v0.1.0/sheet-tool-v0.1.0.rom",
+      "sha256_url": "https://github.com/meandgrok/sheet-tool/releases/download/v0.1.0/sheet-tool-v0.1.0.rom.sha256",
+      "sha256": "3556a5208bf093ab9b1f894ef17f18e130972af62b124e62cf430e122c2162d8",
+      "header": "https://raw.githubusercontent.com/meandgrok/sheet-tool/main/header.png",
+      "changelog": "First Cartridge release (v0.1.0). Adopts Alice Case title (roseCELL, dropping working name) and Rose Suite shelf, includes the Voss Pocket Ledger redesign and Mira DSC skin follow, and keeps user sheets and settings safe in store/ on update.",
+      "data_paths": [
+        "store/"
+      ],
+      "release_url": "https://github.com/meandgrok/sheet-tool/releases/tag/v0.1.0"
+    },
+    {
       "id": "cc.skb",
-      "title": "SKETCHBOOK",
+      "title": "roseIMG",
+      "category": "Rose Suite",
       "repo": "meandgrok/sketchbook-studio",
       "visibility": "public",
       "producer": "CC",
@@ -105,28 +130,51 @@
       "release_url": "https://github.com/meandgrok/sketchbook-studio/releases/tag/v0.1.0"
     },
     {
-      "id": "cc.cab",
-      "title": "CAB",
-      "repo": "meandgrok/cab-tool",
+      "id": "cc.dbx",
+      "title": "datBOX",
+      "category": "Planning & Vaults",
+      "repo": "meandgrok/datbox-tool",
       "visibility": "public",
       "producer": "CC",
-      "description": "The cabinet for whatever file you are on. Reads and writes through THE FILE CABINET.",
+      "description": "Decks of rosedocs as bins in columns. Pick a bin, open a card, read or edit it.",
       "latest": "0.1.0",
       "tag": "v0.1.0",
-      "asset": "cab-tool-v0.1.0.rom",
-      "download_url": "https://github.com/meandgrok/cab-tool/releases/download/v0.1.0/cab-tool-v0.1.0.rom",
-      "sha256_url": "https://github.com/meandgrok/cab-tool/releases/download/v0.1.0/cab-tool-v0.1.0.rom.sha256",
-      "sha256": "6f2baa34ec3844302e377f9f8c88c173021908fef6507c37e2989e855a4014fa",
-      "header": "https://raw.githubusercontent.com/meandgrok/cab-tool/main/header.png",
-      "changelog": "First Cartridge release (v0.1.0). Clean .rom package for CAB cabinet writer that preserves local glossary and helper notes in store/ on update.",
+      "asset": "datbox-tool-v0.1.0.rom",
+      "download_url": "https://github.com/meandgrok/datbox-tool/releases/download/v0.1.0/datbox-tool-v0.1.0.rom",
+      "sha256_url": "https://github.com/meandgrok/datbox-tool/releases/download/v0.1.0/datbox-tool-v0.1.0.rom.sha256",
+      "sha256": "9e93c1bebdc78b1c81ac29cd14e0a7911ad28d2cec41c828b62c481a620761b2",
+      "header": "https://raw.githubusercontent.com/meandgrok/datbox-tool/main/header.png",
+      "changelog": "First Cartridge release (v0.1.0). Adopts Alice Case title (datBOX) and Planning & Vaults shelf, includes narrow header wrap, inline favicon, and Mira DSC skin polish, and keeps user decks and cards safe in store/ on update.",
       "data_paths": [
         "store/"
       ],
-      "release_url": "https://github.com/meandgrok/cab-tool/releases/tag/v0.1.0"
+      "release_url": "https://github.com/meandgrok/datbox-tool/releases/tag/v0.1.0"
+    },
+    {
+      "id": "bb.gtd",
+      "title": "planBIN",
+      "category": "Planning & Vaults",
+      "repo": "meandgrok/gtd-tool",
+      "visibility": "public",
+      "producer": "Big Box",
+      "description": "Going To Do, Get Things Done, Got It Done. Bins of index cards. Extract the to-dos and mark the next step.",
+      "latest": "0.1.0",
+      "tag": "v0.1.0",
+      "asset": "gtd-tool-v0.1.0.rom",
+      "download_url": "https://github.com/meandgrok/gtd-tool/releases/download/v0.1.0/gtd-tool-v0.1.0.rom",
+      "sha256_url": "https://github.com/meandgrok/gtd-tool/releases/download/v0.1.0/gtd-tool-v0.1.0.rom.sha256",
+      "sha256": "b05d4cda6ceef3b8938a807ecda17ff410ec395aac68418d472c3936678c7008",
+      "header": "https://raw.githubusercontent.com/meandgrok/gtd-tool/main/header.png",
+      "changelog": "First Cartridge release (v0.1.0). Adds flat-install parent skins/ lookup fallback and preserves user bins, cards, and profiles in store/ on update.",
+      "data_paths": [
+        "store/"
+      ],
+      "release_url": "https://github.com/meandgrok/gtd-tool/releases/tag/v0.1.0"
     },
     {
       "id": "bb.grm",
-      "title": "Great Road Mapper",
+      "title": "roadMAP",
+      "category": "Planning & Vaults",
       "repo": "meandgrok/great-road-mapper-tool",
       "visibility": "public",
       "producer": "Big Box",
@@ -146,7 +194,8 @@
     },
     {
       "id": "cc.rom",
-      "title": "ROM CAT",
+      "title": "romCAT",
+      "category": "Catalogs, Media & Skins",
       "repo": "meandgrok/rom-cat-tool",
       "visibility": "public",
       "producer": "",
@@ -163,6 +212,49 @@
         "prod/romcat_sys/data/"
       ],
       "release_url": "https://github.com/meandgrok/rom-cat-tool/releases/tag/v0.1.0"
+    },
+    {
+      "id": "cc.spt",
+      "title": "callSPOT",
+      "category": "Catalogs, Media & Skins",
+      "repo": "meandgrok/spot-tool",
+      "visibility": "public",
+      "producer": "CC",
+      "description": "A pocket Spotify remote. Now playing, skip, volume, and a device picker. This computer only.",
+      "latest": "0.1.0",
+      "tag": "v0.1.0",
+      "asset": "spot-tool-v0.1.0.rom",
+      "download_url": "https://github.com/meandgrok/spot-tool/releases/download/v0.1.0/spot-tool-v0.1.0.rom",
+      "sha256_url": "https://github.com/meandgrok/spot-tool/releases/download/v0.1.0/spot-tool-v0.1.0.rom.sha256",
+      "sha256": "2a05b322f612ecb1902852524f53adbff6f87e4d5c34effbd97124f18455c983",
+      "header": "https://raw.githubusercontent.com/meandgrok/spot-tool/main/header.png",
+      "changelog": "First Cartridge release (v0.1.0). Blocks Client ID saves in preview mode (?demo=1), adds an inline empty favicon so page loads have zero 404s, and keeps user config/tokens/lyrics cache safe in data/.",
+      "data_paths": [
+        "data/"
+      ],
+      "release_url": "https://github.com/meandgrok/spot-tool/releases/tag/v0.1.0"
+    },
+    {
+      "id": "elle.evb",
+      "title": "emsVOYNICH",
+      "category": "Research",
+      "repo": "meandgrok/ems-voynich-bench",
+      "visibility": "public",
+      "producer": "",
+      "description": "EMS Voynich bench. Yale MS 408 folios and the ZL EVA transcription are read; notes and vellum drawings are ours.",
+      "latest": "0.1.0",
+      "tag": "v0.1.0",
+      "asset": "ems-voynich-bench-v0.1.0.rom",
+      "download_url": "https://github.com/meandgrok/ems-voynich-bench/releases/download/v0.1.0/ems-voynich-bench-v0.1.0.rom",
+      "sha256_url": "https://github.com/meandgrok/ems-voynich-bench/releases/download/v0.1.0/ems-voynich-bench-v0.1.0.rom.sha256",
+      "sha256": "02fd753f5db68bbc09cd72373d3d511e95273abbc7e72d3319a0cb56ce9bd748",
+      "header": "https://raw.githubusercontent.com/meandgrok/ems-voynich-bench/main/header.png",
+      "changelog": "First Cartridge release (v0.1.0). Fixes shared Surface skin lookup for flat Cartridge ROM installs so skins render cleanly outside Maker_CC/ROM_DECK.",
+      "data_paths": [
+        "store/",
+        "cache/"
+      ],
+      "release_url": "https://github.com/meandgrok/ems-voynich-bench/releases/tag/v0.1.0"
     }
   ]
 }

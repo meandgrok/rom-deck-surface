@@ -466,6 +466,7 @@ def _store_catalog(fresh: bool = False) -> dict[str, Any]:
             "id": rid,
             "tile_id": L.slugify(rid),
             "title": str(item.get("title") or rid),
+            "category": str(item.get("category") or ""),
             "repo": str(item.get("repo") or ""),
             "visibility": str(item.get("visibility") or "public"),
             "producer": str(item.get("producer") or ""),

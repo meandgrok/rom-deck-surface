@@ -2060,7 +2060,7 @@
       b.type = "button"; b.className = "srf-pill"; b.setAttribute("data-rom", id);
       b.innerHTML = '<span class="srf-pill-code"></span><span class="srf-pill-name"></span>';
       $(".srf-pill-code", b).textContent = shortCode(t || { chip_code: w && w.spec.chip });
-      $(".srf-pill-name", b).textContent = (t && t.name) || (w && w.spec.title) || id;
+      $(".srf-pill-name", b).textContent = (t ? bmDisplayName(t) : "") || (w && w.spec.title) || id;
       if (w) b.classList.add(w.el.hidden ? "is-min" : "is-open");
       if (ext[id]) b.classList.add("is-open");
       if (w && !w.el.hidden && w.el.classList.contains("is-front")) { b.classList.add("is-focus"); b.setAttribute("aria-current", "true"); }
@@ -2259,12 +2259,110 @@
   // hamburger = the Load menu's actions
   var burger = $("#dockBurger"), dmenu = $("#dockMenu");
   function shutDock() { dmenu.hidden = true; burger.setAttribute("aria-expanded", "false"); }
-  // block menu: tiles grouped by maker (accent from the chip_code prefix), pins on top
-  var BM_MAKERS = {};
-  function bmMaker(t) { var c = String(t.chip_code || ""); return c.indexOf(".") > 0 ? c.split(".")[0].toLowerCase() : "other"; }
-  function bmColor(m) { return "var(--bm-" + (m === "cc" || m === "bb" || m === "mira" ? m : "other") + ")"; }
+  // block menu: tiles grouped by 7 Linux Mint-style software category shelves + Alice Case
+  var BM_SHELVES = [
+    { name: "Core OS", key: "core" },
+    { name: "Rose Suite", key: "rose" },
+    { name: "Planning & Vaults", key: "plan" },
+    { name: "Catalogs, Media & Skins", key: "media" },
+    { name: "Studios", key: "studio" },
+    { name: "Toys & Games", key: "games" },
+    { name: "Research", key: "research" },
+    { name: "Other", key: "other" }
+  ];
+  var BM_SHELF_BY_KEY = {};
+  var BM_SHELF_INDEX = {};
+  BM_SHELVES.forEach(function (s, idx) {
+    BM_SHELF_BY_KEY[s.name.toLowerCase()] = s;
+    BM_SHELF_BY_KEY[s.key] = s;
+    BM_SHELF_INDEX[s.name] = idx;
+  });
+  var BM_KNOWN = {
+    // 1. Core OS
+    "cc.tfc": { shelf: "Core OS", alice: "fileCAB", order: 1 },
+    "cc.cab": { shelf: "Core OS", alice: "sideCAB", order: 2 },
+    "cc.fnd": { shelf: "Core OS", alice: "fileFIND", order: 3 },
+    // 2. Rose Suite
+    "cc.rdm": { shelf: "Rose Suite", alice: "roseDOC", order: 1 },
+    "cc.sht": { shelf: "Rose Suite", alice: "roseCELL", order: 2 },
+    "cc.skb": { shelf: "Rose Suite", alice: "roseIMG", order: 3 },
+    "arch-i-tech": { shelf: "Rose Suite", alice: "rosePAGE", order: 4 },
+    // 3. Planning & Vaults
+    "cc.dbx": { shelf: "Planning & Vaults", alice: "datBOX", order: 1 },
+    "bb.gtd": { shelf: "Planning & Vaults", alice: "planBIN", order: 2 },
+    "bb.grm": { shelf: "Planning & Vaults", alice: "roadMAP", order: 3 },
+    "bb.rqp": { shelf: "Planning & Vaults", alice: "bugBAY", order: 4 },
+    "abujo": { shelf: "Planning & Vaults", alice: "timeKEEP", order: 5 },
+    // 4. Catalogs, Media & Skins
+    "cc-clr": { shelf: "Catalogs, Media & Skins", alice: "clrCAT", order: 1 },
+    "cc.clr": { shelf: "Catalogs, Media & Skins", alice: "clrCAT", order: 1 },
+    "rom-cat": { shelf: "Catalogs, Media & Skins", alice: "romCAT", order: 2 },
+    "cc.rom": { shelf: "Catalogs, Media & Skins", alice: "romCAT", order: 2 },
+    "cc.spt": { shelf: "Catalogs, Media & Skins", alice: "callSPOT", order: 3 },
+    "mira.dsc": { shelf: "Catalogs, Media & Skins", alice: "miraDSC", order: 4 },
+    "mira.ide": { shelf: "Catalogs, Media & Skins", alice: "miraIDE", order: 5 },
+    // 5. Studios
+    "smh.kd1": { shelf: "Studios", alice: "clueSTUDIO", order: 1 },
+    "build-a-book": { shelf: "Studios", alice: "bookSTUDIO", order: 2 },
+    "elle.chp": { shelf: "Studios", alice: "zineSTUDIO", order: 3 },
+    "mem-deck-tech": { shelf: "Studios", alice: "deckSTUDIO", order: 4 },
+    "world-builder-studio": { shelf: "Studios", alice: "worldSTUDIO", order: 5 },
+    // 6. Toys & Games
+    "elle.fco": { shelf: "Toys & Games", alice: "firstCOLONY", order: 1 },
+    "elle.fc2": { shelf: "Toys & Games", alice: "firstCOLONY", order: 1 },
+    "elle.cty": { shelf: "Toys & Games", alice: "casinoTYCOON", order: 2 },
+    "despair": { shelf: "Toys & Games", alice: "playDESPAIR", order: 3 },
+    "elle.kde": { shelf: "Toys & Games", alice: "storyCHORDS", order: 4 },
+    "the-terminal-cross": { shelf: "Toys & Games", alice: "jaxCROSS", order: 5 },
+    // 7. Research
+    "elle.evb": { shelf: "Research", alice: "emsVOYNICH", order: 1 },
+    "ems-voynich-bench": { shelf: "Research", alice: "emsVOYNICH", order: 1 },
+    "ems-tech-bench": { shelf: "Research", alice: "emsGENESIS", order: 2 },
+    "elle.gls": { shelf: "Research", alice: "dataFORESTER", order: 3 }
+  };
+  function bmLookupKnown(t) {
+    if (!t) return null;
+    var candidates = [t.chip_code, t.id];
+    for (var i = 0; i < candidates.length; i++) {
+      var raw = String(candidates[i] || "").trim().toLowerCase();
+      if (!raw) continue;
+      if (BM_KNOWN[raw]) return BM_KNOWN[raw];
+      var dotted = raw.replace(/-/g, ".");
+      if (BM_KNOWN[dotted]) return BM_KNOWN[dotted];
+      var dashed = raw.replace(/\./g, "-");
+      if (BM_KNOWN[dashed]) return BM_KNOWN[dashed];
+    }
+    return null;
+  }
+  function bmShelf(t) {
+    var rawCat = String((t && t.category) || "").trim();
+    if (rawCat) {
+      var hit = BM_SHELF_BY_KEY[rawCat.toLowerCase()];
+      if (hit) return hit.name;
+    }
+    var known = bmLookupKnown(t);
+    if (known) return known.shelf;
+    return "Other";
+  }
+  function bmShelfColor(shelfName) {
+    var s = BM_SHELF_BY_KEY[String(shelfName || "").toLowerCase()] || BM_SHELF_BY_KEY.other;
+    return "var(--bm-shelf-" + s.key + ")";
+  }
+  function bmDisplayName(t) {
+    if (!t) return "";
+    var raw = String(t.name || t.id || "").trim();
+    // If manifest already carries Alice Case (lowerUPPER, e.g. fileCAB), keep it verbatim.
+    if (/^[a-z]+[A-Z][A-Za-z0-9]*$/.test(raw)) return raw;
+    var known = bmLookupKnown(t);
+    if (known && known.alice) return known.alice;
+    return raw;
+  }
   function bmMono(name) {
-    var w = String(name || "?").replace(/^the\s+/i, "").split(/[\s\-]+/).filter(Boolean);
+    var s = String(name || "?").trim();
+    // Alice Case (lowerUPPER): pick first char of lowercase prefix + first char of UPPER suffix (e.g. fileCAB -> FC, roseCELL -> RC)
+    var m = s.match(/^([a-z])[a-z0-9]*([A-Z])/);
+    if (m) return (m[1] + m[2]).toUpperCase();
+    var w = s.replace(/^the\s+/i, "").split(/[\s\-]+/).filter(Boolean);
     return (w.length > 1 ? w[0][0] + w[1][0] : w[0].slice(0, 2)).toUpperCase();
   }
   // Box of ROMs cartridge label art: the same little ROM label rom.bar draws (cart-art.js),
@@ -2274,7 +2372,8 @@
   function bmCartArt(b, t) {
     if (!window.RomCartArt || typeof window.RomCartArt.renderCartridgeSvg !== "function") return;
     try {
-      var rom = { id: t.id, sku: t.chip_code || "", title: t.name, monogram: t.label || "" };
+      var disp = bmDisplayName(t);
+      var rom = { id: t.id, sku: t.chip_code || "", title: disp, monogram: t.label || "" };
       var svg = window.RomCartArt.renderCartridgeSvg(rom, "bm" + (++bmArtSeq) + "-" + String(t.id || "rom").replace(/[^a-zA-Z0-9_-]/g, ""), { mini: true });
       svg = svg.replace(/viewBox="[^"]*"/, 'viewBox="12 28 84 83"').replace(/\swidth="100%"\sheight="100%"/, "");
       var art = document.createElement("span");
@@ -2286,28 +2385,32 @@
     } catch (e) {}
   }
   function bmTile(t, go) {
+    var disp = bmDisplayName(t);
+    var shelf = bmShelf(t);
     var b = document.createElement("button"); b.type = "button"; b.className = "bm-tile";
-    b.style.setProperty("--bm-c", bmColor(bmMaker(t)));
+    b.style.setProperty("--bm-c", bmShelfColor(shelf));
     b.innerHTML = '<span class="bm-ico"></span><span class="bm-name"></span><span class="bm-chip"></span>';
     var ico = b.querySelector(".bm-ico");
-    if (t.icon) { var im = document.createElement("img"); im.alt = ""; im.src = t.icon; im.onerror = function () { ico.textContent = bmMono(t.name); }; ico.appendChild(im); }
-    else ico.textContent = bmMono(t.name);
-    b.querySelector(".bm-name").textContent = t.name;
+    if (t.icon) { var im = document.createElement("img"); im.alt = ""; im.src = t.icon; im.onerror = function () { ico.textContent = bmMono(disp); }; ico.appendChild(im); }
+    else ico.textContent = bmMono(disp);
+    b.querySelector(".bm-name").textContent = disp;
     b.querySelector(".bm-chip").textContent = t.chip_code || "";
-    b.title = t.name + (t.chip_code ? " \u00b7 " + t.chip_code : "");
+    b.title = disp + (t.chip_code ? " \u00b7 " + t.chip_code : "") + " \u00b7 " + shelf;
     b.setAttribute("data-rom", t.id || "");
     bmCartArt(b, t);
     b.addEventListener("click", function () { go(t); });
     return b;
   }
   function bmRow(t, go) {
+    var disp = bmDisplayName(t);
+    var shelf = bmShelf(t);
     var b = document.createElement("button"); b.type = "button"; b.className = "bm-row";
-    b.style.setProperty("--bm-c", bmColor(bmMaker(t)));
+    b.style.setProperty("--bm-c", bmShelfColor(shelf));
     b.innerHTML = '<span class="bm-ico"></span><span class="bm-name"></span><span class="bm-chip"></span>';
-    b.querySelector(".bm-ico").textContent = bmMono(t.name);
-    b.querySelector(".bm-name").textContent = t.name;
+    b.querySelector(".bm-ico").textContent = bmMono(disp);
+    b.querySelector(".bm-name").textContent = disp;
     b.querySelector(".bm-chip").textContent = t.chip_code || "";
-    b.title = t.name + (t.chip_code ? " \u00b7 " + t.chip_code : "");
+    b.title = disp + (t.chip_code ? " \u00b7 " + t.chip_code : "") + " \u00b7 " + shelf;
     b.setAttribute("data-rom", t.id || "");
     bmCartArt(b, t);
     b.addEventListener("click", function () { go(t); });
@@ -2334,7 +2437,9 @@
     if (note) { bmNote(left, note); return; }
     if (!tiles.length) { bmNote(left, "no roms on this deck yet"); return; }
     var list = tiles;
-    if (q) list = tiles.filter(function (t) { return (t.name + " " + (t.chip_code || "") + " " + t.id).toLowerCase().indexOf(q) >= 0; });
+    if (q) list = tiles.filter(function (t) {
+      return (bmDisplayName(t) + " " + t.name + " " + (t.chip_code || "") + " " + t.id + " " + bmShelf(t)).toLowerCase().indexOf(q) >= 0;
+    });
     var byId = {}; tiles.forEach(function (t) { byId[t.id] = t; });
     function pick(ids) { return (ids || []).map(function (id) { return byId[id]; }).filter(Boolean); }
     var rec = q ? list : pick(recent);
@@ -2345,12 +2450,23 @@
     var g = document.createElement("div"); g.className = "bm-grid";
     rec.forEach(function (t) { g.appendChild(bmTile(t, go)); });
     left.appendChild(g);
-    var groups = {}, order = [];
-    list.forEach(function (t) { var m = bmMaker(t); if (!groups[m]) { groups[m] = []; order.push(m); } groups[m].push(t); });
-    order.sort(function (a, b) { return a < b ? -1 : 1; });
-    order.forEach(function (m) {
-      bmHead(scroll, BM_MAKERS[m] || m.toUpperCase(), bmColor(m));
-      groups[m].forEach(function (t) { scroll.appendChild(bmRow(t, go)); });
+    var groups = {};
+    list.forEach(function (t) {
+      var sh = bmShelf(t);
+      if (!groups[sh]) groups[sh] = [];
+      groups[sh].push(t);
+    });
+    BM_SHELVES.forEach(function (s) {
+      var items = groups[s.name];
+      if (!items || !items.length) return;
+      items.sort(function (a, b) {
+        var ka = bmLookupKnown(a), kb = bmLookupKnown(b);
+        var oa = ka ? ka.order : 999, ob = kb ? kb.order : 999;
+        if (oa !== ob) return oa - ob;
+        return bmDisplayName(a).localeCompare(bmDisplayName(b));
+      });
+      bmHead(scroll, s.name, bmShelfColor(s.name));
+      items.forEach(function (t) { scroll.appendChild(bmRow(t, go)); });
     });
   }
   var bmSearch = $("#bmSearch");
@@ -3495,7 +3611,13 @@
           head.className = "srf-store-head";
           var title = document.createElement("span");
           title.className = "srf-store-title";
-          title.textContent = rom.title + (rom.producer ? " · " + rom.producer : "");
+          title.textContent = rom.title;
+          if (rom.category) {
+            var cat = document.createElement("span");
+            cat.className = "srf-store-cat";
+            cat.textContent = rom.category;
+            title.appendChild(cat);
+          }
           var ver = document.createElement("span");
           ver.className = "srf-store-meta";
           ver.textContent = rom.installed_version
