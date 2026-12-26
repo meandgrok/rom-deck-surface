@@ -3776,33 +3776,128 @@
       renderSkins(d);
     }).catch(function () { note.textContent = "Couldn't read the skins shelf."; });
   }
+  // Core house skins (Lilah v2): Orbital Obsidian (DEX_DARK) and Solar Alabaster (DEX_LIGHT).
+  var CORE_SKINS = { "cc.dex": 1, "cc.dxl": 1 };
+  // One-line card blurbs for community skins whose manifest carries no description.
+  var SKIN_BLURBS = {
+    "cc.vos": "Pocket Ledger & OLFA cutting-mat desk with cream paper."
+  };
+  function skinSwatch(s, cls) {
+    var sw = document.createElement("span"); sw.className = "srf-skin-sw" + (cls ? " " + cls : "");
+    sw.setAttribute("aria-hidden", "true");
+    (s.preview || []).forEach(function (c) {
+      var b = document.createElement("i"); b.style.background = c; sw.appendChild(b);
+    });
+    return sw;
+  }
+  function skinUseButton(d, s) {
+    var on = !!(d.active && d.active.code === s.code);
+    var use = document.createElement("button"); use.type = "button";
+    if (s.installed === false && !on) {
+      use.className = "srf-keep";
+      use.textContent = "Get";
+      use.disabled = true;
+      use.title = "Not installed yet";
+      return use;
+    }
+    use.className = on ? "srf-keep" : "srf-ghost";
+    use.textContent = on ? "In use" : "Use";
+    use.addEventListener("click", function () { useSkin(s.code); });
+    return use;
+  }
+  function skinBadge(text, core) {
+    var b = document.createElement("span");
+    b.className = "srf-skin-badge" + (core ? " is-core" : "");
+    b.textContent = text;
+    return b;
+  }
+  // Live mini desktop drawn from the skin's own preview palette:
+  // [desk, window/paper, accent, soft, ink]. A manifest preview image wins when present.
+  function skinMiniPreview(s) {
+    var mini = document.createElement("span");
+    mini.className = "srf-skin-mini";
+    mini.setAttribute("aria-hidden", "true");
+    var img = s.previewImage || s.preview_image || s.thumbnail || s.thumb || "";
+    if (typeof img === "string" && img) {
+      var im = document.createElement("img"); im.src = img; im.alt = "";
+      mini.appendChild(im);
+      return mini;
+    }
+    var p = s.preview || [];
+    var desk = p[0] || "#888", win = p[1] || "#fff", accent = p[2] || "#c63", soft = p[3] || win, ink = p[4] || "#111";
+    mini.style.setProperty("--mini-desk", desk);
+    mini.style.setProperty("--mini-win", win);
+    mini.style.setProperty("--mini-bar", soft);
+    mini.style.setProperty("--mini-accent", accent);
+    mini.style.setProperty("--mini-ink", ink);
+    mini.style.setProperty("--mini-task", desk);
+    mini.style.setProperty("--mini-task-ink", ink);
+    var w = document.createElement("span"); w.className = "srf-skin-mini-win";
+    var bar = document.createElement("span"); bar.className = "srf-skin-mini-bar";
+    for (var i = 0; i < 3; i++) bar.appendChild(document.createElement("i"));
+    var lines = document.createElement("span"); lines.className = "srf-skin-mini-lines";
+    for (var j = 0; j < 3; j++) lines.appendChild(document.createElement("b"));
+    var btn = document.createElement("span"); btn.className = "srf-skin-mini-btn";
+    w.appendChild(bar); w.appendChild(lines); w.appendChild(btn);
+    var task = document.createElement("span"); task.className = "srf-skin-mini-task";
+    mini.appendChild(w); mini.appendChild(task);
+    return mini;
+  }
+  function skinRow(d, s) {
+    var on = !!(d.active && d.active.code === s.code);
+    var row = document.createElement("div");
+    row.className = "srf-skin srf-skin-row" + (on ? " is-on" : "");
+    row.setAttribute("data-skin-code", s.code);
+    row.title = s.code + (s.builtin ? " · built in" : "");
+    var nm = document.createElement("span"); nm.className = "srf-skin-name";
+    nm.textContent = s.label || s.name;
+    var core = !!CORE_SKINS[s.code];
+    row.appendChild(skinSwatch(s));
+    row.appendChild(nm);
+    row.appendChild(skinBadge(core ? "Core" : "Installed", core));
+    row.appendChild(skinUseButton(d, s));
+    return row;
+  }
+  function skinCard(d, s) {
+    var on = !!(d.active && d.active.code === s.code);
+    var card = document.createElement("div");
+    card.className = "srf-skin srf-skin-card" + (on ? " is-on" : "");
+    card.setAttribute("data-skin-code", s.code);
+    var body = document.createElement("div"); body.className = "srf-skin-card-body";
+    var head = document.createElement("div"); head.className = "srf-skin-card-head";
+    var nm = document.createElement("span"); nm.className = "srf-skin-card-title";
+    nm.textContent = s.label || s.name;
+    head.appendChild(nm);
+    head.appendChild(skinBadge(s.installed === false ? "Available" : "Community", false));
+    if (s.builtin) head.appendChild(skinBadge("Built in", false));
+    var desc = document.createElement("div"); desc.className = "srf-skin-card-desc";
+    desc.textContent = s.description || s.set || SKIN_BLURBS[s.code] || ((s.scheme === "dark" ? "Dark" : "Light") + " community skin.");
+    desc.title = desc.textContent;
+    var meta = document.createElement("div"); meta.className = "srf-skin-card-meta";
+    meta.appendChild(skinSwatch(s));
+    var ver = document.createElement("span"); ver.className = "srf-skin-card-ver";
+    ver.textContent = s.code + (s.v ? " · v" + s.v : "");
+    meta.appendChild(ver);
+    body.appendChild(head); body.appendChild(desc); body.appendChild(meta);
+    var act = document.createElement("div"); act.className = "srf-skin-card-act";
+    act.appendChild(skinUseButton(d, s));
+    card.appendChild(skinMiniPreview(s)); card.appendChild(body); card.appendChild(act);
+    return card;
+  }
   function renderSkins(d) {
     var list = $("#skinList");
     list.textContent = "";
-    var shown = (d.skins || []).filter(function (s) { return skinIsCommunity(s) === (skinTab === "community"); });
+    var community = skinTab === "community";
+    list.classList.toggle("is-cards", community);
+    var shown = (d.skins || []).filter(function (s) { return skinIsCommunity(s) === community; });
     if (!shown.length) {
       var empty = document.createElement("p");
       empty.className = "srf-skin-empty";
-      empty.textContent = skinTab === "community" ? "No community skins yet." : "No skins installed.";
+      empty.textContent = community ? "No community skins yet." : "No skins installed.";
       list.appendChild(empty);
     }
     shown.forEach(function (s) {
-        var row = document.createElement("div");
-        row.className = "srf-skin" + (d.active && d.active.code === s.code ? " is-on" : "");
-        var sw = document.createElement("span"); sw.className = "srf-skin-sw";
-        (s.preview || []).forEach(function (c) {
-          var b = document.createElement("i"); b.style.background = c; sw.appendChild(b);
-        });
-        var nm = document.createElement("span"); nm.className = "srf-skin-name";
-        nm.textContent = s.label || s.name;
-        var cd = document.createElement("small"); cd.textContent = s.code + (s.builtin ? " · built in" : "");
-        nm.appendChild(cd);
-        var use = document.createElement("button"); use.type = "button";
-        use.className = d.active && d.active.code === s.code ? "srf-keep" : "srf-ghost";
-        use.textContent = d.active && d.active.code === s.code ? "In use" : "Use";
-        use.addEventListener("click", function () { useSkin(s.code); });
-        row.appendChild(sw); row.appendChild(nm); row.appendChild(use);
-        list.appendChild(row);
+        list.appendChild(community ? skinCard(d, s) : skinRow(d, s));
         if (d.active && d.active.code === s.code) tintRow(list, s);
       });
   }

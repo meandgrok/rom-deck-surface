@@ -154,20 +154,21 @@
     </div>
   </form>
 </dialog>
-<dialog class="srf-ask srf-skins" id="skins">
+<dialog class="srf-ask srf-store srf-skins" id="skins">
   <form method="dialog">
-    <div class="srf-skins-head">
-      <p class="srf-ask-title">Skins</p>
-      <button type="button" class="srf-ghost" id="skinOpenDsc" title="Open miraDSC to edit or write skins">Open miraDSC</button>
-    </div>
+    <p class="srf-ask-title">Skins</p>
     <div class="srf-skin-tabs" id="skinTabs" role="tablist" aria-label="Skin shelves">
       <button type="button" class="srf-skin-tab is-on" role="tab" aria-selected="true" data-skin-tab="core">Core / Installed</button>
       <button type="button" class="srf-skin-tab" role="tab" aria-selected="false" data-skin-tab="community">Community Skins</button>
     </div>
     <div class="srf-skin-list" id="skinList"></div>
     <p class="srf-ask-note" id="skinNote"></p>
+    <div class="srf-store-install srf-skin-manage" id="skinManage">
+      <span class="srf-store-install-label">Manage skins</span>
+      <button type="button" id="skinInstall" title="Install a .dsc skin package"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg><span>Install .dsc…</span></button>
+      <button type="button" id="skinOpenDsc" title="Open miraDSC to edit or write skins"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18c1.5 0 2-1 2-2s-1-1.5-1-2.5S14 15 15 15h2a4 4 0 0 0 4-4c0-4.4-4-8-9-8z"/><circle cx="7.5" cy="11" r="1"/><circle cx="11" cy="7" r="1"/><circle cx="15.5" cy="8" r="1"/></svg><span>Open miraDSC</span></button>
+    </div>
     <div class="srf-ask-row">
-      <button type="button" class="srf-ghost" id="skinInstall" title="Install a .dsc skin package">Install .dsc…</button>
       <button value="cancel" class="srf-keep">Done</button>
     </div>
   </form>
