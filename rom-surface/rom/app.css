@@ -2464,3 +2464,50 @@ html.srf-veiling.srf-veil-out::after { animation: srf-veil-out .3s ease-in both;
   background: color-mix(in srgb, var(--srf-accent, var(--srf-gold, var(--dex-accent))) 34%, transparent); outline: none;
 }
 .srf-win.is-find .srf-win-restart { display: none; }
+
+/* ============================================================================
+ * Start Menu RECENT tiles: hero cartridge icons (64px optical), centered,
+ * with one small Alice Case title line underneath. No role subtitle.
+ * ========================================================================== */
+.bm-recent .bm-grid { align-items: stretch; }
+.bm-recent .bm-tile {
+  align-items: center;
+  justify-content: flex-start;
+  text-align: center;
+  gap: 7px;
+  min-height: 0;
+  padding: 10px 6px 9px;
+}
+.bm-recent .bm-tile .bm-ico,
+.bm-recent .bm-tile .bm-ico.has-cart {
+  width: 64px;
+  height: 64px;
+  flex: 0 0 auto;
+  margin: 0 auto;
+  font-size: 20px;
+}
+.bm-recent .bm-tile .bm-ico img { object-fit: contain; }
+.bm-recent .bm-tile .bm-cart-art {
+  width: 64px;
+  height: 64px;
+  flex: 0 0 64px;
+  margin: 0 auto;
+}
+.bm-recent .bm-tile .bm-name {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  text-align: center;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-transform: none;
+  -webkit-line-clamp: 1;
+}
+.bm-recent .bm-tile .bm-chip { display: none; }
+
+/* Chip dropdown is purely the Mindset switcher */
+.srf-who-mindsets .srf-who-head { font-weight: 700; letter-spacing: .12em; text-transform: uppercase; font-size: 10.5px; }

@@ -25,7 +25,7 @@
   function whisper(msg) { var w = document.getElementById("whisper"); if (w) w.textContent = msg || ""; }
 
   function label() {
-    var base = (cfg && cfg.os_label) || "IOX OS";
+    var base = (cfg && cfg.os_label) || "Rosewood OS";
     chipLabel.textContent = cfg && (cfg.accounts || cfg.mindsets) ? base + " \u00b7 " + (cfg.display || cfg.profile) : base;
     chip.title = cfg && (cfg.accounts || cfg.mindsets) ? (cfg.role === "owner" ? "mindset: " + (cfg.display || cfg.profile) : "signed in as " + (cfg.account_display || cfg.account)) : "";
     chip.classList.add("srf-chip-menu");
@@ -206,9 +206,9 @@
     if (d) d.remove();
     d = el("dialog", "srf-ask srf-about"); d.id = "srfAbout";
     var f = el("form"); f.method = "dialog";
-    f.appendChild(el("p", "srf-ask-title", "About"));
+    f.appendChild(el("p", "srf-ask-title", "Rosewood OS"));
     var rows = el("div", "srf-about-rows");
-    [["Name", ((cfg && cfg.os_label) || "IOX OS") + " \u00b7 " + ((cfg && cfg.sku) || "cc.srf")],
+    [["Name", ((cfg && cfg.os_label) || "Rosewood OS") + " \u00b7 " + ((cfg && cfg.sku) || "cc.srf")],
      ["Version", a.commit || "\u2014"],
      ["Platform", a.platform || "\u2014"]].forEach(function (r) {
       rows.appendChild(el("span", "srf-about-k", r[0])); rows.appendChild(el("span", "srf-about-v", r[1]));
@@ -223,20 +223,15 @@
 
   function showMenu(viaKey) {
     if (menu) { hideAll(); return; }
-    var S = sys();
-    menu = el("div", "srf-who-menu srf-who-root"); menu.setAttribute("role", "menu");
-    menu.appendChild(menuItem("Reload Surface", function () { hideAll(); if (S.reload) S.reload(); else location.reload(); }));
-    menu.appendChild(el("hr"));
-    menu.appendChild(menuItem("Skins", function () { hideAll(); if (S.skins) S.skins(); }));
-    // deskstyle-p1: owner always; a guest only while the owner allows it
-    if (stylingOn()) menu.appendChild(menuItem("Edit desk style\u2026", function () { hideAll(); openStyling(); }));
-    menu.appendChild(el("hr"));
-    if (cfg && (cfg.accounts || cfg.mindsets)) {
-      var mi = menuItem("Mindsets", function () { openSub(mi); }, "", true);
-      mi.addEventListener("keydown", function (e) { if (e.key === "ArrowRight" && !sub) { e.preventDefault(); openSub(mi); } });
-      menu.appendChild(mi);
+    // The chip is purely the Mindset switcher: Skins, desk style, Reload and About live in the
+    // Start Menu header/footer, so none of them are repeated here.
+    menu = el("div", "srf-who-menu srf-who-root srf-who-mindsets"); menu.setAttribute("role", "menu");
+    menu.setAttribute("aria-label", "Mindsets");
+    if (cfg && (cfg.accounts || cfg.mindsets)) fillMindsets(menu);
+    else {
+      menu.appendChild(el("p", "srf-who-head", "Mindsets"));
+      menu.appendChild(el("p", "srf-who-note", "Mindsets are off on this desk."));
     }
-    menu.appendChild(menuItem("About", function () { hideAll(); openAbout(); }));
     menu.addEventListener("keydown", function (e) { if (e.target.parentNode === menu) walk(menu, e); });
     document.body.appendChild(menu);
     var r = chip.getBoundingClientRect(), mr = menu.getBoundingClientRect();

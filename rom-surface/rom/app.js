@@ -2773,14 +2773,14 @@
     var shelf = bmShelf(t);
     var b = document.createElement("button"); b.type = "button"; b.className = "bm-tile";
     b.style.setProperty("--bm-c", bmShelfColor(shelf));
-    b.innerHTML = '<span class="bm-ico"></span><span class="bm-name"></span><span class="bm-chip"></span>';
+    // hero cartridge tile: icon + one-line Alice Case title only (role chips live in ALL ROMS)
+    b.innerHTML = '<span class="bm-ico"></span><span class="bm-name"></span>';
     var ico = b.querySelector(".bm-ico");
     var kit = bmIconImg(t, 64);
     if (kit) { kit.onerror = function () { kit.remove(); ico.textContent = bmMono(disp); }; ico.appendChild(kit); ico.classList.add("has-cart"); }
     else if (t.icon) { var im = document.createElement("img"); im.alt = ""; im.src = t.icon; im.onerror = function () { ico.textContent = bmMono(disp); }; ico.appendChild(im); }
     else ico.textContent = bmMono(disp);
     b.querySelector(".bm-name").textContent = disp;
-    bmPaintChip(b, t);
     b.title = disp + (t.chip_code ? " \u00b7 " + t.chip_code : "") + " \u00b7 " + shelf;
     b.setAttribute("data-rom", t.id || "");
     bmCartArt(b, t);

@@ -681,3 +681,29 @@ body.cab-left .srf-cab-tab {
 .bm-row:has(> .bm-cart-art) .bm-ico {
   display: none;
 }
+
+/* Start Menu RECENT: hero cartridge icon centered on the toy cartridge, one-line title, no role chip */
+.bm-recent .bm-tile { align-items: center; text-align: center; padding: 9px 8px 18px; gap: 6px; }
+.bm-recent .bm-tile .bm-ico,
+.bm-recent .bm-tile .bm-ico.has-cart {
+  width: 64px;
+  height: 64px;
+  margin: 0 auto;
+  background: transparent;
+  border: 0;
+}
+.bm-recent .bm-tile .bm-ico:not(.has-cart) {
+  background: #191715;
+  border: 1px solid rgba(255, 253, 249, 0.45);
+  border-radius: 6px;
+  font-size: 18px;
+}
+.bm-recent .bm-tile .bm-cart-art { width: 100%; }
+.bm-recent .bm-tile .bm-name { text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; -webkit-line-clamp: 1; }
+.bm-recent .bm-tile .bm-chip { display: none; }
+/* Keep the 3x3 RECENT bay fully visible: trim the tray padding and row gap around the 64px hero icons */
+.bm-recent { padding: 8px 10px 8px; }
+.bm-recent .bm-title { margin-bottom: 6px; }
+.bm-recent .bm-grid { gap: 8px; }
+.bm-recent .bm-tile { padding: 6px 8px 15px; gap: 4px; }
+.bm-recent .bm-tile .bm-name { padding: 2px 6px; }

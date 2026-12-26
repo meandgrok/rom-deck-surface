@@ -351,7 +351,7 @@ ABOUT = _about()
 
 
 def config() -> dict[str, Any]:
-    cfg = {"os_label": "IOX OS", "port": 43177}
+    cfg = {"os_label": "Rosewood OS", "port": 43177}
     cfg.update(load_json(CONFIG))
     cfg.update(load_json(CONFIG_LOCAL))  # per-machine overrides (git-ignored), e.g. {"os_label": "MyPI"}
     return cfg
@@ -1848,7 +1848,7 @@ class Handler(SimpleHTTPRequestHandler):
             return
         if path == "/api/config":
             cfg = config()
-            self._json(200, {"ok": True, "os_label": str(cfg.get("os_label") or "IOX OS"), "sku": SKU,
+            self._json(200, {"ok": True, "os_label": str(cfg.get("os_label") or "Rosewood OS"), "sku": SKU,
                              "grok": grok_pill_ok(), "update": updater.button_on(),
                              "about": ABOUT, **self._profile_info()})
             return
