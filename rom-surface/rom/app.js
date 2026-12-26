@@ -2301,6 +2301,8 @@
     "cc.spt": { shelf: "Catalogs, Media & Skins", alice: "callSPOT", order: 3 },
     "mira.dsc": { shelf: "Catalogs, Media & Skins", alice: "miraDSC", order: 4 },
     "mira.ide": { shelf: "Catalogs, Media & Skins", alice: "miraIDE", order: 5 },
+    "pocket-internet-surface": { shelf: "Catalogs, Media & Skins", alice: "miraNET", order: 6 },
+    "mira.net": { shelf: "Catalogs, Media & Skins", alice: "miraNET", order: 6 },
     // 5. Studios
     "smh.kd1": { shelf: "Studios", alice: "clueSTUDIO", order: 1 },
     "build-a-book": { shelf: "Studios", alice: "bookSTUDIO", order: 2 },
