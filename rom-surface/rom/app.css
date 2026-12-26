@@ -2511,3 +2511,31 @@ html.srf-veiling.srf-veil-out::after { animation: srf-veil-out .3s ease-in both;
 
 /* Chip dropdown is purely the Mindset switcher */
 .srf-who-mindsets .srf-who-head { font-weight: 700; letter-spacing: .12em; text-transform: uppercase; font-size: 10.5px; }
+
+/* ARS-235: sideCAB not installed: themed note inside the dock (same look as the fileFIND install note). */
+.srf-cab iframe[hidden] { display: none; }
+.srf-cab-missing {
+  flex: 1 1 auto; min-height: 0; position: relative;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+  padding: 20px; text-align: center; overflow: hidden;
+  background: var(--dex-panel, var(--srf-paper)); color: var(--srf-ink, var(--dex-ink));
+  font-family: var(--srf-font, var(--dex-font));
+}
+.srf-cab-missing[hidden] { display: none; }
+.srf-cab-missing img { width: 64px; height: 64px; object-fit: contain; display: block; }
+.srf-cab-missing p { margin: 0; font-size: 14px; line-height: 1.4; }
+
+/* ARS-235: uninstall / remove-link confirmation (in-app, themed like the Store) and the result toast. */
+.srf-uninstall { min-width: 0; width: min(460px, 92vw); }
+.srf-uninstall-text { margin: 4px 0 10px; font-size: 13px; line-height: 1.45; }
+.srf-uninstall-keep { margin: 6px 0 4px; }
+.srf-uninstall-keep[hidden] { display: none; }
+.srf-store-actions .srf-store-remove { opacity: .9; }
+.srf-toast {
+  position: fixed; left: 50%; bottom: 72px; transform: translateX(-50%); z-index: 60;
+  padding: 9px 18px; border-radius: 999px; pointer-events: none;
+  background: var(--dex-panel, var(--srf-paper)); color: var(--srf-ink, var(--dex-ink));
+  border: 1px solid var(--srf-accent, var(--srf-gold, var(--dex-accent)));
+  box-shadow: var(--srf-win-shadow); font: 13px var(--srf-font, var(--dex-font));
+}
+.srf-toast[hidden] { display: none; }

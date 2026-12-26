@@ -2935,6 +2935,7 @@
       if (j && j.blocked) { cabBlocked = true; cabEl.hidden = true; cabTab.hidden = true; return; }
       if (!j || !j.ok) return;
       if (j.installed === false) { showCabMissing(); return; } // CAB_MISSING 20261219
+      hideCabMissing();
       cab.url = j.url;
       // DOCKED 20261119 (t1861u): ?dock=1 tells CAB it sits in this dock, not in a desk window, so it
       // hides the window buttons it cannot use here (this bar has the working ones). The pop-out keeps cab.url.
@@ -2945,12 +2946,48 @@
   }
   function cabSet(k, v) { cab[k] = v; paintCab(); remember(); }
   // CAB_MISSING 20261219: CAB is not installed beside this desk; say so plainly instead of a 502 page.
+  // ARS-235: sideCAB is not installed on this desk: the same clean, themed note as the fileFIND install note
+  // (cartridge icon, one line, Open in Store -> Core OS). Drawn by the desk itself, so no iframe page loads.
+  var cabMissing = false;
   function showCabMissing() {
     if (!cabFrame) return;
+    cabMissing = true;
     cabFrame.removeAttribute("src");
-    cabFrame.srcdoc = '<!doctype html><meta charset="utf-8"><body style="margin:0;padding:18px;font:13px/1.5 system-ui,sans-serif;color:#ddd;background:#1b1b1f">'
-      + '<p style="margin:0 0 8px;font-weight:600">CAB is not installed</p>'
-      + '<p style="margin:0">The cabinet writer comes from the <code>cab-tool</code> repo. Clone it next to <code>rom-deck-surface</code> and reload the desk to use this dock.</p></body>';
+    cabFrame.removeAttribute("srcdoc");
+    cabFrame.hidden = true;
+    var box = $("#cabMissing");
+    if (!box) return;
+    if (!box.childNodes.length) {
+      var img = bmIconImg({ id: "cc.cab", chip_code: "cc.cab", name: "sideCAB" }, 64, "srf-cab-missing-ico");
+      if (img) box.appendChild(img);
+      var p = document.createElement("p");
+      p.textContent = "sideCAB isn't installed on this desk yet.";
+      box.appendChild(p);
+      var acts = document.createElement("div");
+      acts.className = "srf-find-actions";
+      acts.innerHTML = '<button type="button" class="srf-cab-store is-primary">Open in Store</button>';
+      box.appendChild(acts);
+      acts.querySelector(".srf-cab-store").addEventListener("click", function (e) {
+        e.stopPropagation();
+        openStore("Core OS");
+      });
+    }
+    box.hidden = false;
+  }
+  function hideCabMissing() {
+    cabMissing = false;
+    var box = $("#cabMissing");
+    if (box) box.hidden = true;
+    if (cabFrame) cabFrame.hidden = false;
+  }
+  // ARS-235: after sideCAB is installed or uninstalled, ask the desk again and redraw the dock.
+  function resetCabDock() {
+    cab.url = "";
+    cabLoading = null;
+    if (wins[CAB_POP]) closeWin(wins[CAB_POP]);
+    if (cabFrame) { cabFrame.removeAttribute("src"); cabFrame.removeAttribute("srcdoc"); }
+    hideCabMissing();
+    if (cab.open && !cab.pop) loadCab();
   }
   function cabPop() {
     loadCab().then(function () {
@@ -4338,6 +4375,7 @@
                         (res.backup_path ? " (backup saved)" : "") + ".";
                     }
                     if (typeof loadTiles === "function") loadTiles();
+                    if ((rom.id === "cc.cab" || rom.tile_id === "cc.cab") && cabMissing) resetCabDock();
                     paintStore(false);
                   } else {
                     btn.disabled = false;
@@ -4365,11 +4403,106 @@
             actions.appendChild(openBtn);
           }
 
+          // ARS-235: Uninstall (managed Store install) or Remove link (dev folder / unmanaged), with an in-app confirm.
+          var desk = rom.desk || ((rom.status === "installed" || rom.status === "update") ? "managed" : "");
+          if (rom.status === "linked") badge.textContent = "Linked dev folder";
+          if ((desk === "managed" || desk === "shelf" || desk === "link") && rom.id !== "cc.srf") {
+            var rmBtn = document.createElement("button");
+            rmBtn.type = "button";
+            rmBtn.className = "srf-ghost srf-store-remove";
+            rmBtn.textContent = desk === "link" ? "Remove link" : "Uninstall";
+            rmBtn.setAttribute("data-desk", desk);
+            rmBtn.addEventListener("click", function () { askUninstall(rom, desk); });
+            actions.appendChild(rmBtn);
+          }
+
           foot.appendChild(actions);
           card.appendChild(foot);
           listEl.appendChild(card);
     });
   }
+  // ---------- ARS-235: toast + uninstall confirm ----------
+  var toastTimer = 0;
+  function showToast(msg) {
+    var t = $("#srfToast");
+    if (!t) { say(msg); return; }
+    t.textContent = msg;
+    t.hidden = false;
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.hidden = true; }, 3600);
+  }
+  var uninstallPending = null;
+  function askUninstall(rom, desk) {
+    var dlg = $("#uninstallAsk");
+    if (!dlg) return;
+    var link = desk === "link";
+    var name = rom.title || rom.id;
+    uninstallPending = { rom: rom, desk: desk };
+    $("#uninstallTitle").textContent = (link ? "Remove link to " : "Uninstall ") + name + "?";
+    $("#uninstallText").textContent = link
+      ? "This stops " + name + " if it is running and removes its link from this desk. The dev folder and its files stay where they are."
+      : "This stops " + name + " if it is running, closes its window, and removes its installed package.";
+    $("#uninstallKeepRow").hidden = link;
+    $("#uninstallKeep").checked = true;
+    $("#uninstallNote").textContent = "";
+    $("#uninstallGo").textContent = link ? "Remove link" : "Uninstall";
+    $("#uninstallGo").disabled = false;
+    if (!dlg.open) dlg.showModal();
+    $("#uninstallCancel").focus();
+  }
+  function closeRomWindows(ids) {
+    Object.keys(wins).slice().forEach(function (k) {
+      var w = wins[k];
+      if (!w) return;
+      var owner = w.spec && w.spec.child ? w.spec.parent : k;
+      if (ids.indexOf(k) >= 0 || ids.indexOf(owner) >= 0) closeWin(w);
+    });
+  }
+  function afterRemoved(rom, res) {
+    var ids = [rom.tile_id || rom.id, rom.id];
+    closeRomWindows(ids);
+    if (ids.indexOf("cc.cab") >= 0) resetCabDock();
+    if (ids.indexOf("cc.fnd") >= 0 && wins[FIND_WIN]) closeWin(wins[FIND_WIN]);
+    var name = rom.title || res.title || rom.id;
+    showToast(res.action === "unlink" ? name + " link removed." : name + " uninstalled.");
+    return loadTiles().then(function () {
+      paintDockList();
+      paintStore(false);
+    }, function () { paintStore(false); });
+  }
+  (function wireUninstall() {
+    var dlg = $("#uninstallAsk");
+    if (!dlg) return;
+    $("#uninstallCancel").addEventListener("click", function () { dlg.close(); uninstallPending = null; });
+    dlg.addEventListener("cancel", function () { uninstallPending = null; });
+    $("#uninstallGo").addEventListener("click", function () {
+      var pend = uninstallPending;
+      if (!pend) return;
+      var go = $("#uninstallGo");
+      go.disabled = true;
+      var keep = $("#uninstallKeep").checked;
+      fetch("/api/store/uninstall", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: pend.rom.id, keep_data: pend.desk === "link" ? true : keep }),
+      })
+        .then(function (r) { return r.json(); })
+        .then(function (res) {
+          go.disabled = false;
+          if (res && res.ok) {
+            dlg.close();
+            uninstallPending = null;
+            afterRemoved(pend.rom, res);
+          } else {
+            $("#uninstallNote").textContent = "Couldn't remove it: " + ((res && res.error) || "unknown error");
+          }
+        })
+        .catch(function (err) {
+          go.disabled = false;
+          $("#uninstallNote").textContent = "Couldn't remove it: " + err;
+        });
+    });
+  })();
   function updateStoreBadge(count) {
     var b = $("#dockStoreBadge");
     if (!b) return;

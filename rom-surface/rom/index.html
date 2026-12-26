@@ -42,6 +42,7 @@
     <button type="button" id="cabHide" title="Minimize to the CAB tab">&#8211;</button>
   </div>
   <iframe title="cc.cab" allow="clipboard-read; clipboard-write"></iframe>
+  <div class="srf-cab-missing" id="cabMissing" role="status" hidden></div>
 </aside>
 <button type="button" class="srf-cab-tab" id="cabtab" title="Open the cabinet writer" hidden>CAB</button>
 <footer class="srf-dock" id="dock">
@@ -201,6 +202,20 @@
       <button value="cancel" class="srf-keep">Done</button>
     </div>
   </form>
+</dialog>
+<div class="srf-toast" id="srfToast" role="status" aria-live="polite" hidden></div>
+<dialog class="srf-ask srf-uninstall" id="uninstallAsk" aria-labelledby="uninstallTitle">
+  <p class="srf-ask-title" id="uninstallTitle">Uninstall</p>
+  <p class="srf-uninstall-text" id="uninstallText"></p>
+  <label class="srf-set srf-uninstall-keep" id="uninstallKeepRow">
+    <input type="checkbox" id="uninstallKeep" checked>
+    <span><b>Keep saved data (store/)</b><small>Saved data stays on this desk, so reinstalling brings it back.</small></span>
+  </label>
+  <p class="srf-ask-note" id="uninstallNote"></p>
+  <div class="srf-ask-row">
+    <button type="button" class="srf-ghost" id="uninstallCancel">Cancel</button>
+    <button type="button" class="srf-keep srf-uninstall-go" id="uninstallGo">Uninstall</button>
+  </div>
 </dialog>
 <script src="cart-art.js?v=20261224-cartart"></script>
 <script src="app.js?v=20261226-rosewood"></script>

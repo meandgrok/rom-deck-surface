@@ -85,9 +85,33 @@ def _find_cab_dir() -> Path:
     return CAB_DIRS[0]
 
 
+def _cab_seated_dir() -> Path | None:
+    """ARS-235: a seated sideCAB cartridge on the deck's rom shelf (Store install or dev link), if any."""
+    try:
+        for folder, man in L.iter_seated():
+            if L.slugify(str(man.get("id") or man.get("sku") or folder.name)) == L.slugify("cc.cab"):
+                return folder
+    except Exception:
+        pass
+    return None
+
+
+def _cab_server() -> Path | None:
+    """Folder holding sideCAB's server.py: a sibling cab-tool / CAB checkout first, else the seated cartridge."""
+    for d in CAB_DIRS:
+        if (d / "prod" / "cab_sys" / "server.py").is_file():
+            return d / "prod" / "cab_sys"
+    seated = _cab_seated_dir()
+    if seated is not None:
+        for c in (seated / "prod" / "cab_sys", seated):
+            if (c / "server.py").is_file():
+                return c
+    return None
+
+
 def cab_installed() -> bool:
     """CAB is on this desk when its folder is found, or when something already answers on CAB's port."""
-    return any((d / "prod" / "cab_sys" / "server.py").is_file() for d in CAB_DIRS) or bool(L.health_up(CAB_PORT))
+    return _cab_server() is not None or bool(L.health_up(CAB_PORT))
 
 
 CAB_DIR = _find_cab_dir()
@@ -515,7 +539,263 @@ def _store_catalog(fresh: bool = False) -> dict[str, Any]:
             "installed_version": inst_ver,
             "status": status,
         })
+    _store_mark_desk(rows, lib)
     return {"ok": True, "source": source, "library_dir": str(lib), "roms": rows}
+
+
+# ---------- ARS-235: uninstall a managed ROM / remove a dev-folder link ----------
+
+SURFACE_IDS = {"cc.srf", "rom-surface", "surface", "rom-deck-surface"}
+_UNINSTALL_LOCK = threading.Lock()
+
+
+def _slug(x: Any) -> str:
+    return L.slugify(str(x or ""))
+
+
+def _library_children(lib: Path) -> list[Path]:
+    if not lib.is_dir():
+        return []
+    return [c for c in sorted(lib.iterdir()) if not c.name.startswith(("_", "."))]
+
+
+def _folder_ids(folder: Path) -> set[str]:
+    ids = {_slug(folder.name)}
+    rec = _rom_install.read_installed(folder) if _rom_install is not None else None
+    if rec and rec.get("id"):
+        ids.add(_slug(rec["id"]))
+    try:
+        man = json.loads((folder / "rom.manifest").read_text(encoding="utf-8-sig"))
+        for k in ("id", "sku"):
+            if man.get(k):
+                ids.add(_slug(man[k]))
+    except (OSError, ValueError, AttributeError):
+        pass
+    return ids
+
+
+def _library_folder_for(rid: str, lib: Path) -> Path | None:
+    want = _slug(rid)
+    for child in _library_children(lib):
+        if (child.is_dir() or child.is_symlink()) and want in _folder_ids(child):
+            return child
+    return None
+
+
+def _link_row_matches(row: dict[str, Any], rid: str) -> bool:
+    want = _slug(rid)
+    if not want:
+        return False
+    ids = {_slug(row.get("id"))}
+    try:
+        folder = Path(str(row.get("path") or "")).expanduser()
+        ids.add(_slug(folder.name))
+        if folder.is_dir():
+            ids |= _folder_ids(folder)
+    except OSError:
+        pass
+    return want in ids
+
+
+def _link_rows_for(rid: str) -> list[dict[str, Any]]:
+    return [row for row in L.read_links() if _link_row_matches(row, rid)]
+
+
+def _desk_state(rid: str, lib: Path) -> dict[str, Any]:
+    """How a ROM sits on this desk: managed (Store .rom install), link (dev folder), shelf (unmanaged copy), or none."""
+    folder = _library_folder_for(rid, lib)
+    if folder is not None and not folder.is_symlink():
+        rec = _rom_install.read_installed(folder) if _rom_install is not None else None
+        if rec and rec.get("id"):
+            return {"desk": "managed", "folder": folder}
+        if (folder / "rom.manifest").is_file() or (folder / "server.py").is_file():
+            return {"desk": "shelf", "folder": folder}
+    if folder is not None and folder.is_symlink():
+        return {"desk": "link", "folder": folder, "symlink": True}
+    if _link_rows_for(rid):
+        return {"desk": "link", "folder": None}
+    return {"desk": "", "folder": None}
+
+
+def _store_mark_desk(rows: list[dict[str, Any]], lib: Path) -> None:
+    seen: set[str] = set()
+    for row in rows:
+        st = _desk_state(row["id"], lib)
+        row["desk"] = st["desk"]
+        seen.add(_slug(row["id"]))
+        seen.add(_slug(row.get("tile_id")))
+        if st["desk"] == "link" and row.get("status") == "get":
+            row["status"] = "linked"
+        if st["desk"] == "shelf" and row.get("status") == "get":
+            row["status"] = "installed"
+            row["installed_version"] = row.get("installed_version") or "dev"
+    # dev-folder links that are not in the Store index still get a card, so they can be unlinked here
+    extra: list[tuple[str, Path | None]] = []
+    for link in L.read_links():
+        try:
+            folder = Path(str(link.get("path") or "")).expanduser()
+        except OSError:
+            continue
+        rid = _slug(link.get("id") or folder.name)
+        if folder.is_dir():
+            try:
+                man = json.loads((folder / "rom.manifest").read_text(encoding="utf-8-sig"))
+                rid = _slug(man.get("id") or man.get("sku") or rid)
+            except (OSError, ValueError, AttributeError):
+                pass
+        extra.append((rid, folder if folder.is_dir() else None))
+    for child in _library_children(lib):
+        if child.is_symlink() or (child.is_dir() and not (_rom_install and _rom_install.read_installed(child))):
+            extra.append((_slug(child.name), child))
+    for rid, folder in extra:
+        if not rid or rid in seen or rid in SURFACE_IDS:
+            continue
+        seen.add(rid)
+        man: dict[str, Any] = {}
+        if folder is not None:
+            try:
+                man = json.loads((folder / "rom.manifest").read_text(encoding="utf-8-sig"))
+            except (OSError, ValueError, AttributeError):
+                man = {}
+        st = _desk_state(rid, lib)
+        if not st["desk"]:
+            continue
+        rows.append({
+            "id": rid, "tile_id": rid, "title": str(man.get("title") or man.get("name") or rid),
+            "category": str(man.get("category") or ""), "repo": "", "visibility": "local", "producer": "",
+            "description": str(man.get("description") or "Local dev folder linked to this desk."),
+            "latest": "", "installed_version": "dev", "status": "linked" if st["desk"] == "link" else "installed",
+            "data_paths": [], "desk": st["desk"], "local_only": True,
+        })
+
+
+def _kept_data_paths(folder: Path) -> list[str]:
+    """User-data folders to keep on uninstall: the package's data_paths plus store/ (always treated as saved data)."""
+    paths: list[str] = ["store/"]
+    rec = _rom_install.read_installed(folder) if _rom_install is not None else None
+    if rec and isinstance(rec.get("data_paths"), list):
+        paths += [str(x) for x in rec["data_paths"]]
+    out: list[str] = []
+    for raw in paths:
+        rel = str(raw).replace("\\", "/").strip().lstrip("/")
+        parts = [x for x in rel.split("/") if x not in ("", ".")]
+        if not parts or any(x == ".." for x in parts) or ":" in rel:
+            continue
+        norm = "/".join(parts)
+        if norm not in out:
+            out.append(norm)
+    return out
+
+
+def _under_kept(rel: str, kept: list[str]) -> bool:
+    r = rel.casefold()
+    return any(r == k.casefold() or r.startswith(k.casefold() + "/") for k in kept)
+
+
+def _holds_kept(rel: str, kept: list[str]) -> bool:
+    r = rel.casefold() + "/"
+    return any(k.casefold().startswith(r) for k in kept)
+
+
+def _remove_code(folder: Path, kept: list[str], rel: str = "") -> None:
+    """Delete package files under folder, leaving kept data paths in place. Never follows symlinks."""
+    for child in list(folder.iterdir()):
+        crel = f"{rel}/{child.name}" if rel else child.name
+        if _under_kept(crel, kept):
+            continue
+        if child.is_dir() and not child.is_symlink() and _holds_kept(crel, kept):
+            _remove_code(child, kept, crel)
+            continue
+        if child.is_dir() and not child.is_symlink():
+            shutil.rmtree(child)
+        else:
+            child.unlink()
+
+
+def _stop_rom_for_uninstall(rid: str, folder: Path | None) -> dict[str, Any]:
+    slug = _slug(rid)
+    ports: set[int] = set()
+    if folder is not None:
+        try:
+            man = json.loads((folder / "rom.manifest").read_text(encoding="utf-8-sig"))
+            if man.get("port"):
+                ports.add(int(man["port"]))
+        except (OSError, ValueError, TypeError, AttributeError):
+            pass
+    rp = rom_port(slug)
+    if rp:
+        ports.add(int(rp))
+    with LOCK:
+        if slug in OPEN:
+            ports.add(int(OPEN.pop(slug)))
+        for p in list(ports):
+            STARTED.pop(p, None)
+    RECIPE.pop(slug, None)
+    stopped: list[int] = []
+    if _rom_install is not None:
+        for p in sorted(ports):
+            if p == DESK_PORT:
+                continue
+            stopped += _rom_install.stop_rom_server(p, folder)
+    return {"ports": sorted(ports), "stopped_pids": stopped}
+
+
+def _store_uninstall(rid: str, keep_data: bool = True) -> dict[str, Any]:
+    rid = str(rid or "").strip()
+    if not rid:
+        return {"ok": False, "error": "id required"}
+    if _rom_install is not None and not _rom_install.ID_RE.fullmatch(rid):
+        return {"ok": False, "error": "bad rom id"}
+    if "/" in rid or "\\" in rid or ".." in rid:
+        return {"ok": False, "error": "bad rom id"}
+    if _slug(rid) in {_slug(x) for x in SURFACE_IDS}:
+        return {"ok": False, "error": "Rosewood OS itself cannot be uninstalled from the Store."}
+    lib = _store_library()
+    with _UNINSTALL_LOCK:
+        st = _desk_state(rid, lib)
+        kind = st["desk"]
+        if not kind:
+            return {"ok": False, "error": f"{rid} is not installed on this desk."}
+        title = rid
+        folder = st.get("folder")
+        if kind == "link" and folder is None:
+            rows = _link_rows_for(rid)
+            try:
+                folder = Path(str(rows[0].get("path") or "")).expanduser()
+            except (IndexError, OSError):
+                folder = None
+        if folder is not None:
+            try:
+                man = json.loads((folder / "rom.manifest").read_text(encoding="utf-8-sig"))
+                title = str(man.get("title") or man.get("name") or rid)
+            except (OSError, ValueError, AttributeError):
+                pass
+        if kind == "link":
+            # dev-folder link: drop the registration only. The external folder is never touched.
+            stop = _stop_rom_for_uninstall(rid, folder if folder and folder.is_dir() else None)
+            if st.get("symlink") and st.get("folder") is not None:
+                st["folder"].unlink()  # removes the symlink itself, not what it points to
+            rows = L.read_links()
+            drop = [r for r in rows if _link_row_matches(r, rid)]
+            L.write_links([r for r in rows if not any(r is d for d in drop)])
+            _log(f"store: removed dev link {rid}")
+            return {"ok": True, "action": "unlink", "id": _slug(rid), "title": title, **stop}
+        assert folder is not None
+        lib_r = lib.resolve()
+        if folder.resolve().parent != lib_r or folder.is_symlink():
+            return {"ok": False, "error": "refusing to uninstall outside the ROM library"}
+        stop = _stop_rom_for_uninstall(rid, folder)
+        kept = _kept_data_paths(folder) if keep_data else []
+        present = [k for k in kept if (folder / k).exists()]
+        if kept:
+            _remove_code(folder, kept)
+            if not any(folder.iterdir()):
+                folder.rmdir()
+        else:
+            shutil.rmtree(folder)
+        _log(f"store: uninstalled {rid} ({kind}); kept data: {present if keep_data else 'none (deleted by choice)'}")
+        return {"ok": True, "action": "uninstall", "id": _slug(rid), "title": title, "kept_data": bool(keep_data),
+                "data_kept": present, "install_dir": str(folder), **stop}
 
 
 def _store_install_by_id(rid: str) -> dict[str, Any]:
@@ -1320,7 +1600,7 @@ _CSSURL_RE = re.compile(
     rb"""(url\(\s*["']?)/(?!/|skins/|fonts/|mypi/|__desk/|__lan/)""",
     re.I,
 )
-HOST_ONLY_POST = {"/api/install", "/api/store/install", "/api/link", "/api/release", "/api/own-window", "/api/bye", "/api/grok", "/api/update/check", "/api/update/apply", "/api/window/leave-fullscreen"}
+HOST_ONLY_POST = {"/api/install", "/api/store/install", "/api/store/uninstall", "/api/link", "/api/release", "/api/own-window", "/api/bye", "/api/grok", "/api/update/check", "/api/update/apply", "/api/window/leave-fullscreen"}
 HOST_ONLY_RE = re.compile(r"^/api/rom/[^/]+/(restart|focus)$")
 
 
@@ -1877,10 +2157,10 @@ class Handler(SimpleHTTPRequestHandler):
                 self._json(200, {"ok": False, "blocked": True, "id": rid, "error": "cab is not on this desk's rom list"})
                 return
             up = bool(L.health_up(CAB_PORT))
-            cab_dir = _find_cab_dir()
-            if not up and self.role == "owner" and (cab_dir / "prod" / "cab_sys" / "server.py").is_file():
-                _start_quiet([sys.executable, "server.py"], cab_dir / "prod" / "cab_sys", "CAB")
-            if not up and not (cab_dir / "prod" / "cab_sys" / "server.py").is_file():
+            cab_srv = _cab_server()  # ARS-235: sibling checkout or seated sideCAB cartridge
+            if not up and self.role == "owner" and cab_srv is not None:
+                _start_quiet([sys.executable, "server.py"], cab_srv, "CAB")
+            if not up and cab_srv is None:
                 # CAB_MISSING 20261219: nothing to load; the desk shows a friendly note instead of a 502 page
                 self._json(200, {"ok": True, "id": rid, "installed": False, "up": False})
                 return
@@ -2171,6 +2451,13 @@ class Handler(SimpleHTTPRequestHandler):
         if path == "/api/store/install":
             rid = str(data.get("id") or "").strip()
             res = _store_install_by_id(rid) if rid else {"ok": False, "error": "id required"}
+            self._json(200 if res.get("ok") else 400, res)
+            return
+        if path == "/api/store/uninstall":
+            # ARS-235: uninstall a managed ROM (keep saved data unless keep_data is false) or remove a dev link
+            rid = str(data.get("id") or "").strip()
+            keep = data.get("keep_data", True)
+            res = _store_uninstall(rid, keep_data=keep is not False) if rid else {"ok": False, "error": "id required"}
             self._json(200 if res.get("ok") else 400, res)
             return
         if path == "/api/install":
