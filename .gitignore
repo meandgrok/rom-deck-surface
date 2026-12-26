@@ -36,3 +36,7 @@ roms/*
 
 # Runtime account records created by the Surface
 .mypi/users/
+
+# Shared Help binder beside roms/ (runtime copies of each ROM's help/ guides)
+/help/
+/.rosewood-help-binder.json

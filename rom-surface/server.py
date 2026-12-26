@@ -669,6 +669,181 @@ def _store_mark_desk(rows: list[dict[str, Any]], lib: Path) -> None:
         })
 
 
+# ---------- ARS-238: shared Help binder ----------
+# Every installed or dev-linked ROM can ship a help/ folder of guides. Surface copies
+# them into one shared binder beside the roms/ library (<library parent>/help, or
+# ROSEWOOD_HELP_DIR), one subfolder per ROM named by its display name, plus
+# "Rosewood OS/" from rom-surface/help/. fileCAB's Help connector points at the binder
+# when ROSEWOOD_HELP_DIR is set. The binder is runtime data: /help/ is git-ignored.
+HELP_SOURCE = HERE / "help"  # rom-surface/help: Rosewood OS's own tracked guides
+HELP_CORE_NAME = "Rosewood OS"
+_HELP_LOCK = threading.Lock()
+_HELP_LEDGER = ".rosewood-help-binder.json"  # beside the binder: names of the booklet folders Surface manages
+
+
+def help_binder_dir() -> Path:
+    raw = os.environ.get("ROSEWOOD_HELP_DIR", "").strip()
+    if raw:
+        return Path(raw).expanduser()
+    return _store_library().expanduser().parent / "help"
+
+
+def _help_ledger_path(binder: Path) -> Path:
+    return binder.parent / _HELP_LEDGER
+
+
+def _help_ledger_read(binder: Path) -> set[str]:
+    try:
+        data = json.loads(_help_ledger_path(binder).read_text(encoding="utf-8"))
+        names = data.get("booklets") if isinstance(data, dict) else None
+        return {str(n) for n in names} if isinstance(names, list) else set()
+    except (OSError, ValueError):
+        return set()
+
+
+def _help_ledger_write(binder: Path, names: set[str]) -> None:
+    path = _help_ledger_path(binder)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps({"booklets": sorted(names)}, indent=2) + "\n", encoding="utf-8")
+    tmp.replace(path)
+
+
+def _help_folder_name(name: str, fallback: str) -> str:
+    """A display name made safe as one folder name: no separators, no traversal, no leading dot."""
+    s = re.sub(r'[\\/:*?"<>|\x00-\x1f]+', "-", str(name or "")).strip().strip(".").strip()
+    if not s or s in (".", ".."):
+        s = re.sub(r'[\\/:*?"<>|\x00-\x1f]+', "-", str(fallback or "ROM")).strip().strip(".") or "ROM"
+    return s[:80]
+
+
+def _help_roms() -> list[tuple[str, Path]]:
+    """(display name, rom root) for every seated or dev-linked ROM on this desk."""
+    out: list[tuple[str, Path]] = []
+    try:
+        seated = list(L.iter_seated())
+    except Exception:  # noqa: BLE001
+        seated = []
+    for folder, man in seated:
+        try:
+            root = folder.resolve()
+        except OSError:
+            continue
+        if not root.is_dir():
+            continue
+        rid = str(man.get("id") or man.get("sku") or folder.name)
+        if _slug(rid) in {_slug(x) for x in SURFACE_IDS} or root == _DECK.resolve():
+            continue
+        title = str(man.get("title") or man.get("name") or folder.name)
+        out.append((_help_folder_name(title, folder.name), root))
+    return out
+
+
+def _sync_booklet(src: Path, dest: Path) -> None:
+    """Mirror src into dest (copy new/changed files, drop files no longer in src). Never touches src."""
+    if dest.is_symlink():
+        dest.unlink()
+    dest.mkdir(parents=True, exist_ok=True)
+    want: set[str] = set()
+    for item in sorted(src.rglob("*")):
+        rel = item.relative_to(src)
+        if any(part.startswith(".") or part == "__pycache__" for part in rel.parts):
+            continue
+        if item.is_symlink() or not item.is_file():
+            continue
+        want.add(rel.as_posix())
+        target = dest / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if target.is_symlink():
+            target.unlink()
+        try:
+            same = target.is_file() and target.read_bytes() == item.read_bytes()
+        except OSError:
+            same = False
+        if not same:
+            shutil.copy2(item, target)
+    for item in sorted(dest.rglob("*"), reverse=True):
+        rel = item.relative_to(dest).as_posix()
+        if item.is_symlink() or item.is_file():
+            if rel not in want:
+                item.unlink()
+        elif item.is_dir() and not any(item.iterdir()):
+            item.rmdir()
+
+
+def sync_help_binder() -> dict[str, Any]:
+    """Bring the shared Help binder in line with the ROMs on this desk. Safe to call often."""
+    with _HELP_LOCK:
+        binder = help_binder_dir()
+        try:
+            if binder.resolve() == HELP_SOURCE.resolve() or binder.resolve() == _DECK.resolve():
+                return {"ok": False, "error": f"help binder would overlap tracked files: {binder}"}
+            binder.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            return {"ok": False, "error": str(exc)}
+        managed = _help_ledger_read(binder)
+        active: dict[str, Path] = {}
+        if HELP_SOURCE.is_dir():
+            active[HELP_CORE_NAME] = HELP_SOURCE
+        taken = {HELP_CORE_NAME.lower()}
+        for name, root in _help_roms():
+            src = root / "help"
+            if not src.is_dir() or src.is_symlink():
+                continue
+            folder = name
+            n = 2
+            while folder.lower() in taken:
+                folder = f"{name} ({n})"
+                n += 1
+            taken.add(folder.lower())
+            active[folder] = src
+        synced: list[str] = []
+        for folder, src in active.items():
+            dest = binder / folder
+            if dest.parent != binder:
+                continue
+            try:
+                if dest.exists() and not dest.is_dir():
+                    continue
+                if dest.is_dir() and not dest.is_symlink() and any(dest.iterdir()) and folder not in managed:
+                    continue  # a folder someone else put here: leave it alone
+                _sync_booklet(src, dest)
+                managed.add(folder)
+                synced.append(folder)
+            except OSError as exc:
+                _log(f"help binder: {folder}: {exc}")
+        removed: list[str] = []
+        try:
+            children = list(binder.iterdir())
+        except OSError:
+            children = []
+        for child in children:
+            if child.name in active or child.name not in managed:
+                continue
+            try:
+                if child.is_symlink():
+                    continue
+                if child.is_dir():
+                    shutil.rmtree(child)  # only a booklet Surface made, only inside the binder
+                    removed.append(child.name)
+                managed.discard(child.name)
+            except OSError as exc:
+                _log(f"help binder: remove {child.name}: {exc}")
+        try:
+            _help_ledger_write(binder, managed)
+        except OSError as exc:
+            _log(f"help binder: ledger: {exc}")
+        return {"ok": True, "binder": str(binder), "booklets": synced, "removed": removed}
+
+
+def _sync_help_quietly() -> None:
+    try:
+        res = sync_help_binder()
+        if not res.get("ok"):
+            _log(f"help binder: {res.get('error')}")
+    except Exception as exc:  # noqa: BLE001  the binder must never break the desk
+        _log(f"help binder: {type(exc).__name__}: {exc}")
+
+
 def _kept_data_paths(folder: Path) -> list[str]:
     """User-data folders to keep on uninstall: the package's data_paths plus store/ (always treated as saved data)."""
     paths: list[str] = ["store/"]
@@ -905,6 +1080,7 @@ def _rom_env() -> dict[str, str]:
     env.setdefault("MYPI_ROOT", str(_MYPI))
     env.setdefault("DECK_BUILTIN_SKINS", str(_DECK / "skins"))
     env.setdefault("FIND_LIB", str(_MYPI / "libs" / "find"))
+    env["ROSEWOOD_HELP_DIR"] = str(help_binder_dir())  # ARS-238: every rom server sees the shared Help binder
     return env
 
 
@@ -2451,6 +2627,7 @@ class Handler(SimpleHTTPRequestHandler):
         if path == "/api/store/install":
             rid = str(data.get("id") or "").strip()
             res = _store_install_by_id(rid) if rid else {"ok": False, "error": "id required"}
+            _sync_help_quietly()  # ARS-238
             self._json(200 if res.get("ok") else 400, res)
             return
         if path == "/api/store/uninstall":
@@ -2458,16 +2635,19 @@ class Handler(SimpleHTTPRequestHandler):
             rid = str(data.get("id") or "").strip()
             keep = data.get("keep_data", True)
             res = _store_uninstall(rid, keep_data=keep is not False) if rid else {"ok": False, "error": "id required"}
+            _sync_help_quietly()  # ARS-238
             self._json(200 if res.get("ok") else 400, res)
             return
         if path == "/api/install":
             raw = str(data.get("path") or "").strip()
             res = L.install_cart(Path(raw)) if raw else {"ok": False, "error": "path required"}
+            _sync_help_quietly()  # ARS-238
             self._json(200 if res.get("ok") else 400, res)
             return
         if path == "/api/link":
             raw = str(data.get("path") or "").strip()
             res = L.link_cart(Path(raw)) if raw else {"ok": False, "error": "path required"}
+            _sync_help_quietly()  # ARS-238
             self._json(200 if res.get("ok") else 400, res)
             return
         if path == "/api/layout":
@@ -2487,6 +2667,8 @@ def main() -> int:
     global DESK_PORT
     port = int(os.environ.get("SURFACE_PORT") or config().get("port") or 43177)
     DESK_PORT = port
+    os.environ["ROSEWOOD_HELP_DIR"] = str(help_binder_dir())  # ARS-238: children inherit the binder path
+    _sync_help_quietly()  # ARS-238: shared Help binder matches the ROMs on this desk
     # surface-fix: on Windows SO_REUSEADDR lets a second desk bind the same port silently
     ThreadingHTTPServer.allow_reuse_address = sys.platform != "win32"
     httpd = ThreadingHTTPServer((BIND, port), Handler)

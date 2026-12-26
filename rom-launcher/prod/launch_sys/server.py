@@ -825,6 +825,18 @@ def install_cart(src: Path) -> dict[str, Any]:
             shutil.rmtree(tmp, ignore_errors=True)
 
 
+def _rom_launch_env() -> dict[str, str]:
+    """ARS-238: environment for a rom this launcher starts, with the shared Help binder path
+    (ROSEWOOD_HELP_DIR, beside the roms/ shelf unless already set)."""
+    env = dict(os.environ)
+    if not env.get("ROSEWOOD_HELP_DIR", "").strip():
+        try:
+            env["ROSEWOOD_HELP_DIR"] = str(primary_shelf().expanduser().parent / "help")
+        except OSError:
+            pass
+    return env
+
+
 def _popen_rom(
     argv: list[str], cwd: Path, title: str, man: dict[str, Any]
 ) -> dict[str, Any]:
@@ -844,6 +856,7 @@ def _popen_rom(
         "cwd": str(cwd),
         "stdout": log_f,
         "stderr": subprocess.STDOUT,
+        "env": _rom_launch_env(),
     }
     if sys.platform == "win32":
         cf = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -1216,6 +1229,7 @@ def launch_rom(rid: str) -> dict[str, Any]:
         "cwd": str(script.parent),
         "stdout": log_f,
         "stderr": subprocess.STDOUT,
+        "env": _rom_launch_env(),
     }
     if sys.platform == "win32":
         cf = getattr(subprocess, "CREATE_NO_WINDOW", 0)
