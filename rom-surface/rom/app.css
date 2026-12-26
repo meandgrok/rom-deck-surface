@@ -1886,3 +1886,69 @@ html.srf-veiling.srf-veil-out::after { animation: srf-veil-out .3s ease-in both;
   background: color-mix(in srgb, currentColor 10%, transparent);
   opacity: 0.82;
 }
+
+/* ============================================================================
+ * Start Menu role chips + ROM Store shelf tabs
+ * ========================================================================== */
+/* Role chips read as plain lowercase words: never uppercased, never clipped */
+.bm-chip {
+  text-transform: none;
+  white-space: nowrap;
+  max-width: 100%;
+  line-height: 1.3;
+}
+.bm-chip[hidden] { display: none; }
+.bm-row .bm-chip { white-space: nowrap; }
+
+/* Store shelf tabs: wrap cleanly, no horizontal overflow */
+.srf-store-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0 0;
+  max-width: 100%;
+}
+.srf-store-tabs:empty { display: none; }
+.srf-store-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid var(--dsc-border-soft);
+  background: transparent;
+  color: var(--dsc-ink-muted);
+  font: 600 12px var(--dsc-font, inherit);
+  letter-spacing: 0.01em;
+  text-transform: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.srf-store-tab:hover,
+.srf-store-tab:focus-visible {
+  color: var(--dsc-ink);
+  border-color: var(--dsc-border);
+  background: var(--dsc-hover);
+  outline: 0;
+}
+.srf-store-tab.is-active,
+.srf-store-tab[aria-selected="true"] {
+  color: var(--dsc-ink);
+  border-color: var(--dsc-accent);
+  background: color-mix(in srgb, var(--dsc-accent) 16%, transparent);
+}
+.srf-store-tab-count {
+  font-size: 10.5px;
+  font-weight: 500;
+  opacity: 0.7;
+  font-variant-numeric: tabular-nums;
+}
+.srf-store-empty {
+  padding: 36px 12px;
+  text-align: center;
+  color: var(--dsc-ink-muted);
+  font-size: 13px;
+  border: 1px dashed var(--dsc-border-soft);
+  border-radius: var(--dsc-radius);
+}

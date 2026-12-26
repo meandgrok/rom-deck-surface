@@ -2284,48 +2284,48 @@
   });
   var BM_KNOWN = {
     // 1. Core OS
-    "cc.tfc": { shelf: "Core OS", alice: "fileCAB", order: 1 },
-    "cc.cab": { shelf: "Core OS", alice: "sideCAB", order: 2 },
-    "cc.fnd": { shelf: "Core OS", alice: "fileFIND", order: 3 },
+    "cc.tfc": { shelf: "Core OS", alice: "fileCAB", order: 1, role: "files" },
+    "cc.cab": { shelf: "Core OS", alice: "sideCAB", order: 2, role: "sidebar" },
+    "cc.fnd": { shelf: "Core OS", alice: "fileFIND", order: 3, role: "search" },
     // 2. Rose Suite
-    "cc.rdm": { shelf: "Rose Suite", alice: "roseDOC", order: 1 },
-    "cc.sht": { shelf: "Rose Suite", alice: "roseCELL", order: 2 },
-    "cc.skb": { shelf: "Rose Suite", alice: "roseIMG", order: 3 },
-    "arch-i-tech": { shelf: "Rose Suite", alice: "rosePAGE", order: 4 },
+    "cc.rdm": { shelf: "Rose Suite", alice: "roseDOC", order: 1, role: "docs" },
+    "cc.sht": { shelf: "Rose Suite", alice: "roseCELL", order: 2, role: "sheets" },
+    "cc.skb": { shelf: "Rose Suite", alice: "roseIMG", order: 3, role: "art" },
+    "arch-i-tech": { shelf: "Rose Suite", alice: "rosePAGE", order: 4, role: "layout" },
     // 3. Planning & Vaults
-    "cc.dbx": { shelf: "Planning & Vaults", alice: "datBOX", order: 1 },
-    "bb.gtd": { shelf: "Planning & Vaults", alice: "planBIN", order: 2 },
-    "bb.grm": { shelf: "Planning & Vaults", alice: "roadMAP", order: 3 },
-    "bb.rqp": { shelf: "Planning & Vaults", alice: "bugBAY", order: 4 },
-    "abujo": { shelf: "Planning & Vaults", alice: "timeKEEP", order: 5 },
+    "cc.dbx": { shelf: "Planning & Vaults", alice: "datBOX", order: 1, role: "vault" },
+    "bb.gtd": { shelf: "Planning & Vaults", alice: "planBIN", order: 2, role: "tasks" },
+    "bb.grm": { shelf: "Planning & Vaults", alice: "roadMAP", order: 3, role: "roadmap" },
+    "bb.rqp": { shelf: "Planning & Vaults", alice: "bugBAY", order: 4, role: "bugs" },
+    "abujo": { shelf: "Planning & Vaults", alice: "timeKEEP", order: 5, role: "clock" },
     // 4. Catalogs, Media & Skins
-    "cc-clr": { shelf: "Catalogs, Media & Skins", alice: "clrCAT", order: 1 },
-    "cc.clr": { shelf: "Catalogs, Media & Skins", alice: "clrCAT", order: 1 },
-    "rom-cat": { shelf: "Catalogs, Media & Skins", alice: "romCAT", order: 2 },
-    "cc.rom": { shelf: "Catalogs, Media & Skins", alice: "romCAT", order: 2 },
-    "cc.spt": { shelf: "Catalogs, Media & Skins", alice: "callSPOT", order: 3 },
-    "mira.dsc": { shelf: "Catalogs, Media & Skins", alice: "miraDSC", order: 4 },
-    "mira.ide": { shelf: "Catalogs, Media & Skins", alice: "miraIDE", order: 5 },
-    "pocket-internet-surface": { shelf: "Catalogs, Media & Skins", alice: "miraNET", order: 6 },
-    "mira.net": { shelf: "Catalogs, Media & Skins", alice: "miraNET", order: 6 },
+    "cc-clr": { shelf: "Catalogs, Media & Skins", alice: "clrCAT", order: 1, role: "colors" },
+    "cc.clr": { shelf: "Catalogs, Media & Skins", alice: "clrCAT", order: 1, role: "colors" },
+    "rom-cat": { shelf: "Catalogs, Media & Skins", alice: "romCAT", order: 2, role: "catalog" },
+    "cc.rom": { shelf: "Catalogs, Media & Skins", alice: "romCAT", order: 2, role: "catalog" },
+    "cc.spt": { shelf: "Catalogs, Media & Skins", alice: "callSPOT", order: 3, role: "calls" },
+    "mira.dsc": { shelf: "Catalogs, Media & Skins", alice: "miraDSC", order: 4, role: "skins" },
+    "mira.ide": { shelf: "Catalogs, Media & Skins", alice: "miraIDE", order: 5, role: "code" },
+    "pocket-internet-surface": { shelf: "Catalogs, Media & Skins", alice: "miraNET", order: 6, role: "web" },
+    "mira.net": { shelf: "Catalogs, Media & Skins", alice: "miraNET", order: 6, role: "web" },
     // 5. Studios
-    "smh.kd1": { shelf: "Studios", alice: "clueSTUDIO", order: 1 },
-    "build-a-book": { shelf: "Studios", alice: "bookSTUDIO", order: 2 },
-    "elle.chp": { shelf: "Studios", alice: "zineSTUDIO", order: 3 },
-    "mem-deck-tech": { shelf: "Studios", alice: "deckSTUDIO", order: 4 },
-    "world-builder-studio": { shelf: "Studios", alice: "worldSTUDIO", order: 5 },
+    "smh.kd1": { shelf: "Studios", alice: "clueSTUDIO", order: 1, role: "detective" },
+    "build-a-book": { shelf: "Studios", alice: "bookSTUDIO", order: 2, role: "books" },
+    "elle.chp": { shelf: "Studios", alice: "zineSTUDIO", order: 3, role: "zines" },
+    "mem-deck-tech": { shelf: "Studios", alice: "deckSTUDIO", order: 4, role: "decks" },
+    "world-builder-studio": { shelf: "Studios", alice: "worldSTUDIO", order: 5, role: "worlds" },
     // 6. Toys & Games
-    "elle.fco": { shelf: "Toys & Games", alice: "firstCOLONY", order: 1 },
-    "elle.fc2": { shelf: "Toys & Games", alice: "firstCOLONY", order: 1 },
-    "elle.cty": { shelf: "Toys & Games", alice: "casinoTYCOON", order: 2 },
-    "despair": { shelf: "Toys & Games", alice: "playDESPAIR", order: 3 },
-    "elle.kde": { shelf: "Toys & Games", alice: "storyCHORDS", order: 4 },
-    "the-terminal-cross": { shelf: "Toys & Games", alice: "jaxCROSS", order: 5 },
+    "elle.fco": { shelf: "Toys & Games", alice: "firstCOLONY", order: 1, role: "colony" },
+    "elle.fc2": { shelf: "Toys & Games", alice: "firstCOLONY", order: 1, role: "colony" },
+    "elle.cty": { shelf: "Toys & Games", alice: "casinoTYCOON", order: 2, role: "casino" },
+    "despair": { shelf: "Toys & Games", alice: "playDESPAIR", order: 3, role: "office" },
+    "elle.kde": { shelf: "Toys & Games", alice: "storyCHORDS", order: 4, role: "chords" },
+    "the-terminal-cross": { shelf: "Toys & Games", alice: "jaxCROSS", order: 5, role: "mystery" },
     // 7. Research
-    "elle.evb": { shelf: "Research", alice: "emsVOYNICH", order: 1 },
-    "ems-voynich-bench": { shelf: "Research", alice: "emsVOYNICH", order: 1 },
-    "ems-tech-bench": { shelf: "Research", alice: "emsGENESIS", order: 2 },
-    "elle.gls": { shelf: "Research", alice: "dataFORESTER", order: 3 }
+    "elle.evb": { shelf: "Research", alice: "emsVOYNICH", order: 1, role: "voynich" },
+    "ems-voynich-bench": { shelf: "Research", alice: "emsVOYNICH", order: 1, role: "voynich" },
+    "ems-tech-bench": { shelf: "Research", alice: "emsGENESIS", order: 2, role: "genesis" },
+    "elle.gls": { shelf: "Research", alice: "dataFORESTER", order: 3, role: "forest" }
   };
   function bmLookupKnown(t) {
     if (!t) return null;
@@ -2364,6 +2364,22 @@
     if (known && known.alice) return known.alice;
     return raw;
   }
+  // Start Menu chip: short plain-English role label (never the raw cc.* / elle.* SKU).
+  // Known ROMs use the shelf map's role; unknown ROMs may carry manifest role/tagline; otherwise no chip.
+  function bmRoleLabel(t) {
+    if (!t) return "";
+    var known = bmLookupKnown(t);
+    if (known && known.role) return known.role;
+    var raw = String(t.role || t.tagline || "").trim();
+    if (!raw || /^(cc|elle|bb|mira|smh)[.-]/i.test(raw)) return "";
+    return raw;
+  }
+  function bmPaintChip(b, t) {
+    var chip = b.querySelector(".bm-chip");
+    var role = bmRoleLabel(t);
+    if (role) { chip.textContent = role; chip.hidden = false; }
+    else { chip.textContent = ""; chip.hidden = true; }
+  }
   function bmMono(name) {
     var s = String(name || "?").trim();
     // Alice Case (lowerUPPER): pick first char of lowercase prefix + first char of UPPER suffix (e.g. fileCAB -> FC, roseCELL -> RC)
@@ -2401,7 +2417,7 @@
     if (t.icon) { var im = document.createElement("img"); im.alt = ""; im.src = t.icon; im.onerror = function () { ico.textContent = bmMono(disp); }; ico.appendChild(im); }
     else ico.textContent = bmMono(disp);
     b.querySelector(".bm-name").textContent = disp;
-    b.querySelector(".bm-chip").textContent = t.chip_code || "";
+    bmPaintChip(b, t);
     b.title = disp + (t.chip_code ? " \u00b7 " + t.chip_code : "") + " \u00b7 " + shelf;
     b.setAttribute("data-rom", t.id || "");
     bmCartArt(b, t);
@@ -2416,7 +2432,7 @@
     b.innerHTML = '<span class="bm-ico"></span><span class="bm-name"></span><span class="bm-chip"></span>';
     b.querySelector(".bm-ico").textContent = bmMono(disp);
     b.querySelector(".bm-name").textContent = disp;
-    b.querySelector(".bm-chip").textContent = t.chip_code || "";
+    bmPaintChip(b, t);
     b.title = disp + (t.chip_code ? " \u00b7 " + t.chip_code : "") + " \u00b7 " + shelf;
     b.setAttribute("data-rom", t.id || "");
     bmCartArt(b, t);
@@ -2445,7 +2461,7 @@
     if (!tiles.length) { bmNote(left, "no roms on this deck yet"); return; }
     var list = tiles;
     if (q) list = tiles.filter(function (t) {
-      return (bmDisplayName(t) + " " + t.name + " " + (t.chip_code || "") + " " + t.id + " " + bmShelf(t)).toLowerCase().indexOf(q) >= 0;
+      return (bmDisplayName(t) + " " + t.name + " " + (t.chip_code || "") + " " + t.id + " " + bmShelf(t) + " " + bmRoleLabel(t)).toLowerCase().indexOf(q) >= 0;
     });
     var byId = {}; tiles.forEach(function (t) { byId[t.id] = t; });
     function pick(ids) { return (ids || []).map(function (id) { return byId[id]; }).filter(Boolean); }
@@ -3584,9 +3600,42 @@
     centered: function (id) { return !!wins[id] && isCentered(wins[id]); } };
 
   // ---------- Cartridge ROM Store ----------
+  // Store shelf filter: "All" plus the 7 Start Menu shelves, same shelf resolver (bmShelf).
+  var storeShelf = "All";
+  var storeRoms = [];
+  var STORE_TABS = ["All"].concat(BM_SHELVES.filter(function (s) { return s.key !== "other"; }).map(function (s) { return s.name; }));
+  function storeRomShelf(rom) {
+    return bmShelf({ id: rom.tile_id || rom.id, chip_code: rom.id, category: rom.category });
+  }
+  function paintStoreTabs() {
+    var tabsEl = $("#storeTabs");
+    if (!tabsEl) return;
+    tabsEl.innerHTML = "";
+    STORE_TABS.forEach(function (name) {
+      var n = name === "All" ? storeRoms.length : storeRoms.filter(function (r) { return storeRomShelf(r) === name; }).length;
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "srf-store-tab" + (name === storeShelf ? " is-active" : "");
+      b.setAttribute("role", "tab");
+      b.setAttribute("aria-selected", name === storeShelf ? "true" : "false");
+      b.setAttribute("data-shelf", name);
+      b.appendChild(document.createTextNode(name));
+      var c = document.createElement("span");
+      c.className = "srf-store-tab-count";
+      c.textContent = String(n);
+      b.appendChild(c);
+      b.addEventListener("click", function () {
+        storeShelf = name;
+        paintStoreTabs();
+        renderStoreList();
+      });
+      tabsEl.appendChild(b);
+    });
+  }
   function openStore() {
     var dlg = $("#romStore");
     if (!dlg) return;
+    storeShelf = "All";
     paintStore(false);
     if (!dlg.open) dlg.showModal();
   }
@@ -3606,10 +3655,28 @@
           var srcTag = d.source === "live" ? "live" : (d.source || "");
           libEl.textContent = (srcTag ? "· " + srcTag + " " : "") + (d.library_dir ? "· " + d.library_dir : "");
         }
-        var roms = d.roms || [];
-        updateStoreBadge(roms.filter(function (x) { return x && x.status === "update"; }).length);
-        listEl.innerHTML = "";
-        roms.forEach(function (rom) {
+        storeRoms = (d.roms || []).filter(Boolean);
+        updateStoreBadge(storeRoms.filter(function (x) { return x && x.status === "update"; }).length);
+        paintStoreTabs();
+        renderStoreList();
+      })
+      .catch(function (err) {
+        if (noteEl) noteEl.textContent = "Store load error: " + err;
+      });
+  }
+  function renderStoreList() {
+    var listEl = $("#storeList"), noteEl = $("#storeNote");
+    if (!listEl) return;
+    var roms = storeShelf === "All" ? storeRoms : storeRoms.filter(function (r) { return storeRomShelf(r) === storeShelf; });
+    listEl.innerHTML = "";
+    if (!roms.length) {
+      var empty = document.createElement("div");
+      empty.className = "srf-store-empty";
+      empty.textContent = storeShelf === "All" ? "No cartridges in the Store yet." : "No cartridges in " + storeShelf + " yet.";
+      listEl.appendChild(empty);
+      return;
+    }
+    roms.forEach(function (rom) {
           var card = document.createElement("div");
           card.className = "srf-store-card";
           card.setAttribute("data-rom-id", rom.id);
@@ -3709,11 +3776,7 @@
           foot.appendChild(actions);
           card.appendChild(foot);
           listEl.appendChild(card);
-        });
-      })
-      .catch(function (err) {
-        if (noteEl) noteEl.textContent = "Store load error: " + err;
-      });
+    });
   }
   function updateStoreBadge(count) {
     var b = $("#dockStoreBadge");

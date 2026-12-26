@@ -392,6 +392,12 @@ def merge_tiles() -> list[dict[str, Any]]:
         t = tiles[-1]
         t.update(resolve_case(rom, rid, case_shell, fit_idx))
         t["last_used"] = usage_last(usage, rid)
+        # optional manifest role/tagline: Start Menu chip fallback for ROMs outside the shelf map
+        man_opt = seated.get(slugify(str(rid))) or {}
+        if man_opt.get("role"):
+            t["role"] = str(man_opt.get("role"))
+        if man_opt.get("tagline"):
+            t["tagline"] = str(man_opt.get("tagline"))
         if t["case_type"] in FIT_CART_TYPES:
             t["case_shell"] = t["case_type"]
             if t["case_type"] == "julie" and t["case_tint"]:
@@ -708,6 +714,10 @@ def seated_tiles(existing_ids: set[str]) -> list[dict[str, Any]]:
                 "folder": str(folder),
             }
         )
+        if man.get("role"):
+            tiles[-1]["role"] = str(man.get("role"))
+        if man.get("tagline"):
+            tiles[-1]["tagline"] = str(man.get("tagline"))
     return tiles
 
 
