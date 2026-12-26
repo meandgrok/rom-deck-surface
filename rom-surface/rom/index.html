@@ -179,13 +179,18 @@
 <dialog class="srf-ask srf-store" id="romStore">
   <form method="dialog">
     <p class="srf-ask-title">ROM Store &amp; Updates <small id="storeLibLabel"></small></p>
-    <div class="srf-store-sys" id="storeSysUpdate" hidden>
+    <div class="srf-store-sys srf-os-update" id="storeSysUpdate">
       <div class="srf-store-sys-copy">
-        <b>Surface System Update</b>
-        <span id="storeSysNote">Check for newer Surface shell code (your data stays intact).</span>
+        <b class="srf-os-title"><span>Rosewood OS</span><span class="srf-os-dot" aria-hidden="true">&middot;</span><code class="srf-os-sha" id="osUpSha">&hellip;</code><span class="srf-os-pill" id="osUpPill" data-state="idle">Not checked yet</span></b>
+        <span id="osUpNote">Check Rosewood OS and the ROM Store for updates.</span>
+        <ul class="srf-os-commits" id="osUpCommits" hidden></ul>
+        <span class="srf-os-lan-note" id="storeSysNote" hidden>LAN code feed: check for newer Surface shell code (your data stays intact).</span>
       </div>
       <div class="srf-store-sys-actions">
-        <button type="button" class="srf-ghost" id="storeSysCheck">Check update</button>
+        <button type="button" class="srf-ghost" id="osUpCheck">Check for updates</button>
+        <button type="button" class="srf-os-apply" id="osUpApply" hidden>Update Rosewood OS</button>
+        <button type="button" class="srf-ghost srf-os-reload" id="osUpReload" hidden>Reload page</button>
+        <button type="button" class="srf-ghost" id="storeSysCheck" hidden>LAN check</button>
         <button type="button" class="srf-keep" id="storeSysApply" hidden>Apply &amp; restart</button>
       </div>
     </div>

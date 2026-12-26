@@ -3348,8 +3348,11 @@
     }
     sysConfig.grok = !!(c && c.grok);
     sysConfig.update = !!(c && c.update);
-    var sysRow = $("#storeSysUpdate");
-    if (sysRow) sysRow.hidden = !sysConfig.update;
+    var sysRow = $("#storeSysUpdate");  // ARS-240: the Rosewood OS row always shows; LAN feed buttons only when configured
+    var lanChk = $("#storeSysCheck");
+    if (lanChk) lanChk.hidden = !sysConfig.update;
+    var lanNote = $("#storeSysNote");
+    if (lanNote) lanNote.hidden = !sysConfig.update;
     if (wins[GROK_WIN_ID]) updateGrokCards(wins[GROK_WIN_ID].el);
     if (c && (c.accounts || c.mindsets) && c.profile) tellAllMindsets(c.profile);
   });
@@ -4260,13 +4263,14 @@
     if (!dlg) return;
     storeShelf = (typeof shelf === "string" && STORE_TABS.indexOf(shelf) >= 0) ? shelf : "All";
     paintStore(false);
+    osUpdateStatus(false);
     if (!dlg.open) dlg.showModal();
   }
   function paintStore(fresh) {
     var listEl = $("#storeList"), noteEl = $("#storeNote"), libEl = $("#storeLibLabel");
-    if (!listEl) return;
+    if (!listEl) return Promise.resolve();
     listEl.innerHTML = "<div class='srf-store-meta'>Loading store catalog...</div>";
-    fetch("/api/store" + (fresh ? "?fresh=1" : ""), { cache: "no-store" })
+    return fetch("/api/store" + (fresh ? "?fresh=1&force=1" : ""), { cache: "no-store" })
       .then(function (r) { return r.json(); })
       .then(function (d) {
         if (!d || !d.ok) {
@@ -4518,6 +4522,90 @@
       }
     }).catch(function () {});
   var dockStoreBtn = $("#dockStore");
+
+  // ---------- ARS-240: Rosewood OS update checker (inside the ROM Store) ----------
+  var osCheckBtn = $("#osUpCheck"), osApplyBtn = $("#osUpApply"), osReloadBtn = $("#osUpReload");
+  var osShaEl = $("#osUpSha"), osPillEl = $("#osUpPill"), osNoteEl = $("#osUpNote"), osCommitsEl = $("#osUpCommits");
+  var osBusy = false;
+  function osPill(text, state) {
+    if (!osPillEl) return;
+    osPillEl.textContent = text;
+    osPillEl.setAttribute("data-state", state || "idle");
+  }
+  function osCommits(list) {
+    if (!osCommitsEl) return;
+    osCommitsEl.innerHTML = "";
+    (list || []).forEach(function (c) {
+      var li = document.createElement("li");
+      var code = document.createElement("code");
+      code.textContent = c.sha || "";
+      li.appendChild(code);
+      li.appendChild(document.createTextNode(" " + (c.subject || "")));
+      osCommitsEl.appendChild(li);
+    });
+    osCommitsEl.hidden = !(list && list.length);
+  }
+  function osRender(j) {
+    if (!j) return;
+    if (osShaEl && j.current_sha) osShaEl.textContent = j.current_sha;
+    var n = +j.behind || 0, commits = n + " commit" + (n === 1 ? "" : "s");
+    var st = j.status || "error";
+    if (osApplyBtn) osApplyBtn.hidden = !(st === "update_available" && j.can_apply);
+    osCommits((st === "update_available" || st === "dirty" || st === "diverged") ? j.commits : []);
+    if (st === "up_to_date") osPill(j.checked === false ? "Not checked yet" : "Up to date", j.checked === false ? "idle" : "ok");
+    else if (st === "update_available") osPill("Update available (" + commits + ")", "new");
+    else if (st === "dirty") osPill("Update available (" + commits + ")", "warn");
+    else if (st === "diverged") osPill("Needs a manual update", "warn");
+    else if (st === "non_git") osPill(j.remote_sha && j.checked && !/up to date/.test(j.message || "") ? "Not a git checkout" : (j.checked && /up to date/.test(j.message || "") ? "Up to date" : "Not a git checkout"), "idle");
+    else osPill("Check failed", "warn");
+    if (osNoteEl) osNoteEl.textContent = j.message || "";
+  }
+  function osUpdateStatus(check) {
+    return fetch("/api/surface/update-status" + (check ? "?check=1" : ""), { cache: "no-store" })
+      .then(function (r) { return r.json(); })
+      .then(function (j) { osRender(j); return j; })
+      .catch(function () { osPill("Check failed", "warn"); if (osNoteEl) osNoteEl.textContent = "Could not read the Rosewood OS update status."; return null; });
+  }
+  if (osCheckBtn) osCheckBtn.addEventListener("click", function () {
+    if (osBusy) return;
+    osBusy = true; osCheckBtn.disabled = true;
+    osPill("Checking\u2026", "busy");
+    if (osNoteEl) osNoteEl.textContent = "Checking Rosewood OS and the ROM Store\u2026";
+    Promise.all([osUpdateStatus(true), paintStore(true)]).then(function () {
+      osBusy = false; osCheckBtn.disabled = false;
+    }, function () { osBusy = false; osCheckBtn.disabled = false; });
+  });
+  if (osApplyBtn) osApplyBtn.addEventListener("click", function () {
+    if (osBusy) return;
+    osBusy = true; osApplyBtn.disabled = true; if (osCheckBtn) osCheckBtn.disabled = true;
+    osPill("Updating\u2026", "busy");
+    if (osNoteEl) osNoteEl.textContent = "Updating Rosewood OS (fast-forward only)\u2026";
+    fetch("/api/surface/update-apply", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })
+      .then(function (r) { return r.json().catch(function () { return { ok: false, error: "bad reply" }; }); })
+      .then(function (j) {
+        osBusy = false; osApplyBtn.disabled = false; if (osCheckBtn) osCheckBtn.disabled = false;
+        if (!j || !j.ok) {
+          osApplyBtn.hidden = true;
+          osPill(j && j.status === "dirty" ? "Local edits" : "Update not applied", "warn");
+          if (osNoteEl) osNoteEl.textContent = (j && j.error) || "The update was not applied.";
+          return;
+        }
+        osApplyBtn.hidden = true;
+        if (osShaEl && j.current_sha) osShaEl.textContent = j.current_sha;
+        if (!j.changed) { osPill("Up to date", "ok"); if (osNoteEl) osNoteEl.textContent = j.message || "Rosewood OS is already up to date."; return; }
+        osPill("Updated", "ok");
+        osCommits(j.commits || []);
+        if (osNoteEl) osNoteEl.textContent = (j.summary || "Rosewood OS updated.") + " Restart Rosewood OS to run the new version, then reload this page.";
+        if (osReloadBtn) osReloadBtn.hidden = false;
+        paintStore(true);
+      })
+      .catch(function () {
+        osBusy = false; osApplyBtn.disabled = false; if (osCheckBtn) osCheckBtn.disabled = false;
+        osPill("Update not applied", "warn");
+        if (osNoteEl) osNoteEl.textContent = "The update was not applied.";
+      });
+  });
+  if (osReloadBtn) osReloadBtn.addEventListener("click", function () { location.reload(); });
   if (dockStoreBtn) dockStoreBtn.addEventListener("click", openStore);
   var storeRefreshBtn = $("#storeRefresh");
   if (storeRefreshBtn) storeRefreshBtn.addEventListener("click", function () { paintStore(true); });

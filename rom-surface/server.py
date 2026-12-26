@@ -34,7 +34,7 @@ from pathlib import Path
 from typing import Any
 import urllib.error
 import urllib.request
-from urllib.parse import parse_qs, quote, unquote, urlparse
+from urllib.parse import parse_qs, quote, unquote, urlparse, urlencode, urlsplit, urlunsplit
 
 import dictation  # dictation: local whisper.cpp speech to text (same folder; dictation.local.yaml)
 import lan_gate  # lan-p1 (same folder)
@@ -450,10 +450,73 @@ def _store_library() -> Path:
     return Path(os.environ.get("DECK_HOST_ROMS") or (_DECK / "roms"))
 
 
-def _fetch_url_bytes(url: str, timeout: float = 60.0) -> bytes:
-    req = urllib.request.Request(url, headers={"User-Agent": "rom-deck-surface/store"})
+def _fetch_url_bytes(url: str, timeout: float = 60.0, no_cache: bool = False) -> bytes:
+    headers = {"User-Agent": "rom-deck-surface/store"}
+    if no_cache:  # ARS-240: force-refresh skips the raw.githubusercontent CDN cache
+        headers["Cache-Control"] = "no-cache"
+        headers["Pragma"] = "no-cache"
+    req = urllib.request.Request(url, headers=headers)
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         return resp.read()
+
+
+def _cache_bust(url: str) -> str:
+    """Append t=<unix seconds> to a URL, keeping any query string it already has."""
+    parts = urlsplit(url)
+    query = parts.query
+    stamp = f"t={int(time.time())}"
+    query = f"{query}&{stamp}" if query else stamp
+    return urlunsplit((parts.scheme, parts.netloc, parts.path, query, parts.fragment))
+
+
+def _semver_key(v: Any) -> tuple[int, ...] | None:
+    m = re.match(r"^\s*v?(\d+)(?:\.(\d+))?(?:\.(\d+))?", str(v or ""))
+    if not m:
+        return None
+    return tuple(int(x or 0) for x in m.groups())
+
+
+def _bundled_store_doc() -> dict[str, Any] | None:
+    try:
+        doc = json.loads(STORE_BUNDLED_INDEX.read_text(encoding="utf-8"))
+        return doc if isinstance(doc, dict) else None
+    except (OSError, ValueError):
+        return None
+
+
+def _store_no_downgrade(remote: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
+    """ARS-240: a stale CDN copy of store/index.json must never offer an older ROM than the
+    index bundled with this Rosewood OS. Where the bundled entry has a newer semver, keep it."""
+    local = _bundled_store_doc()
+    if not local or not isinstance(remote, dict):
+        return remote, []
+    newer: dict[str, dict[str, Any]] = {}
+    for item in local.get("roms") or []:
+        if isinstance(item, dict) and item.get("id"):
+            newer[str(item["id"])] = item
+    kept: list[str] = []
+    roms: list[Any] = []
+    seen: set[str] = set()
+    for item in remote.get("roms") or []:
+        if isinstance(item, dict) and item.get("id"):
+            rid = str(item["id"])
+            seen.add(rid)
+            loc = newer.get(rid)
+            if loc is not None:
+                lk, rk = _semver_key(loc.get("latest")), _semver_key(item.get("latest"))
+                if lk is not None and (rk is None or lk > rk):
+                    item = loc
+                    kept.append(rid)
+        roms.append(item)
+    for rid, loc in newer.items():  # a ROM the stale copy does not list yet
+        if rid not in seen:
+            roms.append(loc)
+            kept.append(rid)
+    if not kept:
+        return remote, []
+    doc = dict(remote)
+    doc["roms"] = roms
+    return doc, kept
 
 
 def _load_store_index(fresh: bool = False) -> tuple[dict[str, Any] | None, str, str]:
@@ -461,9 +524,13 @@ def _load_store_index(fresh: bool = False) -> tuple[dict[str, Any] | None, str, 
     if override:
         if override.startswith(("http://", "https://")):
             try:
-                raw = _fetch_url_bytes(override, timeout=15.0)
-                return json.loads(raw.decode("utf-8")), f"override:{override}", ""
+                raw = _fetch_url_bytes(_cache_bust(override) if fresh else override, timeout=15.0, no_cache=fresh)
+                doc, kept = _store_no_downgrade(json.loads(raw.decode("utf-8")))
+                return doc, f"override:{override}", ""
             except Exception as exc:
+                local = _bundled_store_doc()
+                if local is not None:
+                    return local, "bundled", ""
                 return None, "error", f"Cannot fetch ROM_STORE_INDEX ({override}): {exc}"
         p = Path(override)
         if not p.is_file():
@@ -478,18 +545,19 @@ def _load_store_index(fresh: bool = False) -> tuple[dict[str, Any] | None, str, 
         return _STORE_CACHE["doc"], _STORE_CACHE["source"], ""
 
     try:
-        raw = _fetch_url_bytes(STORE_INDEX_URL, timeout=8.0)
-        doc = json.loads(raw.decode("utf-8"))
-        _STORE_CACHE.update(ts=now, doc=doc, source="live")
-        return doc, "live", ""
+        url = _cache_bust(STORE_INDEX_URL) if fresh else STORE_INDEX_URL
+        raw = _fetch_url_bytes(url, timeout=8.0, no_cache=fresh)
+        doc, kept = _store_no_downgrade(json.loads(raw.decode("utf-8")))
+        source = "live"
+        _STORE_CACHE.update(ts=now, doc=doc, source=source)
+        return doc, source, ""
     except Exception:
+        local = _bundled_store_doc()
+        if local is not None:
+            _STORE_CACHE.update(ts=now, doc=local, source="bundled")
+            return local, "bundled", ""
         if STORE_BUNDLED_INDEX.is_file():
-            try:
-                doc = json.loads(STORE_BUNDLED_INDEX.read_text(encoding="utf-8"))
-                _STORE_CACHE.update(ts=now, doc=doc, source="bundled")
-                return doc, "bundled", ""
-            except Exception as exc:
-                return None, "error", f"Cannot parse bundled store index: {exc}"
+            return None, "error", "Cannot parse bundled store index."
         return None, "error", "Store index unreachable and no bundled store/index.json found."
 
 
@@ -843,6 +911,184 @@ def _sync_help_quietly() -> None:
     except Exception as exc:  # noqa: BLE001  the binder must never break the desk
         _log(f"help binder: {type(exc).__name__}: {exc}")
 
+
+
+# ---- ARS-240: Rosewood OS update checker (GitHub via git, no LAN update.local needed) ----------
+OS_UPDATE_REMOTE = os.environ.get("ROSEWOOD_UPDATE_REMOTE", "origin").strip() or "origin"
+OS_UPDATE_BRANCH = os.environ.get("ROSEWOOD_UPDATE_BRANCH", "main").strip() or "main"
+OS_GITHUB_REPO = "meandgrok/rom-deck-surface"
+_OS_UPDATE_LOCK = threading.RLock()  # apply re-checks status, which takes the same lock
+_OS_LAST_CHECK: dict[str, Any] = {"checked": False, "error": ""}
+
+
+def _os_git(root: Path, *args: str, timeout: float = 20.0) -> subprocess.CompletedProcess:
+    env = dict(os.environ)
+    env["GIT_TERMINAL_PROMPT"] = "0"  # never hang waiting for credentials
+    env.setdefault("GCM_INTERACTIVE", "never")
+    return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, timeout=timeout, env=env,
+                          creationflags=0x08000000 if sys.platform == "win32" else 0)
+
+
+def _os_repo_root() -> Path | None:
+    try:
+        r = _os_git(_DECK, "rev-parse", "--show-toplevel", timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    top = r.stdout.strip()
+    if r.returncode != 0 or not top:
+        return None
+    try:  # only this install's own checkout counts (never a parent repo it happens to sit in)
+        if Path(top).resolve() != _DECK.resolve():
+            return None
+    except OSError:
+        return None
+    return _DECK
+
+
+def _os_dirty_files(root: Path) -> list[str]:
+    r = _os_git(root, "status", "--porcelain", "--untracked-files=no", timeout=10)
+    return [ln for ln in r.stdout.splitlines() if ln.strip()]
+
+
+def _os_github_api_head() -> tuple[str, str]:
+    url = f"https://api.github.com/repos/{OS_GITHUB_REPO}/commits/{OS_UPDATE_BRANCH}"
+    req = urllib.request.Request(url, headers={"User-Agent": "rom-deck-surface/update", "Accept": "application/vnd.github+json",
+                                              "Cache-Control": "no-cache"})
+    with urllib.request.urlopen(req, timeout=10) as resp:
+        doc = json.loads(resp.read().decode("utf-8"))
+    sha = str(doc.get("sha") or "")
+    subject = str(((doc.get("commit") or {}).get("message") or "")).splitlines()[0] if doc.get("commit") else ""
+    return sha, subject
+
+
+def _os_non_git_status(check: bool) -> dict[str, Any]:
+    current = str(ABOUT.get("commit") or "")
+    out: dict[str, Any] = {"ok": True, "git": False, "current_sha": current, "remote_sha": "", "behind": 0, "ahead": 0,
+                           "commits": [], "dirty": False, "can_apply": False, "checked": False,
+                           "lan_update": updater.button_on(), "status": "non_git",
+                           "message": "This Rosewood OS is not a git checkout, so it cannot update itself from GitHub."}
+    if not check:
+        return out
+    try:
+        sha, subject = _os_github_api_head()
+    except Exception as exc:  # noqa: BLE001
+        out.update(status="error", message=f"Could not reach GitHub to check for updates ({type(exc).__name__}).")
+        return out
+    out.update(checked=True, remote_sha=sha[:7])
+    if current and sha.startswith(current):
+        out.update(status="up_to_date", message="Rosewood OS is up to date.")
+    else:
+        out["message"] = (f"GitHub has {sha[:7]}" + (f" ({subject})" if subject else "") +
+                          ". This Rosewood OS is not a git checkout, so update it by reinstalling the latest release.")
+    return out
+
+
+def surface_update_status(check: bool = False) -> dict[str, Any]:
+    root = _os_repo_root()
+    if root is None:
+        return _os_non_git_status(check)
+    ref = f"{OS_UPDATE_REMOTE}/{OS_UPDATE_BRANCH}"
+    out: dict[str, Any] = {"ok": True, "git": True, "current_sha": "", "remote_sha": "", "behind": 0, "ahead": 0,
+                           "commits": [], "dirty": False, "can_apply": False, "checked": bool(_OS_LAST_CHECK["checked"]),
+                           "lan_update": updater.button_on(), "branch": "", "remote": ref}
+    try:
+        out["current_sha"] = _os_git(root, "rev-parse", "--short", "HEAD", timeout=5).stdout.strip()
+        out["branch"] = _os_git(root, "rev-parse", "--abbrev-ref", "HEAD", timeout=5).stdout.strip()
+        try:
+            d = _os_git(root, "log", "-1", "--format=%cs", timeout=5).stdout.strip()
+            if d:
+                out["date"] = d
+        except (OSError, subprocess.SubprocessError):
+            pass
+        dirty = _os_dirty_files(root)
+        out["dirty"] = bool(dirty)
+        fetch_error = ""
+        if check:
+            with _OS_UPDATE_LOCK:
+                try:
+                    fr = _os_git(root, "fetch", "--quiet", OS_UPDATE_REMOTE, OS_UPDATE_BRANCH, timeout=30)
+                    if fr.returncode != 0:
+                        fetch_error = (fr.stderr.strip().splitlines() or ["git fetch failed"])[-1]
+                    else:
+                        _OS_LAST_CHECK.update(checked=True, error="")
+                except subprocess.TimeoutExpired:
+                    fetch_error = "the remote did not answer in time"
+            out["checked"] = bool(_OS_LAST_CHECK["checked"]) and not fetch_error
+        have_ref = _os_git(root, "rev-parse", "--verify", "--quiet", f"refs/remotes/{ref}^{{commit}}", timeout=5).returncode == 0
+        if not have_ref:
+            if fetch_error:
+                out.update(status="error", message=f"Could not check {ref} for updates: {fetch_error}")
+            else:
+                out.update(status="up_to_date", message="Press Check for updates to compare with GitHub.")
+                out["checked"] = False
+            return out
+        out["remote_sha"] = _os_git(root, "rev-parse", "--short", ref, timeout=5).stdout.strip()
+        behind = int(_os_git(root, "rev-list", "--count", f"HEAD..{ref}", timeout=10).stdout.strip() or 0)
+        ahead = int(_os_git(root, "rev-list", "--count", f"{ref}..HEAD", timeout=10).stdout.strip() or 0)
+        ff_ok = _os_git(root, "merge-base", "--is-ancestor", "HEAD", ref, timeout=10).returncode == 0
+        out.update(behind=behind, ahead=ahead)
+        log = _os_git(root, "log", "--format=%h%x09%s", "-n", "12", f"HEAD..{ref}", timeout=10).stdout
+        out["commits"] = [{"sha": ln.split("\t", 1)[0], "subject": ln.split("\t", 1)[1] if "\t" in ln else ""}
+                          for ln in log.splitlines() if ln.strip()]
+        if fetch_error:
+            out.update(status="error", message=f"Could not check {ref} for updates: {fetch_error}")
+            return out
+        n = f"{behind} commit" + ("" if behind == 1 else "s")
+        if behind == 0:
+            out.update(status="up_to_date", message="Rosewood OS is up to date.")
+        elif not ff_ok:
+            out.update(status="diverged",
+                       message=f"GitHub has {n} this copy does not, but this copy also has {ahead} local commit"
+                               + ("" if ahead == 1 else "s") + " of its own. Update it by hand so nothing is lost.")
+        elif dirty:
+            out.update(status="dirty",
+                       message=f"Update available ({n}), but Rosewood OS has local edits to tracked files. "
+                               "Commit or set them aside first; nothing will be overwritten.")
+        else:
+            out.update(status="update_available", can_apply=True, message=f"Update available ({n}).")
+        return out
+    except (OSError, subprocess.SubprocessError, ValueError) as exc:
+        out.update(status="error", message=f"Could not read the Rosewood OS git checkout ({type(exc).__name__}).")
+        return out
+
+
+def surface_update_apply() -> tuple[int, dict[str, Any]]:
+    """Fast-forward this checkout to origin/main. Never resets, never discards local edits."""
+    root = _os_repo_root()
+    if root is None:
+        return 409, {"ok": False, "status": "non_git",
+                     "error": "This Rosewood OS is not a git checkout, so it cannot update itself from GitHub."}
+    with _OS_UPDATE_LOCK:
+        st = surface_update_status(check=True)
+        if st.get("status") == "error":
+            return 502, {"ok": False, "status": "error", "error": st.get("message") or "Update check failed."}
+        if st.get("dirty"):
+            return 409, {"ok": False, "status": "dirty", "dirty": True,
+                         "error": "Rosewood OS has local edits to tracked files, so the update was not applied. Nothing was changed."}
+        if st.get("behind", 0) == 0:
+            return 200, {"ok": True, "status": "up_to_date", "changed": False, "current_sha": st.get("current_sha"),
+                         "previous_sha": st.get("current_sha"), "commits": [], "restart_required": False,
+                         "message": "Rosewood OS is already up to date."}
+        if not st.get("can_apply"):
+            return 409, {"ok": False, "status": st.get("status"), "error": st.get("message") or "Cannot fast-forward."}
+        prev = str(st.get("current_sha") or "")
+        commits = list(st.get("commits") or [])
+        try:
+            pr = _os_git(root, "pull", "--ff-only", OS_UPDATE_REMOTE, OS_UPDATE_BRANCH, timeout=60)
+        except subprocess.TimeoutExpired:
+            return 502, {"ok": False, "status": "error", "error": "The update download timed out. Nothing was changed."}
+        if pr.returncode != 0:
+            why = (pr.stderr.strip().splitlines() or ["git pull failed"])[-1]
+            return 409, {"ok": False, "status": "error", "error": f"The update could not be applied: {why}"}
+        new = _os_git(root, "rev-parse", "--short", "HEAD", timeout=5).stdout.strip()
+    help_res = sync_help_binder()
+    n = len(commits)
+    summary = f"Updated Rosewood OS from {prev} to {new} ({n} commit" + ("" if n == 1 else "s") + ")."
+    _log(f"rosewood update: {prev} -> {new} ({n} commits)")
+    return 200, {"ok": True, "status": "updated", "changed": new != prev, "previous_sha": prev, "current_sha": new,
+                 "commits": commits, "summary": summary, "restart_required": new != prev,
+                 "help_synced": bool(help_res.get("ok")),
+                 "message": summary + " Restart Rosewood OS to run the new version."}
 
 def _kept_data_paths(folder: Path) -> list[str]:
     """User-data folders to keep on uninstall: the package's data_paths plus store/ (always treated as saved data)."""
@@ -1776,7 +2022,7 @@ _CSSURL_RE = re.compile(
     rb"""(url\(\s*["']?)/(?!/|skins/|fonts/|mypi/|__desk/|__lan/)""",
     re.I,
 )
-HOST_ONLY_POST = {"/api/install", "/api/store/install", "/api/store/uninstall", "/api/link", "/api/release", "/api/own-window", "/api/bye", "/api/grok", "/api/update/check", "/api/update/apply", "/api/window/leave-fullscreen"}
+HOST_ONLY_POST = {"/api/install", "/api/store/install", "/api/store/uninstall", "/api/link", "/api/release", "/api/own-window", "/api/bye", "/api/grok", "/api/update/check", "/api/update/apply", "/api/surface/update-apply", "/api/window/leave-fullscreen"}
 HOST_ONLY_RE = re.compile(r"^/api/rom/[^/]+/(restart|focus)$")
 
 
@@ -2361,8 +2607,14 @@ class Handler(SimpleHTTPRequestHandler):
             url = f"/rom/{rid}/" if LAN_ON else f"http://{HOST}:{proxy_for(FIND_PORT, rid)}/"
             self._json(200, {"ok": True, "id": rid, "url": url, "up": up, "installed": True})
             return
+        if path == "/api/surface/update-status":  # ARS-240: Rosewood OS checker (read-only)
+            q = parse_qs(urlparse(self.path).query)
+            check = (q.get("check", ["0"])[0] in ("1", "true", "yes"))
+            self._json(200, surface_update_status(check=check))
+            return
         if path == "/api/store":
-            fresh = parse_qs(urlparse(self.path).query).get("fresh", ["0"])[0] in ("1", "true", "yes")
+            qs = parse_qs(urlparse(self.path).query)
+            fresh = any(qs.get(k, ["0"])[0] in ("1", "true", "yes") for k in ("fresh", "force"))
             self._json(200, _store_catalog(fresh=fresh))
             return
         if path == "/api/tiles":
@@ -2599,6 +2851,10 @@ class Handler(SimpleHTTPRequestHandler):
             if not LAN_ON or lan_gate.is_local(self):  # acct-p1: a remote owner's page closing never stops the desk
                 ALIVE["bye"] = time.time()
             self._json(200, {"ok": True})
+            return
+        if path == "/api/surface/update-apply":  # ARS-240: host-only, fast-forward only
+            code, res = surface_update_apply()
+            self._json(code, res)
             return
         if path in ("/api/update/check", "/api/update/apply"):
             self._update(path.rsplit("/", 1)[1])
