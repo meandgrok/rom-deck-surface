@@ -2733,6 +2733,12 @@
     if (act === "about") { if (window.SRF_PROFILES && window.SRF_PROFILES.openAbout) window.SRF_PROFILES.openAbout(); return; }
     if (act === "deskstyle") { if (window.SRF_PROFILES && window.SRF_PROFILES.openStyling) window.SRF_PROFILES.openStyling(); return; }
     if (act === "reload") { location.reload(); return; }
+  });
+  // Load cart / Dev folder live in the ROM Store & Updates modal (same handlers as before).
+  var storeInstall = $("#storeInstall");
+  if (storeInstall) storeInstall.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-act]"); if (!b) return;
+    var act = b.getAttribute("data-act");
     if (act === "rom") pickThen("rom", "Load a .rom cart", "/api/install").then(loadTiles);
     else if (act === "dev") pickThen("dev", "Point at a dev folder", "/api/link").then(loadTiles);
   });
@@ -2983,10 +2989,32 @@
   var skinToggle = $("#dockSkinToggle");
   if (skinToggle) {
     skinToggle.addEventListener("click", function () {
-      var cur = (activeSkin && activeSkin.code) || document.documentElement.getAttribute("data-dsc-skin") || "cc.dex";
-      useSkin(cur === "cc.dxl" ? "cc.dex" : "cc.dxl");
+      // Light/Dark flips between the two core skins by scheme, so a light Community skin (VOSS)
+      // goes to Orbital Obsidian and a dark one goes to Solar Alabaster.
+      useSkin(deskScheme() === "light" ? "cc.dex" : "cc.dxl");
     });
   }
+  function deskScheme() {
+    var de = document.documentElement;
+    var painted = de.getAttribute("data-dsc-skin");
+    var scheme = de.getAttribute("data-scheme");
+    if ((scheme === "light" || scheme === "dark") && (!activeSkin || !painted || activeSkin.code === painted)) return scheme;
+    if (activeSkin && activeSkin.scheme) return activeSkin.scheme === "light" ? "light" : "dark";
+    if (scheme === "light" || scheme === "dark") return scheme;
+    return painted === "cc.dxl" || painted === "cc.vos" ? "light" : "dark";
+  }
+  function syncSkinToggle() {
+    if (!skinToggle) return;
+    var code = document.documentElement.getAttribute("data-dsc-skin") || (activeSkin && activeSkin.code) || "cc.dex";
+    var light = deskScheme() === "light";
+    var name = code === "cc.dex" ? "Orbital Obsidian" : code === "cc.dxl" ? "Solar Alabaster" : ((activeSkin && activeSkin.code === code && (activeSkin.label || activeSkin.name)) || code);
+    skinToggle.setAttribute("data-skin", code);
+    skinToggle.setAttribute("data-scheme", light ? "light" : "dark");
+    skinToggle.setAttribute("aria-pressed", light ? "true" : "false");
+    skinToggle.title = name + " (" + (light ? "Light" : "Dark") + ") · switch to " + (light ? "Orbital Obsidian" : "Solar Alabaster");
+  }
+  document.addEventListener("dsc:change", syncSkinToggle);
+  syncSkinToggle();
   var clk = $("#dockClock");
   function tick() { clk.textContent = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); }
   tick(); setInterval(tick, 15000);
@@ -3655,8 +3683,48 @@
   loadActiveSkin();
   if (cabFrame) cabFrame.addEventListener("load", function () {
     if (!activeSkin) return;
-    try { cabFrame.contentWindow.postMessage({ desk: "cc.srf", t: "skin", skin: withTint(activeSkin) }, originOf(cabFrame.src || cab.url)); } catch (e) {}
+    tellCabSkin(paintedSkin() || activeSkin);
   });
+  // sideCAB skin sync: every desk skin paint (Light/Dark toggle, Skins > Use, dsc-load repaint,
+  // another tab) reaches the docked CAB, even when the paint did not go through useSkin().
+  var skinShelfCache = null;
+  function tellCabSkin(skin) {
+    if (!skin || !cabFrame || !cab.url || !cabFrame.contentWindow) return;
+    try { cabFrame.contentWindow.postMessage({ desk: "cc.srf", t: "skin", skin: withTint(skin) }, originOf(cabFrame.src || cab.url)); } catch (e) {}
+  }
+  function paintedSkin() {
+    var code = document.documentElement.getAttribute("data-dsc-skin");
+    if (!code) return null;
+    if (activeSkin && activeSkin.code === code) return activeSkin;
+    var hit = (skinShelfCache || []).filter(function (s) { return s.code === code; })[0];
+    if (hit) return hit;
+    var scheme = document.documentElement.getAttribute("data-scheme");
+    return { code: code, name: document.documentElement.getAttribute("data-theme") || code, scheme: scheme === "light" ? "light" : "dark", v: 1 };
+  }
+  function syncCabSkin() {
+    var skin = paintedSkin();
+    if (!skin) return;
+    if (!activeSkin || activeSkin.code !== skin.code) rememberSkin(skin);
+    tellCabSkin(skin);
+    var pw = wins[CAB_POP];
+    if (pw) tell(pw, { t: "skin", skin: withTint(skin) });
+  }
+  function readSkinShelf() {
+    return fetch(SKIN_HOST + "/skins/list", { cache: "no-store" }).then(function (r) { return r.json(); })
+      .then(function (d) { skinShelfCache = d.skins || []; }).catch(function () {});
+  }
+  document.addEventListener("dsc:change", function () {
+    var code = document.documentElement.getAttribute("data-dsc-skin");
+    if (code && (!activeSkin || activeSkin.code !== code) && !(skinShelfCache || []).some(function (s) { return s.code === code; })) {
+      readSkinShelf().then(syncCabSkin);
+      return;
+    }
+    syncCabSkin();
+  });
+  try {
+    new MutationObserver(function () { syncCabSkin(); syncSkinToggle(); }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-dsc-skin"] });
+  } catch (e) {}
+  readSkinShelf();
   // a new colorway on the desk (Skins dialog, Theme menu, another desk tab) reaches every window
   // and is saved for this mindset only (data/tints.json via /skins/tint).
   var lastPostedTint = "";
@@ -3678,13 +3746,47 @@
       .then(function (r) { return r.json(); });
   }
   // Use = save, re-skin the desk, then tell every hosted rom (desk-embed.js passes it to dsc-load.js).
+  // Skins modal shelves: Core / Installed (Orbital Obsidian, Solar Alabaster + local skins) and Community Skins (VOSS).
+  var skinTab = "core";
+  var skinShelf = null;
+  var COMMUNITY_SKINS = { "cc.vos": 1 };
+  function skinIsCommunity(s) { return !!(s && COMMUNITY_SKINS[s.code]); }
+  function paintSkinTabs() {
+    var tabs = $("#skinTabs"); if (!tabs) return;
+    Array.prototype.forEach.call(tabs.querySelectorAll("[data-skin-tab]"), function (b) {
+      var on = b.getAttribute("data-skin-tab") === skinTab;
+      b.classList.toggle("is-on", on);
+      b.setAttribute("aria-selected", on ? "true" : "false");
+    });
+  }
+  if ($("#skinTabs")) $("#skinTabs").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-skin-tab]"); if (!b) return;
+    skinTab = b.getAttribute("data-skin-tab") === "community" ? "community" : "core";
+    paintSkinTabs();
+    if (skinShelf) renderSkins(skinShelf);
+  });
   function paintSkins(keepNote) {
-    var list = $("#skinList"), note = $("#skinNote");
+    var note = $("#skinNote");
     if (!keepNote) note.textContent = "";
     fetch(SKIN_HOST + "/skins/list", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (d) {
       if (d.active) rememberSkin(d.active);
-      list.textContent = "";
-      (d.skins || []).forEach(function (s) {
+      skinShelf = d;
+      // Open on the shelf that holds the skin in use.
+      if (!keepNote) { skinTab = skinIsCommunity(d.active) ? "community" : "core"; paintSkinTabs(); }
+      renderSkins(d);
+    }).catch(function () { note.textContent = "Couldn't read the skins shelf."; });
+  }
+  function renderSkins(d) {
+    var list = $("#skinList");
+    list.textContent = "";
+    var shown = (d.skins || []).filter(function (s) { return skinIsCommunity(s) === (skinTab === "community"); });
+    if (!shown.length) {
+      var empty = document.createElement("p");
+      empty.className = "srf-skin-empty";
+      empty.textContent = skinTab === "community" ? "No community skins yet." : "No skins installed.";
+      list.appendChild(empty);
+    }
+    shown.forEach(function (s) {
         var row = document.createElement("div");
         row.className = "srf-skin" + (d.active && d.active.code === s.code ? " is-on" : "");
         var sw = document.createElement("span"); sw.className = "srf-skin-sw";
@@ -3703,7 +3805,6 @@
         list.appendChild(row);
         if (d.active && d.active.code === s.code) tintRow(list, s);
       });
-    }).catch(function () { note.textContent = "Couldn't read the skins shelf."; });
   }
   // the colorways of the skin in use (PHOSPHOR: green / red / amber / blue), saved for this mindset only
   function tintRow(list, s) {
@@ -3796,6 +3897,29 @@
       })
       .catch(function () { $("#skinNote").textContent = "Couldn't switch skins."; });
   }
+
+  // Open miraDSC (mira.dsc) through the desk's normal ROM launch; say so plainly if it is not installed.
+  if ($("#skinOpenDsc")) $("#skinOpenDsc").addEventListener("click", function () {
+    var note = $("#skinNote");
+    var missing = function () {
+      note.textContent = "miraDSC is not installed on this desk.";
+      say("miraDSC is not installed on this desk.");
+    };
+    // Check the desk's rom list first, so a missing miraDSC never makes a failed /api/open request.
+    api("/api/tiles").then(function (t) {
+      var has = ((t && t.tiles) || []).some(function (x) { return x && (x.id === "mira.dsc" || x.chip_code === "mira.dsc") && x.launchable !== false; });
+      if (!has) { missing(); return; }
+      return api("/api/open", { id: "mira.dsc" }).then(function (j) {
+      if (!j || !j.ok) { missing(); return; }
+      var dlg = $("#skins"); if (dlg.open) dlg.close();
+      if (j.external) { say(j.focused ? "" : j.title + " opening in its own window…"); ext[j.id || "mira.dsc"] = true; drawDock(); setTimeout(pollExt, 4000); return; }
+      note.textContent = "";
+      say(""); spawnWindow(j);
+      });
+    }).catch(function () {
+      note.textContent = "Couldn't reach miraDSC.";
+    });
+  });
 
   $("#skinInstall").addEventListener("click", function () {
     var host = pywebview(), note = $("#skinNote");

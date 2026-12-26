@@ -2097,3 +2097,100 @@ html.srf-veiling.srf-veil-out::after { animation: srf-veil-out .3s ease-in both;
 #dockGrok {
   opacity: 1;
 }
+
+/* ============================================================================
+ * Store & Skins unification: Store install bar, Skins shelf tabs, Open miraDSC.
+ * Colors read the shared --dsc-* answers so DEX_DARK, DEX_LIGHT and VOSS follow.
+ * ========================================================================== */
+.srf-store-install {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 8px 10px;
+  border: 1px solid var(--dsc-border-soft);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--dsc-ink) 4%, transparent);
+}
+.srf-store-install-label {
+  flex: 1 1 auto;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--dsc-ink-muted);
+}
+.srf-store-install button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 6px;
+  border: 1px solid var(--dsc-border);
+  background: transparent;
+  color: var(--dsc-ink);
+  font: 600 12px var(--dsc-font, inherit);
+  cursor: pointer;
+}
+.srf-store-install button:hover,
+.srf-store-install button:focus-visible {
+  border-color: var(--dsc-accent);
+  background: color-mix(in srgb, var(--dsc-accent) 14%, transparent);
+  outline: 0;
+}
+.srf-store-install svg { flex: 0 0 auto; }
+
+.srf-skins-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 8px;
+}
+.srf-skins-head .srf-ask-title { margin: 0; }
+.srf-skins-head #skinOpenDsc { flex: 0 0 auto; white-space: nowrap; }
+.srf-skin-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 4px 0 8px;
+  max-width: 100%;
+}
+.srf-skin-tab {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid var(--dsc-border-soft);
+  background: transparent;
+  color: var(--dsc-ink-muted);
+  font: 600 12px var(--dsc-font, inherit);
+  letter-spacing: 0.01em;
+  text-transform: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.srf-skin-tab:hover,
+.srf-skin-tab:focus-visible {
+  color: var(--dsc-ink);
+  border-color: var(--dsc-border);
+  background: var(--dsc-hover);
+  outline: 0;
+}
+.srf-skin-tab.is-on,
+.srf-skin-tab[aria-selected="true"] {
+  color: var(--dsc-ink);
+  border-color: var(--dsc-accent);
+  background: color-mix(in srgb, var(--dsc-accent) 16%, transparent);
+}
+.srf-skin-empty {
+  margin: 0;
+  padding: 24px 12px;
+  text-align: center;
+  color: var(--dsc-ink-muted);
+  font-size: 13px;
+  border: 1px dashed var(--dsc-border-soft);
+  border-radius: 8px;
+}
+.srf-skin-list { max-height: min(56vh, 520px); overflow-y: auto; }
