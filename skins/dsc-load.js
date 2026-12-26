@@ -613,6 +613,13 @@
   function isNativePick(p) { return !!(p && (p.code === NATIVE || p.code === "own")); }
   function isSystemPick(p) { return !!(p && p.code === "system"); }
   function resolve() {
+    // ARS-241: a per-ROM Dress-up override from Rosewood OS wins over the desk skin,
+    // including a later /skins/current answer that would otherwise repaint the OS skin.
+    if (window.__rwSkinOverride && window.__rwSkinOverride.code) {
+      document.documentElement.setAttribute("data-dsc-pick", window.__rwSkinOverride.code);
+      paint(window.__rwSkinOverride);
+      return;
+    }
     var p = readPick();
     var de = document.documentElement;
     if (isNativePick(p) || (!p && DEFAULT_PICK === NATIVE)) {

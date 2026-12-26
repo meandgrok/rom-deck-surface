@@ -1381,6 +1381,8 @@ def _rom_env() -> dict[str, str]:
     env.setdefault("DECK_BUILTIN_SKINS", str(_DECK / "skins"))
     env.setdefault("FIND_LIB", str(_MYPI / "libs" / "find"))
     env["ROSEWOOD_HELP_DIR"] = str(help_binder_dir())  # ARS-238: every rom server sees the shared Help binder
+    env["ROSEWOOD_MY_FILES_DIR"] = str(my_files_dir())  # ARS-241: Model 2 user files folder
+    env["ROSEWOOD_APP_DATA_DIR"] = str(app_data_dir())  # ARS-241: Model 2 per-ROM app-data folder
     return env
 
 
@@ -2350,6 +2352,12 @@ class Handler(SimpleHTTPRequestHandler):
                         self.wfile.write(raw)
                     return True
             if self.command in ("GET", "HEAD") and path.startswith("/skins/"):
+                if path == "/skins/current":
+                    # Hosted roms ask for the one current skin. Answer from this desk so a
+                    # missing or non-launcher process on 43170 cannot 404 without CORS.
+                    skin = L.skin_active()
+                    self._json(200, {"ok": True, "skin": skin, "from": "desk", "rev": 0})
+                    return True
                 if path in ("/skins/active", "/skins/list", "/skins/rev") and not _launcher_up():
                     self._skins_without_launcher(path)
                     return True
@@ -2983,6 +2991,9 @@ def main() -> int:
     port = int(os.environ.get("SURFACE_PORT") or config().get("port") or 43177)
     DESK_PORT = port
     os.environ["ROSEWOOD_HELP_DIR"] = str(help_binder_dir())  # ARS-238: children inherit the binder path
+    os.environ["ROSEWOOD_MY_FILES_DIR"] = str(my_files_dir())  # ARS-241: Model 2 user files folder
+    os.environ["ROSEWOOD_APP_DATA_DIR"] = str(app_data_dir())  # ARS-241: Model 2 per-ROM app-data folder
+    ensure_model2_dirs()  # ARS-241: create my-files/ and app-data/ on a fresh desk
     _sync_help_quietly()  # ARS-238: shared Help binder matches the ROMs on this desk
     # surface-fix: on Windows SO_REUSEADDR lets a second desk bind the same port silently
     ThreadingHTTPServer.allow_reuse_address = sys.platform != "win32"

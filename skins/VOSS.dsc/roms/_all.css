@@ -248,3 +248,9 @@
   --dex-role-radius: 10px;
   --dex-role-radius-ctrl: 7px;
 }
+
+/* ARS-241: Missing badge, deep vermilion so cream ink stays >= 4.5:1 */
+:root {
+  --dex-role-badge-missing: #8E2416;
+  --dex-role-badge-missing-ink: #FFFDF9;
+}

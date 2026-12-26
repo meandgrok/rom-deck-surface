@@ -132,6 +132,9 @@
   function tellFrame(win, force) {
     var f = win.querySelector("iframe");
     if (!f || !f.contentWindow) return;
+    var src0 = f.getAttribute("src") || "";
+    if (!src0 || src0 === "about:blank") return;
+    try { if (f.contentWindow.location.href === "about:blank") return; } catch (e) {}
     var vars = capVars(win.classList.contains("is-front"));
     var key = JSON.stringify(vars);
     if (!force && lastSent.get(f) === key) return;

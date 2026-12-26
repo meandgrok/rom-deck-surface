@@ -473,3 +473,7 @@
   --dex-role-btn-primary-hover: var(--dex-accent-2, var(--dex-accent));
   --dex-role-menu-sep: var(--dex-role-edge-soft);
 }
+:where(:root) {
+  --dex-role-badge-missing: var(--dex-cap-close);
+  --dex-role-badge-missing-ink: var(--dex-cap-close-ink);
+}

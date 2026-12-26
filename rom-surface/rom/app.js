@@ -375,7 +375,7 @@
   function tellPinchLock(on) {
     Object.keys(wins).forEach(function (k) { tell(wins[k], { t: "pinch-lock", on: !!on }); });
     if (cabFrame && cab.url) {
-      try { cabFrame.contentWindow.postMessage({ desk: "cc.srf", t: "pinch-lock", on: !!on }, originOf(cabFrame.src || cab.url)); } catch (err) {}
+      if (frameCanReceive(cabFrame)) { try { cabFrame.contentWindow.postMessage({ desk: "cc.srf", t: "pinch-lock", on: !!on }, originOf(cabFrame.src || cab.url)); } catch (err) {} }
     }
   }
   function applyWorldFingers() {
@@ -590,7 +590,7 @@
   }
   function tellAway(w, on) {
     if (!w || !w.frame || !w.frame.contentWindow) return;
-    try { w.frame.contentWindow.postMessage({ desk: "cc.srf", t: "away", on: !!on }, originOf(w.frame.src)); } catch (err) {}
+    if (frameCanReceive(w.frame)) { try { w.frame.contentWindow.postMessage({ desk: "cc.srf", t: "away", on: !!on }, originOf(w.frame.src)); } catch (err) {} }
   }
   function restWin(w) {
     if (!isFilePop(w)) return;
@@ -1209,6 +1209,16 @@
   }
 
   // ---------- window actions (posted from the rom's caption) ----------
+
+  function frameCanReceive(frame) {
+    if (!frame || !frame.contentWindow) return false;
+    var src = frame.getAttribute("src") || "";
+    if (!src || src === "about:blank") return false;
+    try {
+      if (frame.contentWindow.location.href === "about:blank") return false;
+    } catch (e) { /* cross-origin: the rom document is loaded */ }
+    return true;
+  }
   function originOf(u) { try { return new URL(u, location.href).origin; } catch (e) { return ""; } }
   // lan-p1: with LAN on every rom sits under /rom/<id>/ on the desk's own origin,
   // so "the same rom" is origin + that prefix, not the origin alone
@@ -1228,7 +1238,7 @@
   function tellLock(w, mode) {
     if (!w || !w.frame || !w.frame.contentWindow) return;
     var fit = (w.spec && w.spec.fit) || "";
-    try { w.frame.contentWindow.postMessage({ desk: "cc.srf", t: "lock", mode: mode || "", fit: fit }, originOf(w.frame.src)); } catch (err) {}
+    if (frameCanReceive(w.frame)) { try { w.frame.contentWindow.postMessage({ desk: "cc.srf", t: "lock", mode: mode || "", fit: fit }, originOf(w.frame.src)); } catch (err) {} }
   }
   function popoutWin(parent, d) {
     var org = scopeOf(parent.frame.src);
@@ -1276,7 +1286,7 @@
   }
   function tellState(w) {
     if (!w || !w.frame || !w.frame.contentWindow) return;
-    try { w.frame.contentWindow.postMessage({ desk: "cc.srf", t: "state", max: !!w.max }, originOf(w.frame.src)); } catch (e) {}
+    if (frameCanReceive(w.frame)) { try { w.frame.contentWindow.postMessage({ desk: "cc.srf", t: "state", max: !!w.max }, originOf(w.frame.src)); } catch (e) {} }
   }
   function cabOnDesk() { // the docked cabinet is in the page and actually painted
     return !!(cabEl && !cabBlocked && cab.open && !cab.pop && !cabEl.hidden && cabEl.getBoundingClientRect().width > 0);
@@ -1419,7 +1429,7 @@
   var handing = null;
   var handWait = null;
   function tell(w, msg) {
-    if (!w || !w.frame || !w.frame.contentWindow) return;
+    if (!w || !w.frame || !w.frame.contentWindow || !frameCanReceive(w.frame)) return;
     try { w.frame.contentWindow.postMessage(Object.assign({ desk: "cc.srf" }, msg), originOf(w.frame.src)); } catch (e) {}
   }
   function frameHolds(w, px, py) {
@@ -1512,6 +1522,7 @@
     Object.keys(wins).forEach(function (k) { if (wins[k].frame && wins[k].frame.contentWindow === e.source) w = wins[k]; });
     if (!w || e.origin !== originOf(w.frame.src)) return; // only our own seated frames
     if (d.t === "mindset-ready") { w._ready = true; if (w._veil) w._veil.onReady(); }
+    else if (d.t === "dsc:ready") { tellSkin(w); }
     else if (d.t === "focus") { hideCtx(); if (d.mod) setSel(w, !sel[w.spec.id]); wakeWin(w); front(w); }
     else if (d.t === "title-ctx") { var tp = framePoint(w, d) || { x: 40, y: 40 }; showWinMenu(w, tp.x, tp.y); }
     else if (d.t === "ctx") { var cp = framePoint(w, d) || { x: 40, y: 40 }; if (!sel[w.spec.id]) setSel(w, true); showCtx(cp.x, cp.y, true); }
@@ -1751,7 +1762,7 @@
       var msg = { desk: "cc.srf", t: "open-path", path: path };
       var origin = originOf(w.frame.src);
       function send() {
-        try { w.frame.contentWindow.postMessage(msg, origin); } catch (err) {}
+        if (frameCanReceive(w.frame)) { try { w.frame.contentWindow.postMessage(msg, origin); } catch (err) {} }
       }
       w.frame.addEventListener("load", send, { once: true });
       send();
@@ -2188,7 +2199,7 @@
     mic.wait = { w: w, text: text, where: where, timer: setTimeout(function () {
       if (mic.wait && mic.wait.w === w) { mic.wait = null; micCopy(text, "That window can't take dictation."); }
     }, 1200) };
-    try { w.frame.contentWindow.postMessage({ desk: "cc.srf", t: "dictate", text: text }, originOf(w.frame.src)); }
+    try { if (frameCanReceive(w.frame)) w.frame.contentWindow.postMessage({ desk: "cc.srf", t: "dictate", text: text }, originOf(w.frame.src)); }
     catch (e) { clearTimeout(mic.wait.timer); mic.wait = null; micCopy(text, "That window can't take dictation."); }
   }
   function micSend(wavPromise) {
@@ -3049,9 +3060,9 @@
     path = String(path || "");
     if (!path) return;
     var msg = { desk: "cc.srf", t: "active", path: path };
-    if (cabFrame && cab.url) { try { cabFrame.contentWindow.postMessage(msg, originOf(cab.url)); } catch (e) {} }
+    if (cabFrame && cab.url && frameCanReceive(cabFrame)) { try { cabFrame.contentWindow.postMessage(msg, originOf(cab.url)); } catch (e) {} }
     var pw = wins[CAB_POP];
-    if (pw) { try { pw.frame.contentWindow.postMessage(msg, originOf(pw.frame.src)); } catch (e) {} }
+    if (pw && frameCanReceive(pw.frame)) { try { pw.frame.contentWindow.postMessage(msg, originOf(pw.frame.src)); } catch (e) {} }
   }
   function cabRelay(path, w) {
     path = String(path || "");
@@ -4206,7 +4217,7 @@
     skin = withTint(skin);
     Object.keys(wins).forEach(function (k) { tellSkin(wins[k]); });
     if (cabFrame && cab.url) {
-      try { cabFrame.contentWindow.postMessage({ desk: "cc.srf", t: "skin", skin: skin }, originOf(cab.url)); } catch (e) {}
+      if (frameCanReceive(cabFrame)) { try { cabFrame.contentWindow.postMessage({ desk: "cc.srf", t: "skin", skin: skin }, originOf(cab.url)); } catch (e) {} }
     }
   }
   // livesheet: a sheet editor (mira.dsc) saved a skin file and told the launcher (POST /skins/reload).
@@ -4216,7 +4227,7 @@
     if (window.__dsc && window.__dsc.reloadSheets) window.__dsc.reloadSheets();
     Object.keys(wins).forEach(function (k) { tell(wins[k], { t: "sheets" }); });
     if (cabFrame && cab.url) {
-      try { cabFrame.contentWindow.postMessage({ desk: "cc.srf", t: "sheets" }, originOf(cab.url)); } catch (e) {}
+      if (frameCanReceive(cabFrame)) { try { cabFrame.contentWindow.postMessage({ desk: "cc.srf", t: "sheets" }, originOf(cab.url)); } catch (e) {} }
     }
   }
   var sheetRev = null, sheetRevSkip = 0;
@@ -4245,7 +4256,7 @@
   var skinShelfCache = null;
   function tellCabSkin(skin) {
     if (!skin || !cabFrame || !cab.url || !cabFrame.contentWindow) return;
-    try { cabFrame.contentWindow.postMessage({ desk: "cc.srf", t: "skin", skin: withTint(skin) }, originOf(cabFrame.src || cab.url)); } catch (e) {}
+    if (frameCanReceive(cabFrame)) { try { cabFrame.contentWindow.postMessage({ desk: "cc.srf", t: "skin", skin: withTint(skin) }, originOf(cabFrame.src || cab.url)); } catch (e) {} }
   }
   function paintedSkin() {
     var code = document.documentElement.getAttribute("data-dsc-skin");

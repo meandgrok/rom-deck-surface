@@ -147,13 +147,18 @@
     }
     else if (d.t === "away") document.body.classList.toggle("is-away", !!d.on);
     else if (d.t === "skin") { // skins-p1 / ARS-241: Rosewood OS owns per-ROM Dress-up overrides
-      if (window.__dsc && d.skin) {
-        if (d.override && typeof window.__dsc.paint === "function") window.__dsc.paint(d.skin);
-        else {
-          if (typeof window.__dsc.pick === "function" && window.__dsc.choice && window.__dsc.choice() !== "system") {
-            try { window.__dsc.pick("system"); } catch (err) {}
+      if (d.skin) {
+        if (d.override) {
+          window.__rwSkinOverride = d.skin;
+          if (window.__dsc && typeof window.__dsc.paint === "function") window.__dsc.paint(d.skin);
+        } else {
+          window.__rwSkinOverride = null;
+          if (window.__dsc) {
+            if (typeof window.__dsc.pick === "function" && window.__dsc.choice && window.__dsc.choice() !== "system") {
+              try { window.__dsc.pick("system"); } catch (err) {}
+            }
+            window.__dsc.apply(d.skin);
           }
-          window.__dsc.apply(d.skin);
         }
       }
       skinApplied = true;
@@ -829,4 +834,11 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", seat);
   else seat();
   post("hello");
+  // ARS-241: ask the desk for this ROM's effective skin once the loader exists, so a
+  // per-ROM Dress-up override is not lost if the iframe load message raced ahead.
+  (function askSkin(tries) {
+    if (window.__dsc) { post("dsc:ready"); return; }
+    if (tries > 40) { post("dsc:ready"); return; }
+    setTimeout(function () { askSkin(tries + 1); }, 50);
+  })(0);
 })();
