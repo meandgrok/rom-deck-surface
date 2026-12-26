@@ -8,7 +8,8 @@
   --dex-house-ab: #962f25;
   --dex-house-dx: #175560;
   --dex-house-tps: #4c5363;
-  --dex-role-panel: var(--dex-paper-deep);
+  --dex-role-panel: #F4F0E6;
+  --dex-role-app: #FAF7F0;
   --dex-role-cab: var(--dex-paper-deep);
   --dex-role-slip: var(--dex-surface);
 }

@@ -253,6 +253,12 @@ def desk_inject(html: bytes, rid: str) -> bytes:
         f'<script src="{root}/__desk/embed.js'
         f'?id={quote(rid)}&h={CAPTION_H}&v=20261210-dictate"></script>'
     ).encode("utf-8")
+    # ARS-241: route hosted ROM skin requests through Rosewood OS's own /skins/ relay
+    html = re.sub(
+        rb"https?://(?:127\.0\.0\.1|localhost):43170/skins/",
+        f"{root}/skins/".encode("utf-8"),
+        html,
+    )
     m = _HEAD_RE.search(html)
     if m:
         return html[: m.end()] + tag + html[m.end():]
@@ -754,6 +760,50 @@ def help_binder_dir() -> Path:
     if raw:
         return Path(raw).expanduser()
     return _store_library().expanduser().parent / "help"
+
+
+def my_files_dir() -> Path:
+    """Portable Model 2 user files folder: <library-parent>/my-files (or ROSEWOOD_MY_FILES_DIR)."""
+    raw = os.environ.get("ROSEWOOD_MY_FILES_DIR", "").strip()
+    if raw:
+        return Path(raw).expanduser()
+    return _store_library().expanduser().parent / "my-files"
+
+
+def app_data_dir() -> Path:
+    """Portable Model 2 per-ROM app data folder: <library-parent>/app-data (or ROSEWOOD_APP_DATA_DIR)."""
+    raw = os.environ.get("ROSEWOOD_APP_DATA_DIR", "").strip()
+    if raw:
+        return Path(raw).expanduser()
+    return _store_library().expanduser().parent / "app-data"
+
+
+def ensure_model2_dirs() -> None:
+    """Ensure Model 2 portable folders (my-files/, app-data/) exist beside roms/ and help/."""
+    for d in (my_files_dir(), app_data_dir()):
+        try:
+            d.mkdir(parents=True, exist_ok=True)
+        except OSError as e:
+            _log(f"model2: could not create {d}: {type(e).__name__}: {e}")
+
+
+def help_booklets() -> list[str]:
+    """List sorted Help booklet subfolder names inside the shared Help binder."""
+    binder = help_binder_dir()
+    if not binder.is_dir():
+        return []
+    out: list[str] = []
+    try:
+        for child in sorted(binder.iterdir(), key=lambda p: p.name.casefold()):
+            if child.is_dir() and not child.name.startswith("."):
+                try:
+                    if any(child.iterdir()):
+                        out.append(child.name)
+                except OSError:
+                    pass
+    except OSError:
+        return []
+    return out
 
 
 def _help_ledger_path(binder: Path) -> Path:
@@ -2135,6 +2185,8 @@ def forward(h: Any, port: int, upath: str, rid: str | None) -> None:
                 if v.startswith("/") and not v.startswith("//") and not v.startswith(pre + "/"):
                     v = pre + v
             h.send_header(k, v)
+        if upath.startswith("/skins/") and not any(k.lower() == "access-control-allow-origin" for k, _ in r.getheaders()):
+            h.send_header("Access-Control-Allow-Origin", "*")
         if raw is not None:
             h.send_header("Content-Length", str(len(raw)))
             h.send_header("Cache-Control", "no-store")
@@ -2476,7 +2528,7 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(raw)))
-        if self.path.startswith("/api/rom/") or self.path.split("?")[0] == "/skins/active":
+        if self.path.startswith(("/api/rom/", "/skins/")):
             self.send_header("Access-Control-Allow-Origin", "*")  # rom iframes sit on their own ports (they read the active skin)
         self.end_headers()
         self.wfile.write(raw)
@@ -2615,6 +2667,9 @@ class Handler(SimpleHTTPRequestHandler):
             q = parse_qs(urlparse(self.path).query)
             check = (q.get("check", ["0"])[0] in ("1", "true", "yes"))
             self._json(200, surface_update_status(check=check))
+            return
+        if path == "/api/help/booklets":
+            self._json(200, {"ok": True, "booklets": help_booklets()})
             return
         if path == "/api/store":
             qs = parse_qs(urlparse(self.path).query)

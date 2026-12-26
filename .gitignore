@@ -40,3 +40,7 @@ roms/*
 # Shared Help binder beside roms/ (runtime copies of each ROM's help/ guides)
 /help/
 /.rosewood-help-binder.json
+
+# Portable Model 2 user storage beside roms/ and help/
+/my-files/
+/app-data/

@@ -465,3 +465,11 @@
 
 /* scrollbars for any pane that opts in */
 .dex-scroll { scrollbar-width: thin; scrollbar-color: var(--dex-role-scroll) var(--dex-role-scroll-track); }
+
+/* Option 1 Shared ROM Chrome fallbacks (zero specificity; any .dsc overrides) */
+:where(:root) {
+  --dex-role-win-beam: none;
+  --dex-role-radius-ctrl: var(--dex-radius, 9px);
+  --dex-role-btn-primary-hover: var(--dex-accent-2, var(--dex-accent));
+  --dex-role-menu-sep: var(--dex-role-edge-soft);
+}

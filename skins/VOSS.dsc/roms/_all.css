@@ -216,3 +216,35 @@
   border-radius: var(--dex-role-menu-radius);
   box-shadow: var(--dex-role-menu-shadow);
 }
+
+/* Option 1 Shared ROM Chrome & Clean Canvas (v2 · VOSS) */
+:root {
+  --dex-role-bar: #EFE9DB;
+  --dex-role-bar-ink: #1F1A17;
+  --dex-role-bar-edge: #1D1815;
+  --dex-role-win-beam: none;
+  --dex-role-panel: #EFE9DB;
+  --dex-role-app: #FDFBF5;
+  --dex-role-field: #D8DFC8;
+  --dex-role-field-ink: #1F1A17;
+  --dex-role-field-edge: #1D1815;
+  --dex-role-edge-soft: #1D1815;
+  --dex-role-edge-w: 1.5px;
+  --dex-role-btn-primary: #C73E1D;
+  --dex-role-btn-primary-ink: #FFFDF9;
+  --dex-role-btn-primary-hover: #AD3316;
+  --dex-role-btn-primary-edge: #1D1815;
+  --dex-role-btn: #FDFBF5;
+  --dex-role-btn-ink: #1F1A17;
+  --dex-role-btn-edge: #1D1815;
+  --dex-role-btn-hover: #F2ECE0;
+  --dex-role-select: #E7F0FD;
+  --dex-role-select-ink: #1F1A17;
+  --dex-role-menu: #FDFBF5;
+  --dex-role-menu-ink: #1F1A17;
+  --dex-role-menu-edge: #1D1815;
+  --dex-role-menu-hover: #E7F0FD;
+  --dex-role-menu-sep: #CFC4B0;
+  --dex-role-radius: 10px;
+  --dex-role-radius-ctrl: 7px;
+}

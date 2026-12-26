@@ -1098,7 +1098,25 @@
     el.setAttribute("data-rom", id);
     // no desk chrome for min/max/close: the rom wears the launcher's own caption (desk-embed.js + caption.js)
     // Restart sits on this frame so it still works when the iframe is dead
+    var barHtml = spec.bare ? '' :
+      '<header class="rw-win-bar" data-rw-win-bar="1">' +
+        '<button type="button" class="rw-cart-btn" aria-haspopup="menu" aria-expanded="false" title="ROM menu"></button>' +
+        '<span class="rw-win-title"></span>' +
+        '<span class="rw-win-drag"></span>' +
+        '<div class="rw-win-ctrls">' +
+          '<button type="button" class="rw-win-ctrl" data-act="min" aria-label="Minimize" title="Minimize">' +
+            '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><line x1="2" y1="6.5" x2="10" y2="6.5"/></svg>' +
+          '</button>' +
+          '<button type="button" class="rw-win-ctrl" data-act="max" aria-label="Maximize" title="Maximize">' +
+            '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2.2" y="2.2" width="7.6" height="7.6" rx="1"/></svg>' +
+          '</button>' +
+          '<button type="button" class="rw-win-ctrl" data-act="close" aria-label="Close" title="Close">' +
+            '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><line x1="2.5" y1="2.5" x2="9.5" y2="9.5"/><line x1="9.5" y1="2.5" x2="2.5" y2="9.5"/></svg>' +
+          '</button>' +
+        '</div>' +
+      '</header>';
     el.innerHTML =
+      barHtml +
       '<iframe title="" allow="clipboard-read; clipboard-write; fullscreen"></iframe>' +
       '<div class="srf-win-veil" aria-hidden="true"></div>' +
       '<div class="srf-win-wake" title="Wake this background"></div>' +
@@ -1118,6 +1136,7 @@
     w.displayTitle = dispTitle;
     w.frame.title = dispTitle;
     paintBoot(w);
+    wireRwWinBar(w, el);
     var bootRetry = $(".srf-boot-retry", el);
     if (bootRetry) bootRetry.addEventListener("click", function (e) {
       e.stopPropagation(); e.preventDefault();
@@ -3812,9 +3831,355 @@
     o.tint = window.__dsc.tint();
     return o;
   }
+  // ---------- ARS-241: Option 1 Unified Top Bar, Cartridge Menu & Per-ROM Dress-up ----------
+  var helpBookletsCache = [];
+  function fetchHelpBooklets() {
+    return fetch("/api/help/booklets", { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) { if (d && Array.isArray(d.booklets)) helpBookletsCache = d.booklets; return helpBookletsCache; })
+      .catch(function () { return helpBookletsCache; });
+  }
+  fetchHelpBooklets();
+
+  function romSkinKey(w) {
+    var code = (w && w.spec && (w.spec.chip || w.spec.id)) || "";
+    return "dsc-pick:" + code;
+  }
+  function getRomSkinOverride(w) {
+    try {
+      var v = localStorage.getItem(romSkinKey(w)) || "";
+      return (v && v !== "system" && v !== "follow") ? v : "";
+    } catch (e) { return ""; }
+  }
+  function skinByCode(code) {
+    if (!code) return null;
+    var list = skinShelfCache || [];
+    for (var i = 0; i < list.length; i++) {
+      if (list[i] && list[i].code === code) return list[i];
+    }
+    if (code === "cc.dex") return { code: "cc.dex", name: "DEX_DARK", label: "Orbital Obsidian", scheme: "dark", preview: ["#0E1015", "#DFB460"], v: 1 };
+    if (code === "cc.dxl") return { code: "cc.dxl", name: "DEX_LIGHT", label: "Solar Alabaster", scheme: "light", preview: ["#FAF7F0", "#9E7830"], v: 1 };
+    if (code === "cc.vos") return { code: "cc.vos", name: "VOSS", label: "VOSS", scheme: "light", preview: ["#FDFBF5", "#E45735"], v: 1 };
+    return { code: code, name: code, label: code, scheme: "dark", v: 1 };
+  }
+  function effectiveSkinForWin(w) {
+    var ov = getRomSkinOverride(w);
+    if (ov) return { skin: skinByCode(ov), override: true };
+    var base = activeSkin || paintedSkin();
+    return { skin: base ? withTint(base) : null, override: false };
+  }
+  function paintWinBarSkin(w) {
+    if (!w || !w.el) return;
+    var ov = getRomSkinOverride(w);
+    var eff = effectiveSkinForWin(w);
+    var skin = eff.skin;
+    if (ov && skin) {
+      w.el.setAttribute("data-win-skin", skin.code);
+      w.el.setAttribute("data-win-scheme", skin.scheme === "light" ? "light" : "dark");
+    } else {
+      w.el.removeAttribute("data-win-skin");
+      w.el.removeAttribute("data-win-scheme");
+    }
+    var cartBtn = $(".rw-cart-btn", w.el);
+    if (cartBtn) {
+      var im = $("img[data-bm-icon]", cartBtn);
+      if (im) {
+        var tone = (ov && skin) ? (skin.scheme === "light" ? "light" : "dark") : bmIconTone();
+        var want = "assets/icons/" + tone + "/" + im.getAttribute("data-bm-icon") + "_" + (im.getAttribute("data-bm-size") || "48") + ".png";
+        if (im.getAttribute("src") !== want) im.setAttribute("src", want);
+      }
+    }
+  }
+  function setRomSkinOverride(w, code) {
+    try {
+      if (!code || code === "system") localStorage.removeItem(romSkinKey(w));
+      else localStorage.setItem(romSkinKey(w), code);
+    } catch (e) {}
+    tellSkin(w);
+  }
+  function matchHelpBooklet(w) {
+    if (!w) return "";
+    var title = String(w.displayTitle || (w.spec && w.spec.title) || "").trim().toLowerCase();
+    for (var i = 0; i < helpBookletsCache.length; i++) {
+      if (String(helpBookletsCache[i]).trim().toLowerCase() === title) return helpBookletsCache[i];
+    }
+    return "";
+  }
+  function openHelpBookletFor(bookletName) {
+    if (!bookletName) return;
+    var fcTile = null;
+    for (var i = 0; i < tiles.length; i++) {
+      var t = tiles[i];
+      if (!t) continue;
+      var cid = String(t.chip_code || t.sku || t.id || "").toLowerCase();
+      var nm = String(t.name || "").toLowerCase();
+      if (cid === "cc.tfc" || cid.indexOf("file-cabinet") >= 0 || cid === "filecab" || nm === "filecab") {
+        fcTile = t; break;
+      }
+    }
+    if (!fcTile) return;
+    var existing = wins[fcTile.id];
+    if (existing) {
+      existing.el.hidden = false;
+      front(existing);
+      seekWin(existing);
+      tell(existing, { t: "open-help-booklet", booklet: bookletName });
+      return;
+    }
+    openRom(fcTile.id);
+    var tries = 0;
+    var iv = setInterval(function () {
+      var fw = wins[fcTile.id];
+      if (fw && fw.frame && !fw.el.classList.contains("is-cold")) {
+        clearInterval(iv);
+        tell(fw, { t: "open-help-booklet", booklet: bookletName });
+      } else if (++tries > 40) {
+        clearInterval(iv);
+      }
+    }, 150);
+  }
+
+  var rwCartMenuEl = null;
+  var rwCartSubEl = null;
+  var rwCartAnchorBtn = null;
+  function closeCartridgeMenu() {
+    if (rwCartMenuEl) { rwCartMenuEl.remove(); rwCartMenuEl = null; }
+    if (rwCartSubEl) { rwCartSubEl.remove(); rwCartSubEl = null; }
+    if (rwCartAnchorBtn) { rwCartAnchorBtn.setAttribute("aria-expanded", "false"); rwCartAnchorBtn = null; }
+  }
+  document.addEventListener("pointerdown", function (e) {
+    if (!rwCartMenuEl) return;
+    var t = e.target;
+    if ((rwCartMenuEl && rwCartMenuEl.contains(t)) || (rwCartSubEl && rwCartSubEl.contains(t)) || (rwCartAnchorBtn && rwCartAnchorBtn.contains(t))) return;
+    closeCartridgeMenu();
+  }, true);
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && rwCartMenuEl) { e.stopPropagation(); closeCartridgeMenu(); }
+  });
+
+  function skinSwatches(s) {
+    if (s && Array.isArray(s.preview) && s.preview.length >= 2) return [s.preview[0], s.preview[1]];
+    if (s && s.code === "cc.dex") return ["#0E1015", "#DFB460"];
+    if (s && s.code === "cc.dxl") return ["#FAF7F0", "#9E7830"];
+    if (s && s.code === "cc.vos") return ["#EFE9DB", "#E45735"];
+    return [s && s.scheme === "light" ? "#F5F2EB" : "#181C24", "#DFB460"];
+  }
+  function openCartridgeMenu(w, btn) {
+    if (rwCartAnchorBtn === btn && rwCartMenuEl) { closeCartridgeMenu(); return; }
+    closeCartridgeMenu();
+    front(w);
+    rwCartAnchorBtn = btn;
+    btn.setAttribute("aria-expanded", "true");
+    var rect = btn.getBoundingClientRect();
+    var menu = document.createElement("div");
+    menu.setAttribute("data-dsc-role", "menu");
+    menu.setAttribute("role", "menu");
+    menu.setAttribute("aria-label", (w.displayTitle || "ROM") + " menu");
+    menu.style.left = Math.max(8, Math.min(window.innerWidth - 220, rect.left)) + "px";
+    menu.style.top = Math.max(8, Math.min(window.innerHeight - 160, rect.bottom + 6)) + "px";
+
+    var dressBtn = document.createElement("button");
+    dressBtn.type = "button";
+    dressBtn.className = "rw-menu-item";
+    dressBtn.setAttribute("role", "menuitem");
+    dressBtn.setAttribute("aria-haspopup", "menu");
+    dressBtn.innerHTML = '<span class="rw-menu-ico" aria-hidden="true">&#9680;</span><span>Dress-up…</span><span class="rw-menu-arrow" aria-hidden="true">&#9656;</span>';
+    menu.appendChild(dressBtn);
+
+    var booklet = matchHelpBooklet(w);
+    var helpBtn = document.createElement("button");
+    helpBtn.type = "button";
+    helpBtn.className = "rw-menu-item";
+    helpBtn.setAttribute("role", "menuitem");
+    helpBtn.innerHTML = '<span class="rw-menu-ico" aria-hidden="true">&#128214;</span><span>Open Help booklet</span>';
+    if (!booklet) {
+      helpBtn.disabled = true;
+      helpBtn.title = "No Help booklet for this ROM";
+    } else {
+      helpBtn.addEventListener("click", function () {
+        closeCartridgeMenu();
+        openHelpBookletFor(booklet);
+      });
+    }
+    menu.appendChild(helpBtn);
+
+    var sep = document.createElement("div");
+    sep.className = "rw-menu-sep";
+    menu.appendChild(sep);
+
+    var rstBtn = document.createElement("button");
+    rstBtn.type = "button";
+    rstBtn.className = "rw-menu-item";
+    rstBtn.setAttribute("role", "menuitem");
+    rstBtn.innerHTML = '<span class="rw-menu-ico" aria-hidden="true">&#8635;</span><span>Restart ROM</span>';
+    rstBtn.addEventListener("click", function () {
+      closeCartridgeMenu();
+      restartWin(w);
+    });
+    menu.appendChild(rstBtn);
+
+    function openDressSub() {
+      if (rwCartSubEl) { rwCartSubEl.remove(); rwCartSubEl = null; }
+      dressBtn.classList.add("is-open");
+      var sub = document.createElement("div");
+      sub.setAttribute("data-dsc-role", "menu");
+      sub.setAttribute("role", "menu");
+      sub.setAttribute("aria-label", "Per-ROM Theme");
+      var mRect = menu.getBoundingClientRect();
+      var left = mRect.right + 6;
+      if (left + 225 > window.innerWidth - 8) left = Math.max(8, mRect.left - 226);
+      sub.style.left = left + "px";
+      sub.style.top = Math.max(8, Math.min(window.innerHeight - 280, mRect.top)) + "px";
+      sub.style.minWidth = "216px";
+
+      var head = document.createElement("div");
+      head.className = "rw-menu-head";
+      head.textContent = "Per-ROM Theme";
+      sub.appendChild(head);
+
+      var curOv = getRomSkinOverride(w);
+      var follow = document.createElement("button");
+      follow.type = "button";
+      follow.className = "rw-menu-item" + (!curOv ? " is-selected" : "");
+      follow.setAttribute("role", "menuitemradio");
+      follow.setAttribute("aria-checked", !curOv ? "true" : "false");
+      follow.setAttribute("data-skin-pick", "system");
+      follow.innerHTML = '<span class="rw-menu-ico" aria-hidden="true">' + (!curOv ? "&#10003;" : "") + '</span><span>Follow Rosewood OS</span>';
+      follow.addEventListener("click", function () {
+        setRomSkinOverride(w, "");
+        closeCartridgeMenu();
+      });
+      sub.appendChild(follow);
+
+      var sSep = document.createElement("div");
+      sSep.className = "rw-menu-sep";
+      sub.appendChild(sSep);
+
+      var skins = (skinShelfCache && skinShelfCache.length) ? skinShelfCache : [skinByCode("cc.dex"), skinByCode("cc.dxl"), skinByCode("cc.vos")];
+      skins.forEach(function (s) {
+        if (!s || !s.code) return;
+        var sw = skinSwatches(s);
+        var item = document.createElement("button");
+        item.type = "button";
+        item.className = "rw-menu-item" + (curOv === s.code ? " is-selected" : "");
+        item.setAttribute("role", "menuitemradio");
+        item.setAttribute("aria-checked", curOv === s.code ? "true" : "false");
+        item.setAttribute("data-skin-pick", s.code);
+        var swPair = document.createElement("span");
+        swPair.className = "rw-swatch-pair";
+        swPair.setAttribute("aria-hidden", "true");
+        var d0 = document.createElement("span"); d0.className = "rw-swatch-dot"; d0.style.background = sw[0];
+        var d1 = document.createElement("span"); d1.className = "rw-swatch-dot"; d1.style.background = sw[1];
+        swPair.appendChild(d0); swPair.appendChild(d1);
+        var lab = document.createElement("span");
+        lab.textContent = String(s.label || s.name || s.code);
+        item.appendChild(swPair);
+        item.appendChild(lab);
+        if (curOv === s.code) {
+          var ck = document.createElement("span");
+          ck.className = "rw-menu-arrow";
+          ck.setAttribute("aria-hidden", "true");
+          ck.textContent = "\u2713";
+          item.appendChild(ck);
+        }
+        item.addEventListener("click", function () {
+          setRomSkinOverride(w, s.code);
+          closeCartridgeMenu();
+        });
+        sub.appendChild(item);
+      });
+
+      document.body.appendChild(sub);
+      rwCartSubEl = sub;
+    }
+
+    dressBtn.addEventListener("mouseenter", openDressSub);
+    dressBtn.addEventListener("click", function (e) { e.stopPropagation(); openDressSub(); });
+
+    document.body.appendChild(menu);
+    rwCartMenuEl = menu;
+    fetchHelpBooklets().then(function () {
+      if (!rwCartMenuEl || rwCartMenuEl !== menu) return;
+      var bk = matchHelpBooklet(w);
+      if (bk && helpBtn.disabled) {
+        helpBtn.disabled = false;
+        helpBtn.title = "";
+        helpBtn.addEventListener("click", function () { closeCartridgeMenu(); openHelpBookletFor(bk); });
+      }
+    });
+  }
+
+  function wireRwWinBar(w, el) {
+    var bar = $(".rw-win-bar", el);
+    if (!bar) return;
+    var titleEl = $(".rw-win-title", bar);
+    if (titleEl) titleEl.textContent = w.displayTitle || w.spec.title || w.spec.id;
+    var cartBtn = $(".rw-cart-btn", bar);
+    if (cartBtn) {
+      var tile = bootTile(w);
+      var img = bmIconImg(tile, 48, "rw-cart-ico");
+      if (img) cartBtn.appendChild(img);
+      else if (window.RomCartArt && window.RomCartArt.renderCartridgeSvg) {
+        cartBtn.innerHTML = window.RomCartArt.renderCartridgeSvg(
+          { id: tile.id || w.spec.id, name: w.displayTitle || w.spec.id },
+          "rwcart-" + String(w.spec.id).replace(/[^a-zA-Z0-9_-]/g, ""),
+          { mini: true }
+        );
+      } else {
+        cartBtn.textContent = bmMono(w.displayTitle || w.spec.id);
+      }
+      cartBtn.addEventListener("click", function (e) {
+        e.stopPropagation();
+        e.preventDefault();
+        openCartridgeMenu(w, cartBtn);
+      });
+    }
+    var minB = $('.rw-win-ctrl[data-act="min"]', bar);
+    var maxB = $('.rw-win-ctrl[data-act="max"]', bar);
+    var clsB = $('.rw-win-ctrl[data-act="close"]', bar);
+    if (minB) minB.addEventListener("click", function (e) { e.stopPropagation(); minimize(w); });
+    if (maxB) maxB.addEventListener("click", function (e) { e.stopPropagation(); toggleMax(w); });
+    if (clsB) clsB.addEventListener("click", function (e) { e.stopPropagation(); if (taken === w) exitTakeover(); closeWin(w); });
+
+    bar.addEventListener("dblclick", function (e) {
+      if (e.target.closest && e.target.closest("button")) return;
+      e.preventDefault();
+      toggleMax(w);
+    });
+    bar.addEventListener("pointerdown", function (e) {
+      if (e.button !== 0 || w.max) return;
+      if (e.target.closest && e.target.closest("button")) return;
+      e.preventDefault();
+      try { bar.setPointerCapture(e.pointerId); } catch (err) {}
+      front(w);
+      shieldOthers(true, w);
+      var sx = e.clientX, sy = e.clientY, ox = w.x, oy = w.y;
+      function mv(ev) {
+        w.x = ox + (ev.clientX - sx) / view.z;
+        w.y = oy + (ev.clientY - sy) / view.z;
+        place(w);
+      }
+      function up() {
+        bar.removeEventListener("pointermove", mv);
+        bar.removeEventListener("pointerup", up);
+        bar.removeEventListener("pointercancel", up);
+        shieldOthers(false);
+        remember();
+      }
+      bar.addEventListener("pointermove", mv);
+      bar.addEventListener("pointerup", up);
+      bar.addEventListener("pointercancel", up);
+    });
+    paintWinBarSkin(w);
+  }
+
   function tellSkin(w) {
-    var go = function () { if (activeSkin) tell(w, { t: "skin", skin: withTint(activeSkin) }); };
-    if (activeSkin) { go(); return; }
+    var go = function () {
+      var eff = effectiveSkinForWin(w);
+      paintWinBarSkin(w);
+      if (eff.skin) tell(w, { t: "skin", skin: eff.skin, override: eff.override });
+    };
+    if (activeSkin || getRomSkinOverride(w)) { go(); return; }
     loadActiveSkin().then(go);
   }
   // DBX_MINDSET 20261120: tell a seated rom the current mindset id (DATBOX uses this to restore its view).
@@ -3837,8 +4202,9 @@
   }
   function tellAllSkins(skin) {
     if (!skin) return;
+    activeSkin = skin;
     skin = withTint(skin);
-    Object.keys(wins).forEach(function (k) { tell(wins[k], { t: "skin", skin: skin }); });
+    Object.keys(wins).forEach(function (k) { tellSkin(wins[k]); });
     if (cabFrame && cab.url) {
       try { cabFrame.contentWindow.postMessage({ desk: "cc.srf", t: "skin", skin: skin }, originOf(cab.url)); } catch (e) {}
     }

@@ -2498,129 +2498,66 @@ html.srf-veiling.srf-veil-out::after { animation: srf-veil-out .3s ease-in both;
   width: 100%;
   max-width: 100%;
   text-align: center;
-  font-size: 11.5px;
-  font-weight: 600;
-  line-height: 1.25;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  text-transform: none;
-  -webkit-line-clamp: 1;
 }
-.bm-recent .bm-tile .bm-chip { display: none; }
 
-/* Chip dropdown is purely the Mindset switcher */
-.srf-who-mindsets .srf-who-head { font-weight: 700; letter-spacing: .12em; text-transform: uppercase; font-size: 10.5px; }
-
-/* ARS-235: sideCAB not installed: themed note inside the dock (same look as the fileFIND install note). */
-.srf-cab iframe[hidden] { display: none; }
-.srf-cab-missing {
-  flex: 1 1 auto; min-height: 0; position: relative;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
-  padding: 20px; text-align: center; overflow: hidden;
-  background: var(--dex-panel, var(--srf-paper)); color: var(--srf-ink, var(--dex-ink));
-  font-family: var(--srf-font, var(--dex-font));
+/* ---------- Option 1 (ARS-241): Hosted Window Chrome & Per-ROM Dress-up Overrides ---------- */
+.srf-win:not(.is-bare):not(.is-max) {
+  border-radius: var(--dex-role-radius, 12px);
+  border: var(--dex-role-edge-w, 1px) solid var(--dex-role-bar-edge, rgba(255,255,255,0.09));
 }
-.srf-cab-missing[hidden] { display: none; }
-.srf-cab-missing img { width: 64px; height: 64px; object-fit: contain; display: block; }
-.srf-cab-missing p { margin: 0; font-size: 14px; line-height: 1.4; }
-
-/* ARS-235: uninstall / remove-link confirmation (in-app, themed like the Store) and the result toast. */
-.srf-uninstall { min-width: 0; width: min(460px, 92vw); }
-.srf-uninstall-text { margin: 4px 0 10px; font-size: 13px; line-height: 1.45; }
-.srf-uninstall-keep { margin: 6px 0 4px; }
-.srf-uninstall-keep[hidden] { display: none; }
-.srf-store-actions .srf-store-remove { opacity: .9; }
-.srf-toast {
-  position: fixed; left: 50%; bottom: 72px; transform: translateX(-50%); z-index: 60;
-  padding: 9px 18px; border-radius: 999px; pointer-events: none;
-  background: var(--dex-panel, var(--srf-paper)); color: var(--srf-ink, var(--dex-ink));
-  border: 1px solid var(--srf-accent, var(--srf-gold, var(--dex-accent)));
-  box-shadow: var(--srf-win-shadow); font: 13px var(--srf-font, var(--dex-font));
+.srf-win.is-bare .rw-win-bar {
+  display: none;
 }
-.srf-toast[hidden] { display: none; }
-
-
-/* ---- ARS-240: Rosewood OS update checker row in the ROM Store ---- */
-.srf-os-update { align-items: flex-start; flex-wrap: wrap; }
-.srf-os-update .srf-store-sys-copy { flex: 1 1 260px; min-width: 0; gap: 4px; }
-.srf-os-title { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
-.srf-os-dot { color: var(--dsc-ink-muted); font-weight: 400; }
-.srf-os-sha {
-  font: 12px/1.4 var(--srf-font-chip, ui-monospace, monospace);
-  padding: 1px 6px;
-  border-radius: 5px;
-  border: 1px solid var(--dsc-border);
-  background: var(--dsc-surface);
-  color: var(--dsc-ink);
+.srf-win .rw-win-bar {
+  cursor: grab;
+  z-index: 2;
 }
-.srf-os-pill {
-  display: inline-flex;
-  align-items: center;
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1.3;
-  padding: 2px 8px;
-  border-radius: 999px;
-  border: 1px solid var(--dsc-border);
-  background: var(--dsc-surface);
-  color: var(--dsc-ink);
-  white-space: nowrap;
+.srf-win .rw-win-bar:active {
+  cursor: grabbing;
 }
-.srf-os-pill[data-state="new"] { border-color: var(--srf-gold); box-shadow: inset 0 0 0 1px var(--srf-gold); }
-.srf-os-update .srf-store-sys-copy > span { color: var(--dsc-ink); }
-.srf-os-commits {
-  list-style: none;
-  margin: 2px 0 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  font-size: 12px;
-  color: var(--dsc-ink);
-}
-.srf-os-commits[hidden] { display: none; }
-.srf-os-commits li { overflow-wrap: anywhere; }
-.srf-os-commits code { font: 11.5px/1.4 var(--srf-font-chip, ui-monospace, monospace); color: var(--dsc-ink); }
-.srf-os-update .srf-store-sys-actions { flex-wrap: wrap; justify-content: flex-end; align-items: center; }
-.srf-os-apply {
-  font: 13px/1 var(--srf-font);
-  height: 34px;
-  padding: 0 16px;
-  border-radius: 7px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+.srf-win .rw-win-bar button {
   cursor: pointer;
-  font-weight: 600;
-  color: #110E09;
-  background: var(--srf-gold);
-  border: 1px solid var(--srf-gold-lo);
 }
-.srf-os-apply[hidden], .srf-os-reload[hidden], .srf-os-update [hidden] { display: none; }
-.srf-os-apply:hover { filter: brightness(1.06); }
-.srf-os-apply:disabled, .srf-os-update .srf-ghost:disabled { opacity: 0.6; cursor: default; }
-.srf-os-update .srf-ghost { color: var(--dsc-ink); }
-
-/* ---- ARS-240b: ROM Store is a flex column; only the ROM card list scrolls, so the
-   header, Rosewood OS card, shelf tabs, Install a ROM bar and Refresh / Done stay visible. ---- */
-#romStore[open] {
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  max-height: calc(100vh - 32px);
-  max-height: calc(100dvh - 32px);
+/* Scoped per-ROM Dress-up token maps so an overridden ROM's top bar matches its interior seamlessly */
+.srf-win[data-win-skin="cc.dex"] {
+  --dex-role-bar: #13161D;
+  --dex-role-bar-ink: #EFECE4;
+  --dex-role-bar-edge: rgba(255, 255, 255, 0.08);
+  --dex-role-win-beam: linear-gradient(90deg, #2B8F96, #DFB460);
+  --dex-role-edge-w: 1px;
+  --dex-role-radius: 12px;
+  --dex-role-hover: rgba(223, 180, 96, 0.12);
 }
-#romStore > form {
-  display: flex;
-  flex-direction: column;
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow: hidden;
+.srf-win[data-win-skin="cc.dxl"] {
+  --dex-role-bar: #F2EDE2;
+  --dex-role-bar-ink: #16191F;
+  --dex-role-bar-edge: rgba(110, 94, 70, 0.18);
+  --dex-role-win-beam: linear-gradient(90deg, #237C82, #9E7830);
+  --dex-role-edge-w: 1px;
+  --dex-role-radius: 12px;
+  --dex-role-hover: rgba(158, 120, 48, 0.12);
 }
-#romStore > form > :not(.srf-store-list) { flex-shrink: 0; }
-#romStore .srf-store-list {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
+.srf-win[data-win-skin="cc.vos"] {
+  --dex-role-bar: #EFE9DB;
+  --dex-role-bar-ink: #1F1A17;
+  --dex-role-bar-edge: #1D1815;
+  --dex-role-win-beam: none;
+  --dex-role-edge-w: 1.5px;
+  --dex-role-radius: 10px;
+  --dex-role-hover: rgba(31, 26, 23, 0.08);
+}
+.srf-win[data-win-skin="cc.vos"] .rw-win-ctrl {
+  border: 1.5px solid #1D1815;
+  background: #FAF6EC;
+  border-radius: 5px;
+  width: 24px;
+  height: 24px;
+  opacity: 1;
+}
+.srf-win[data-win-skin="cc.vos"] .rw-win-ctrl:hover {
+  background: #EAE2D1;
+}
+.srf-win[data-win-skin="cc.vos"] .rw-win-ctrl[data-act="close"]:hover {
+  background: #E45735;
+  color: #FFFDF9;
 }

@@ -66,6 +66,7 @@
   var seedMindset = "";
   try { seedMindset = new URLSearchParams(location.search).get("mindset") || ""; } catch (e) {}
   window.__DESK_EMBED = { desk: DESK, id: ID, mindset: seedMindset };
+  document.documentElement.setAttribute("data-rosewood-hosted", "true");
   var pinchLock = false;
 
   function post(t, o) {
@@ -145,10 +146,23 @@
       try { window.dispatchEvent(new CustomEvent("desk-hand", { detail: d })); } catch (err) {}
     }
     else if (d.t === "away") document.body.classList.toggle("is-away", !!d.on);
-    else if (d.t === "skin") { // skins-p1: roms with dsc-load.js swap live
-      if (window.__dsc) window.__dsc.apply(d.skin);
+    else if (d.t === "skin") { // skins-p1 / ARS-241: Rosewood OS owns per-ROM Dress-up overrides
+      if (window.__dsc && d.skin) {
+        if (d.override && typeof window.__dsc.paint === "function") window.__dsc.paint(d.skin);
+        else {
+          if (typeof window.__dsc.pick === "function" && window.__dsc.choice && window.__dsc.choice() !== "system") {
+            try { window.__dsc.pick("system"); } catch (err) {}
+          }
+          window.__dsc.apply(d.skin);
+        }
+      }
       skinApplied = true;
       announceMindsetReady();
+    }
+    else if (d.t === "open-help-booklet") {
+      var bk = String(d.booklet || "");
+      window.__ROSEWOOD_PENDING_BOOKLET = bk;
+      try { window.dispatchEvent(new CustomEvent("rosewood-open-help", { detail: { booklet: bk } })); } catch (err) {}
     }
     else if (d.t === "sheets") { // livesheet: a skin file was saved, re-read the sheets in place
       if (window.__dsc && window.__dsc.reloadSheets) window.__dsc.reloadSheets();
@@ -650,7 +664,7 @@
   (function () {
     var st = document.createElement("style");
     st.setAttribute("data-srf-wheel", "1");
-    st.textContent = "html,body{overscroll-behavior:contain;height:100%;min-height:100%;box-sizing:border-box}"
+    st.textContent = "html,body{overscroll-behavior:contain;height:100%;min-height:100%;box-sizing:border-box}html[data-rosewood-hosted=\"true\"] [data-rw-standalone-header],html[data-rosewood-hosted=\"true\"] #deck-host-caption{display:none!important}"
       + "[data-deck-drag],.pywebview-drag-region,.dh-cap-drag,#deck-host-caption,[data-hand]{touch-action:none;-webkit-user-select:none;user-select:none}";
     (document.head || document.documentElement).appendChild(st);
     // ARS-21: iOS iframes often compute height:100% as 0, which collapses a
@@ -791,8 +805,9 @@
     slot.insertBefore(rb, slot.firstChild);
   }
 
-  // ---- the launcher's caption, unchanged; desk-embed retargets zoom + takeover ----
+  // ---- Option 1 (ARS-241): Rosewood OS owns the single .rw-win-bar on .srf-win; retire legacy caption.js inside hosted iframes ----
   function seat() {
+    if (document.documentElement.getAttribute("data-rosewood-hosted") === "true") return;
     window.__DECK_CAPTION_TITLE = TITLE || document.title || "rom";
     window.__DECK_CAPTION_H = H;
     var s = document.createElement("script");

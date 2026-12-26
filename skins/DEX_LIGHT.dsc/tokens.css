@@ -122,4 +122,33 @@
   --dex-role-bar-edge: #DCD3C3;
   --dex-role-bar-ink: #16191F;
   --dex-role-cap-btn-icon: 12px;
+
+  /* Option 1 Shared ROM Chrome & Clean Canvas (v2 · Solar Alabaster) */
+  --dex-role-bar: #F2EDE2;
+  --dex-role-bar-ink: #16191F;
+  --dex-role-bar-edge: rgba(110, 94, 70, 0.16);
+  --dex-role-win-beam: linear-gradient(90deg, #237C82, #9E7830);
+  --dex-role-panel: #F4F0E6;
+  --dex-role-app: #FAF7F0;
+  --dex-role-field: #FFFFFF;
+  --dex-role-field-edge: rgba(110, 94, 70, 0.20);
+  --dex-role-edge-soft: rgba(110, 94, 70, 0.15);
+  --dex-role-edge-w: 1px;
+  --dex-role-btn-primary: #86621E;
+  --dex-role-btn-primary-ink: #FCF9F2;
+  --dex-role-btn-primary-hover: #705117;
+  --dex-role-btn-primary-edge: #86621E;
+  --dex-role-btn: #FFFFFF;
+  --dex-role-btn-ink: #16191F;
+  --dex-role-btn-edge: rgba(110, 94, 70, 0.22);
+  --dex-role-btn-hover: #F2EDE2;
+  --dex-role-select: rgba(158, 120, 48, 0.13);
+  --dex-role-select-ink: #16191F;
+  --dex-role-menu: #FAF7F0;
+  --dex-role-menu-ink: #16191F;
+  --dex-role-menu-edge: rgba(110, 94, 70, 0.20);
+  --dex-role-menu-hover: rgba(158, 120, 48, 0.11);
+  --dex-role-menu-sep: rgba(110, 94, 70, 0.14);
+  --dex-role-radius: 12px;
+  --dex-role-radius-ctrl: 9px;
 }
