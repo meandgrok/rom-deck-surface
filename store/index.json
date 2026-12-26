@@ -10,18 +10,18 @@
       "visibility": "public",
       "producer": "CC",
       "description": "A cabinet of folder connectors. Open a folder, preview a file, pop it onto the desk.",
-      "latest": "0.1.1",
-      "tag": "v0.1.1",
-      "asset": "file-cabinet-tool-v0.1.1.rom",
-      "download_url": "https://github.com/meandgrok/file-cabinet-tool/releases/download/v0.1.1/file-cabinet-tool-v0.1.1.rom",
-      "sha256_url": "https://github.com/meandgrok/file-cabinet-tool/releases/download/v0.1.1/file-cabinet-tool-v0.1.1.rom.sha256",
-      "sha256": "352f34b755ed855b860e4e696135a49a4b40d7c7213b8e1ac9f57465125f4ad3",
+      "latest": "0.1.2",
+      "tag": "v0.1.2",
+      "asset": "file-cabinet-tool-v0.1.2.rom",
+      "download_url": "https://github.com/meandgrok/file-cabinet-tool/releases/download/v0.1.2/file-cabinet-tool-v0.1.2.rom",
+      "sha256_url": "https://github.com/meandgrok/file-cabinet-tool/releases/download/v0.1.2/file-cabinet-tool-v0.1.2.rom.sha256",
+      "sha256": "97ba9c3c2aeeae98ecd7e56322355447f68ad9616df54397fb19a10558a6e4cd",
       "header": "https://raw.githubusercontent.com/meandgrok/file-cabinet-tool/main/header.png",
-      "changelog": "Auto-creates a default Rosewood home folder connector (~/Rosewood) on fresh installs so fileCAB never opens empty; existing connector setups stay untouched.",
+      "changelog": "Adds the Cabinet Overview homepage with live Folder/Missing and Pinned badges, wires the Help connector to the shared Rosewood OS Help binder (with fileCAB's own connectors booklet), and fixes Markdown preview code chip and VOSS sidebar header contrast.",
       "data_paths": [
         "store/"
       ],
-      "release_url": "https://github.com/meandgrok/file-cabinet-tool/releases/tag/v0.1.1"
+      "release_url": "https://github.com/meandgrok/file-cabinet-tool/releases/tag/v0.1.2"
     },
     {
       "id": "cc.cab",
