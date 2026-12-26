@@ -765,10 +765,11 @@
     if (w && w.el && w.shade) {
       if (state === "restarting") {
         w.el.classList.add("is-cold");
-        w.shade.textContent = "restarting\u2026";
+        w.el.classList.remove("is-boot-failed");
+        bootSay(w, "restarting\u2026");
       } else if (state === "failed") {
         w.el.classList.add("is-cold");
-        w.shade.textContent = msg || "failed";
+        bootSay(w, msg || "failed");
       } else if (state === "back") {
         w.el.classList.remove("is-cold");
       }
@@ -779,6 +780,9 @@
     }
   }
   function reloadOneFrame(w) {
+    // cartridge boot: never reload a frame that has not loaded yet (it could paint a 502/504 page);
+    // run the boot check again instead
+    if (w && w.el && !w._bootLoaded && w.spec && !w.spec.child) { retryBoot(w); return; }
     var raw = "";
     if (w.frame && w.frame.src && w.frame.src !== "about:blank") raw = w.frame.src;
     if (!raw && w.spec) raw = w.spec.url || "";
@@ -833,15 +837,141 @@
     }, 5000);
   }
 
+  // ---------- cartridge boot screen (cold-launch 504 race) ----------
+  // Why the race happened: waitWarm asked spec.health with fetch(..., { mode: "no-cors" }). The health URL sits on
+  // the desk proxy's own port, which is already listening while the rom behind it is still booting, and the proxy
+  // answers 502 "rom server did not answer". A no-cors fetch resolves for ANY HTTP answer (opaque response), so a
+  // 502 counted as "warm" and the iframe was pointed at the proxy, which painted the 502/504 page.
+  // Now the desk answers /api/ready?id= only when the rom's window URL replies with a status under 500.
+  var BOOT_POLL_MS = 220;
+  var BOOT_TIMEOUT_MS = 22000;
+  function bootTimeoutMs() {
+    // test hook only: ?bootTimeout=<ms> (500..60000) shortens the wait for the timeout state
+    try {
+      var n = parseInt(new URLSearchParams(location.search).get("bootTimeout") || "", 10);
+      if (n >= 500 && n <= 60000) return n;
+    } catch (e) {}
+    return BOOT_TIMEOUT_MS;
+  }
+  function bootSay(w, text) {
+    if (!w || !w.shade) return;
+    var st = $(".srf-boot-status", w.shade);
+    if (st) st.textContent = text || "";
+    else w.shade.textContent = text || "";
+  }
+  function bootTile(w) {
+    var spec = (w && w.spec) || {};
+    if (spec.child) return tileById[spec.parent] || { id: spec.parent, name: spec.title, chip_code: spec.chip };
+    return tileById[spec.id] || { id: spec.id, name: spec.title, chip_code: spec.chip };
+  }
+  function paintBoot(w) {
+    if (!w || !w.shade) return;
+    var art = $(".srf-boot-art", w.shade), title = $(".srf-boot-title", w.shade);
+    if (title) title.textContent = w.displayTitle || "";
+    if (!art || art.childNodes.length) return;
+    var img = bmIconImg(bootTile(w), 64, "srf-boot-ico");
+    if (img) { art.appendChild(img); return; }
+    var mono = document.createElement("div");
+    mono.className = "srf-boot-mono";
+    mono.setAttribute("aria-hidden", "true");
+    var name = String(w.displayTitle || (w.spec && w.spec.id) || "?").replace(/[^A-Za-z0-9]/g, "");
+    mono.textContent = (name.slice(0, 2) || "?");
+    art.appendChild(mono);
+  }
+  function bootStarting(w, label) {
+    if (!w || !w.el) return;
+    w.el.classList.add("is-cold");
+    w.el.classList.remove("is-boot-failed", "is-boot-fade");
+    bootSay(w, label || "Starting\u2026");
+  }
+  function bootFailed(w) {
+    if (!w || !w.el) return;
+    w._bootPending = false;
+    w.el.classList.add("is-cold", "is-boot-failed");
+    w.el.classList.remove("is-boot-fade");
+    bootSay(w, "Still starting \u2014 couldn't reach this cartridge yet.");
+    var btn = $(".srf-win-restart", w.el);
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = "failed";
+      btn.setAttribute("data-state", "failed");
+      btn.removeAttribute("data-quiet");
+    }
+  }
+  // iframe finished loading the rom: fade the boot screen out, then drop it
+  function bootLoaded(w) {
+    if (!w || !w.el || !w._bootMounted) return;
+    var src = w.frame && w.frame.src;
+    if (!src || src === "about:blank") return;
+    w._bootMounted = false;
+    w._bootLoaded = true;
+    var fb = $(".srf-win-restart", w.el);
+    if (fb && fb.getAttribute("data-state") === "failed" && !w._down) {
+      fb.removeAttribute("data-state"); fb.textContent = "Restart"; fb.disabled = false;
+    }
+    if (!w.el.classList.contains("is-cold")) return;
+    w.el.classList.add("is-boot-fade");
+    if (w._bootFade) clearTimeout(w._bootFade);
+    w._bootFade = setTimeout(function () {
+      w._bootFade = 0;
+      w.el.classList.remove("is-cold", "is-boot-fade", "is-boot-failed");
+    }, 180);
+  }
+  function mountBootFrame(w, spec) {
+    w._bootPending = false;
+    w._bootMounted = true;
+    w.el.classList.remove("is-boot-failed");
+    setFrameSrc(w, withMindset(spec.url));
+    // stays cold (boot screen up) until the iframe fires load
+  }
+  function bootAlive(spec, w, gen) {
+    return w._bootGen === gen && wins[spec.id] === w;
+  }
+  function bootAgain(spec, w, gen) {
+    if (!bootAlive(spec, w, gen)) return;
+    if (Date.now() - w._bootStarted >= bootTimeoutMs()) { bootFailed(w); return; }
+    w._bootTimer = setTimeout(function () { waitWarm(spec, w, gen); }, BOOT_POLL_MS);
+  }
+  // n is the boot generation on poll steps; 0 (or omitted) starts a fresh boot
   function waitWarm(spec, w, n) {
-    if (!spec.health) { setFrameSrc(w, withMindset(spec.url)); w.el.classList.remove("is-cold"); return; }
-    fetch(spec.health, { mode: "no-cors", cache: "no-store" }).then(function () {
-      setFrameSrc(w, withMindset(spec.url)); w.el.classList.remove("is-cold");
-      watchRom(spec, w);
-    }).catch(function () {
-      if (n > 60) { setRestartState(w, "failed", "the rom server did not answer"); return; }
-      setTimeout(function () { waitWarm(spec, w, n + 1); }, 400);
-    });
+    var gen = n || 0;
+    if (!gen) {
+      gen = w._bootGen = (w._bootGen || 0) + 1;
+      if (w._bootTimer) { clearTimeout(w._bootTimer); w._bootTimer = 0; }
+      w._bootStarted = Date.now();
+      w._bootPending = true;
+      bootStarting(w, "Starting\u2026");
+    }
+    if (!bootAlive(spec, w, gen)) return;
+    if (!spec.health) { mountBootFrame(w, spec); return; } // static cart / child pop: ready at once
+    var rid = spec.child ? spec.parent : spec.id;
+    fetch("/api/ready?id=" + encodeURIComponent(rid), { cache: "no-store" }).then(function (r) {
+      return r.json().catch(function () { return { ready: false }; });
+    }).then(function (j) {
+      if (!bootAlive(spec, w, gen)) return;
+      if (j && j.ready) {
+        mountBootFrame(w, spec);
+        watchRom(spec, w);
+        return;
+      }
+      bootAgain(spec, w, gen);
+    }).catch(function () { bootAgain(spec, w, gen); });
+  }
+  // Retry on the boot screen (and Restart on a window that never loaded): ask the desk to open/start the rom
+  // again, then run the boot check from the top. Never loads the frame directly.
+  function retryBoot(w) {
+    if (!w || !w.spec) return;
+    var id = romOwnerId(w) || w.spec.id;
+    bootStarting(w, "Starting\u2026");
+    if (!w.spec.health) { waitWarm(w.spec, w, 0); return; }
+    api("/api/open", { id: id }).then(function (j) {
+      if (j && j.ok && !j.external) {
+        if (j.url) w.spec.url = j.url;
+        w.spec.health = j.health || w.spec.health;
+      }
+      w._down = false;
+      waitWarm(w.spec, w, 0);
+    }).catch(function () { waitWarm(w.spec, w, 0); });
   }
 
   // ---------- where a new window opens ----------
@@ -931,7 +1061,12 @@
       '<iframe title="" allow="clipboard-read; clipboard-write; fullscreen"></iframe>' +
       '<div class="srf-win-veil" aria-hidden="true"></div>' +
       '<div class="srf-win-wake" title="Wake this background"></div>' +
-      '<div class="srf-win-shade">warming up\u2026</div><div class="srf-win-grip" title="resize"></div>' +
+      '<div class="srf-win-shade"><div class="srf-boot" role="status" aria-live="polite">' +
+        '<div class="srf-boot-art"></div><div class="srf-boot-title"></div>' +
+        '<div class="srf-boot-status">Starting\u2026</div>' +
+        '<div class="srf-boot-bar" aria-hidden="true"><i></i></div>' +
+        '<button type="button" class="srf-boot-retry">Retry</button>' +
+      '</div></div><div class="srf-win-grip" title="resize"></div>' +
       '<div class="srf-win-zoom" aria-hidden="true"><span class="srf-win-zoom-pct"></span></div>' +
       '<button type="button" class="srf-win-restart" title="Restart this rom">Restart</button>';
     w.el = el; w.frame = $("iframe", el); w.shade = $(".srf-win-shade", el);
@@ -940,6 +1075,13 @@
       : (bmDisplayName(tileById[id] || { id: id, name: spec.title, chip_code: spec.chip }) || spec.title || id);
     w.displayTitle = dispTitle;
     w.frame.title = dispTitle;
+    paintBoot(w);
+    var bootRetry = $(".srf-boot-retry", el);
+    if (bootRetry) bootRetry.addEventListener("click", function (e) {
+      e.stopPropagation(); e.preventDefault();
+      front(w);
+      retryBoot(w);
+    });
     if (spec.layer === "bg" || spec.layer === "pin") {
       el.classList.toggle("is-back", spec.layer === "bg");
       el.classList.toggle("is-pin", spec.layer === "pin");
@@ -973,6 +1115,7 @@
       tellMindset(w);
       tell(w, { t: "wz", wz: w.wz });
       if (w.displayTitle) tell(w, { t: "title", title: w.displayTitle });
+      bootLoaded(w);
     });
     waitWarm(spec, w, 0);
     remember();

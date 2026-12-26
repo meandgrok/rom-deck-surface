@@ -298,6 +298,76 @@ body.is-busy .srf-win.is-drag-src .srf-win-shade { display: none; }
   display: flex; align-items: center; justify-content: center;
   background: var(--dex-panel); color: var(--srf-cap-ink); font-size: 12px; letter-spacing: 0.06em;
 }
+/* cartridge boot screen: shown in a cold window until the rom's page has loaded */
+.srf-win.is-cold .srf-win-shade {
+  background: var(--dex-panel, var(--srf-paper));
+  color: var(--srf-ink, var(--dex-ink));
+  letter-spacing: 0;
+  opacity: 1;
+  transition: opacity 180ms ease;
+}
+.srf-win.is-cold.is-boot-fade .srf-win-shade { opacity: 0; pointer-events: none; }
+.srf-boot {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 10px; padding: 18px 20px; max-width: 88%;
+  text-align: center; font-family: var(--srf-font, var(--dex-font));
+  color: var(--srf-ink, var(--dex-ink));
+}
+.srf-boot-art { width: 64px; height: 64px; display: flex; align-items: center; justify-content: center; }
+.srf-boot-ico { width: 64px; height: 64px; object-fit: contain; display: block; image-rendering: auto; }
+.srf-boot-mono {
+  width: 56px; height: 56px; border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 20px; font-weight: 600; letter-spacing: 0.02em;
+  color: var(--srf-ink, var(--dex-ink));
+  background: var(--dex-panel-hi, var(--srf-paper-deep));
+  border: 1px solid var(--srf-accent, var(--srf-gold, var(--dex-accent)));
+}
+.srf-boot-title {
+  font-size: 18px; line-height: 1.2; font-weight: 600;
+  text-transform: none; letter-spacing: 0.01em;
+  color: var(--srf-ink, var(--dex-ink));
+}
+.srf-boot-status {
+  font-size: 12px; line-height: 1.35; letter-spacing: 0.02em;
+  color: var(--srf-mute, var(--dex-mute));
+  max-width: 320px;
+}
+.srf-boot-bar {
+  position: relative; width: 132px; height: 3px; border-radius: 2px; overflow: hidden;
+  background: color-mix(in srgb, var(--srf-accent, var(--srf-gold, var(--dex-accent))) 22%, transparent);
+}
+.srf-boot-bar > i {
+  position: absolute; top: 0; bottom: 0; left: 0; width: 42%; border-radius: 2px;
+  background: linear-gradient(90deg, transparent, var(--srf-accent, var(--srf-gold, var(--dex-accent))), transparent);
+  animation: srf-boot-slide 1.4s ease-in-out infinite;
+}
+@keyframes srf-boot-slide {
+  0% { transform: translateX(-110%); opacity: 0.55; }
+  50% { opacity: 1; }
+  100% { transform: translateX(250%); opacity: 0.55; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .srf-boot-bar > i { animation: srf-boot-pulse 1.6s ease-in-out infinite; width: 100%; transform: none; }
+}
+@keyframes srf-boot-pulse { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
+.srf-boot-retry {
+  display: none;
+  margin-top: 2px; padding: 5px 16px;
+  font: 12px/1.2 var(--srf-font, var(--dex-font));
+  color: var(--srf-ink, var(--dex-ink));
+  background: transparent;
+  border: 1px solid var(--srf-accent, var(--srf-gold, var(--dex-accent)));
+  border-radius: 999px;
+  cursor: pointer;
+}
+.srf-boot-retry:hover, .srf-boot-retry:focus-visible {
+  background: color-mix(in srgb, var(--srf-accent, var(--srf-gold, var(--dex-accent))) 18%, transparent);
+  outline: none;
+}
+.srf-win.is-boot-failed .srf-boot-bar { display: none; }
+.srf-win.is-boot-failed .srf-boot-retry { display: inline-block; }
+.srf-win.is-boot-failed .srf-boot-status { color: var(--srf-ink, var(--dex-ink)); }
 /* win-veil 20261121: paper color over/behind each iframe until that seat is ready.
    .is-veiled is the truth; the fade is optional and must not be required to show the rom. */
 .srf-win-veil {

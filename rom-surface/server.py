@@ -32,6 +32,7 @@ import time
 from http.server import BaseHTTPRequestHandler, SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
+import urllib.error
 import urllib.request
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
@@ -906,6 +907,33 @@ def open_spec(rid: str, start: bool = True) -> dict[str, Any]:
     }
 
 
+def rom_ready(rid: str) -> dict[str, Any]:
+    """Cartridge boot check: is the page this rom's window will load answering healthy?
+
+    Static carts (/cart/) and already-served pages are ready at once. A server-backed rom is
+    ready only when its window URL (desk proxy, or /rom/<id>/ with LAN on) answers with an
+    HTTP status under 500. A proxy that is up while the rom behind it is still booting answers
+    502, and a refused connection is not ready either. Never starts the rom."""
+    spec = open_spec(rid, start=False)
+    if not spec.get("ok"):
+        return {"ok": False, "ready": False, "error": spec.get("error") or "no such rom"}
+    url = str(spec.get("url") or "")
+    if not spec.get("port") or url.startswith("/cart/"):
+        return {"ok": True, "ready": True, "static": True, "status": 200}
+    target = url if url.startswith("http") else f"http://{HOST}:{DESK_PORT}{url}"
+    status: int | None = None
+    try:
+        with urllib.request.urlopen(urllib.request.Request(target, method="GET"), timeout=2.0) as resp:
+            status = int(resp.status)
+            resp.read(256)
+    except urllib.error.HTTPError as e:
+        status = int(e.code)
+    except Exception:
+        status = None
+    ready = status is not None and status < 500
+    return {"ok": True, "ready": ready, "static": False, "status": status}
+
+
 def static_cart_dir(rid: str) -> Path | None:
     seated = L.find_seated(rid)
     if not seated:
@@ -1758,6 +1786,18 @@ class Handler(SimpleHTTPRequestHandler):
             return
         if path == "/api/health":
             self._json(200, {"ok": True, "sku": SKU, "service": "rom-surface"})
+            return
+        if path == "/api/ready":
+            # cartridge boot: the window asks here until the rom's page answers healthy
+            rid = str((parse_qs(urlparse(self.path).query).get("id") or [""])[0]).strip()
+            if not rid:
+                self._json(400, {"ok": False, "ready": False, "error": "id required"})
+                return
+            if not self._rom_ok(L.slugify(rid)):
+                self._deny_rom(L.slugify(rid))
+                return
+            res = rom_ready(rid)
+            self._json(200 if res.get("ok") else 404, res)
             return
         if path == "/api/colorpick/favorites":  # colorpick-s1: read-only; never writes her favorites.json
             self._json(200, {"ok": True, **colorpick_favs.read_clr_favorites()})
