@@ -1952,3 +1952,78 @@ html.srf-veiling.srf-veil-out::after { animation: srf-veil-out .3s ease-in both;
   border: 1px dashed var(--dsc-border-soft);
   border-radius: var(--dsc-radius);
 }
+
+/* ============================================================================
+ * Surface Pocket ROM Atari cartridge icon kit (locked Lilah packs).
+ * Theme-aware dark/light PNGs: 64px optical on Recent tiles + Store cards,
+ * 48px optical on All ROMs rows + dock chips; Grok Dir A on #dockGrok.
+ * ========================================================================== */
+.bm-ico.has-cart {
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+  overflow: visible;
+}
+.bm-tile .bm-ico.has-cart {
+  width: 46px;
+  height: 46px;
+}
+.bm-row .bm-ico.has-cart {
+  width: 24px;
+  height: 24px;
+}
+.bm-ico img.bm-cart-ico {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+/* Dock taskbar chips: cartridge icon leads the Alice Case title, chip stays 32px tall */
+.srf-pill-code.has-ico {
+  background: transparent;
+  padding: 0 0 0 5px;
+  align-self: center;
+}
+.srf-pill-code .srf-pill-ico {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+  display: block;
+  flex: 0 0 auto;
+}
+.srf-pill .srf-pill-code.has-ico + .srf-pill-name {
+  padding-left: 6px;
+}
+
+/* ROM Store cards: cartridge icon on the left of each card header */
+.srf-store-head.has-ico {
+  justify-content: flex-start;
+}
+.srf-store-head .srf-store-ico {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+  display: block;
+  flex: 0 0 auto;
+}
+.srf-store-head.has-ico .srf-store-title {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.srf-store-head.has-ico .srf-store-meta {
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+/* #dockGrok: Grok Dir A (Alabaster Singularity) cartridge, 26px centered in the 32px button */
+#dockGrok .srf-grok-ico {
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+  display: block;
+  flex-shrink: 0;
+}
+#dockGrok {
+  opacity: 1;
+}

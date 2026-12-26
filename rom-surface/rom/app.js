@@ -2064,7 +2064,15 @@
       var b = document.createElement("button");
       b.type = "button"; b.className = "srf-pill"; b.setAttribute("data-rom", id);
       b.innerHTML = '<span class="srf-pill-code"></span><span class="srf-pill-name"></span>';
-      $(".srf-pill-code", b).textContent = shortCode(t || { chip_code: w && w.spec.chip });
+      var pillT = t || { id: id, chip_code: w && w.spec.chip, name: w && w.spec.title };
+      var pillIco = bmIconImg(pillT, 48, "srf-pill-ico");
+      if (pillIco) {
+        var codeEl = $(".srf-pill-code", b);
+        codeEl.classList.add("has-ico");
+        codeEl.title = shortCode(pillT);
+        pillIco.onerror = function () { pillIco.remove(); codeEl.classList.remove("has-ico"); codeEl.textContent = shortCode(pillT); };
+        codeEl.appendChild(pillIco);
+      } else $(".srf-pill-code", b).textContent = shortCode(pillT);
       $(".srf-pill-name", b).textContent = (t ? bmDisplayName(t) : "") || (w && w.spec.title) || id;
       if (w) b.classList.add(w.el.hidden ? "is-min" : "is-open");
       if (ext[id]) b.classList.add("is-open");
@@ -2380,6 +2388,66 @@
     if (role) { chip.textContent = role; chip.hidden = false; }
     else { chip.textContent = ""; chip.hidden = true; }
   }
+  // Surface Pocket ROM Atari cartridge icon kit (locked Lilah packs): theme-aware dark/light PNGs.
+  // 64px optical for Recent tiles + Store cards, 48px optical for All ROMs rows + dock chips.
+  var BM_ICON_NAMES = {};
+  Object.keys(BM_KNOWN).forEach(function (k) { BM_ICON_NAMES[BM_KNOWN[k].alice] = 1; });
+  function bmIconTone() {
+    var de = document.documentElement;
+    var scheme = de.getAttribute("data-scheme");
+    if (scheme === "light" || scheme === "dark") return scheme;
+    var code = (activeSkin && activeSkin.code) || de.getAttribute("data-dsc-skin") || "cc.dex";
+    if (code === "cc.dxl" || code === "cc.vos") return "light";
+    if (activeSkin && activeSkin.scheme) return activeSkin.scheme === "light" ? "light" : "dark";
+    return "dark";
+  }
+  function bmIconAlice(t) {
+    if (!t) return "";
+    var known = bmLookupKnown(t);
+    if (known && known.alice && BM_ICON_NAMES[known.alice]) return known.alice;
+    var disp = bmDisplayName(t);
+    if (BM_ICON_NAMES[disp]) return disp;
+    var title = String(t.title || "").trim();
+    if (BM_ICON_NAMES[title]) return title;
+    return "";
+  }
+  function bmIconUrl(t, size) {
+    var alice = bmIconAlice(t);
+    if (!alice) return "";
+    return "assets/icons/" + bmIconTone() + "/" + alice + "_" + (size === 48 ? 48 : 64) + ".png";
+  }
+  function bmIconImg(t, size, cls) {
+    var alice = bmIconAlice(t);
+    if (!alice) return null;
+    var im = document.createElement("img");
+    im.alt = "";
+    im.className = cls || "bm-cart-ico";
+    im.draggable = false;
+    im.setAttribute("data-bm-icon", alice);
+    im.setAttribute("data-bm-size", String(size === 48 ? 48 : 64));
+    im.src = bmIconUrl(t, size);
+    return im;
+  }
+  function bmGrokIconUrl() {
+    return "assets/icons/grok/grok_" + bmIconTone() + "_64.png";
+  }
+  // Live skin switch: flip every rendered cartridge icon between its dark and light variant.
+  function bmRefreshIcons() {
+    var tone = bmIconTone();
+    document.querySelectorAll("img[data-bm-icon]").forEach(function (im) {
+      var want = "assets/icons/" + tone + "/" + im.getAttribute("data-bm-icon") + "_" + im.getAttribute("data-bm-size") + ".png";
+      if (im.getAttribute("src") !== want) im.setAttribute("src", want);
+    });
+    var g = document.getElementById("dockGrokIcon");
+    if (g && g.getAttribute("src") !== bmGrokIconUrl()) g.setAttribute("src", bmGrokIconUrl());
+  }
+  document.addEventListener("dsc:change", function () { bmRefreshIcons(); });
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bmRefreshIcons);
+  else bmRefreshIcons();
+  try {
+    new MutationObserver(function () { bmRefreshIcons(); }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-scheme", "data-dsc-skin"] });
+  } catch (e) {}
+
   function bmMono(name) {
     var s = String(name || "?").trim();
     // Alice Case (lowerUPPER): pick first char of lowercase prefix + first char of UPPER suffix (e.g. fileCAB -> FC, roseCELL -> RC)
@@ -2393,6 +2461,7 @@
   // a skin (VOSS) may show it on its toy cartridges.
   var bmArtSeq = 0;
   function bmCartArt(b, t) {
+    if (bmIconAlice(t)) return;
     if (!window.RomCartArt || typeof window.RomCartArt.renderCartridgeSvg !== "function") return;
     try {
       var disp = bmDisplayName(t);
@@ -2414,7 +2483,9 @@
     b.style.setProperty("--bm-c", bmShelfColor(shelf));
     b.innerHTML = '<span class="bm-ico"></span><span class="bm-name"></span><span class="bm-chip"></span>';
     var ico = b.querySelector(".bm-ico");
-    if (t.icon) { var im = document.createElement("img"); im.alt = ""; im.src = t.icon; im.onerror = function () { ico.textContent = bmMono(disp); }; ico.appendChild(im); }
+    var kit = bmIconImg(t, 64);
+    if (kit) { kit.onerror = function () { kit.remove(); ico.textContent = bmMono(disp); }; ico.appendChild(kit); ico.classList.add("has-cart"); }
+    else if (t.icon) { var im = document.createElement("img"); im.alt = ""; im.src = t.icon; im.onerror = function () { ico.textContent = bmMono(disp); }; ico.appendChild(im); }
     else ico.textContent = bmMono(disp);
     b.querySelector(".bm-name").textContent = disp;
     bmPaintChip(b, t);
@@ -2430,7 +2501,11 @@
     var b = document.createElement("button"); b.type = "button"; b.className = "bm-row";
     b.style.setProperty("--bm-c", bmShelfColor(shelf));
     b.innerHTML = '<span class="bm-ico"></span><span class="bm-name"></span><span class="bm-chip"></span>';
-    b.querySelector(".bm-ico").textContent = bmMono(disp);
+    var rico = b.querySelector(".bm-ico");
+    var rkit = bmIconImg(t, 48);
+    if (rkit) { rkit.onerror = function () { rkit.remove(); rico.textContent = bmMono(disp); }; rico.appendChild(rkit); rico.classList.add("has-cart"); }
+    else if (t.icon) { var rim = document.createElement("img"); rim.alt = ""; rim.src = t.icon; rim.onerror = function () { rico.textContent = bmMono(disp); }; rico.appendChild(rim); }
+    else rico.textContent = bmMono(disp);
     b.querySelector(".bm-name").textContent = disp;
     bmPaintChip(b, t);
     b.title = disp + (t.chip_code ? " \u00b7 " + t.chip_code : "") + " \u00b7 " + shelf;
@@ -3683,6 +3758,12 @@
 
           var head = document.createElement("div");
           head.className = "srf-store-head";
+          var storeIco = bmIconImg({ id: rom.tile_id || rom.id, chip_code: rom.id, name: rom.title }, 64, "srf-store-ico");
+          if (storeIco) {
+            storeIco.setAttribute("data-rom-id", rom.id);
+            head.appendChild(storeIco);
+            head.classList.add("has-ico");
+          }
           var title = document.createElement("span");
           title.className = "srf-store-title";
           title.textContent = rom.title;
