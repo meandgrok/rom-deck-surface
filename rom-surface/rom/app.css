@@ -1834,3 +1834,33 @@ html.srf-veiling.srf-veil-out::after { animation: srf-veil-out .3s ease-in both;
   justify-content: center;
   line-height: 1;
 }
+
+
+/* ============================================================================
+ * SURFACE V2 POLISH (Kitten review of 9a7544b): larger Start icon, dead-center
+ * product-name ink beside its leading icon/chip, ALL CAPS product names.
+ * ========================================================================== */
+/* 1. Start button icon: 24px -> 30px (neighbors' glyphs are 17px), still centered in the 36px button */
+.srf-dock-burger .srf-start-ico {
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+}
+
+/* 2. Product names: shift the glyph ink down onto the leading icon/chip midline.
+      Measured ink deltas before: dock pills -2.0px, Start Menu rows -1.0px. */
+.srf-pill .srf-pill-name {
+  position: relative;
+  top: 2px;
+}
+.bm-row .bm-name {
+  position: relative;
+  top: 1px;
+}
+
+/* 3. ALL CAPS product names in dock taskbar pills and Start Menu (Recent tiles + All ROMs rows) */
+.srf-pill .srf-pill-name,
+.bm .bm-name {
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
