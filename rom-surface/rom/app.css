@@ -2601,3 +2601,26 @@ html.srf-veiling.srf-veil-out::after { animation: srf-veil-out .3s ease-in both;
 .srf-os-apply:hover { filter: brightness(1.06); }
 .srf-os-apply:disabled, .srf-os-update .srf-ghost:disabled { opacity: 0.6; cursor: default; }
 .srf-os-update .srf-ghost { color: var(--dsc-ink); }
+
+/* ---- ARS-240b: ROM Store is a flex column; only the ROM card list scrolls, so the
+   header, Rosewood OS card, shelf tabs, Install a ROM bar and Refresh / Done stay visible. ---- */
+#romStore[open] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+}
+#romStore > form {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+#romStore > form > :not(.srf-store-list) { flex-shrink: 0; }
+#romStore .srf-store-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}

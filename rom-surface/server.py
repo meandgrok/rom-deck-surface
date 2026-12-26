@@ -1015,11 +1015,15 @@ def surface_update_status(check: bool = False) -> dict[str, Any]:
                     fetch_error = "the remote did not answer in time"
             out["checked"] = bool(_OS_LAST_CHECK["checked"]) and not fetch_error
         have_ref = _os_git(root, "rev-parse", "--verify", "--quiet", f"refs/remotes/{ref}^{{commit}}", timeout=5).returncode == 0
+        if not check and not _OS_LAST_CHECK["checked"]:  # ARS-240b: nothing compared with GitHub yet this run
+            out.update(status="not_checked", checked=False,
+                       message="Click Check for updates to check GitHub for newer commits.")
+            return out
         if not have_ref:
             if fetch_error:
                 out.update(status="error", message=f"Could not check {ref} for updates: {fetch_error}")
             else:
-                out.update(status="up_to_date", message="Press Check for updates to compare with GitHub.")
+                out.update(status="not_checked", message="Click Check for updates to check GitHub for newer commits.")
                 out["checked"] = False
             return out
         out["remote_sha"] = _os_git(root, "rev-parse", "--short", ref, timeout=5).stdout.strip()

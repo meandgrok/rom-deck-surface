@@ -4552,13 +4552,17 @@
     var st = j.status || "error";
     if (osApplyBtn) osApplyBtn.hidden = !(st === "update_available" && j.can_apply);
     osCommits((st === "update_available" || st === "dirty" || st === "diverged") ? j.commits : []);
-    if (st === "up_to_date") osPill(j.checked === false ? "Not checked yet" : "Up to date", j.checked === false ? "idle" : "ok");
+    if (st === "not_checked" || (st === "up_to_date" && j.checked === false)) osPill("Not checked yet", "idle");
+    else if (st === "up_to_date") osPill("Up to date", "ok");
     else if (st === "update_available") osPill("Update available (" + commits + ")", "new");
     else if (st === "dirty") osPill("Update available (" + commits + ")", "warn");
     else if (st === "diverged") osPill("Needs a manual update", "warn");
     else if (st === "non_git") osPill(j.remote_sha && j.checked && !/up to date/.test(j.message || "") ? "Not a git checkout" : (j.checked && /up to date/.test(j.message || "") ? "Up to date" : "Not a git checkout"), "idle");
     else osPill("Check failed", "warn");
-    if (osNoteEl) osNoteEl.textContent = j.message || "";
+    if (osNoteEl) {
+      var unchecked = st === "not_checked" || (st === "up_to_date" && j.checked === false);
+      osNoteEl.textContent = unchecked ? "Click Check for updates to check GitHub for newer commits." : (j.message || "");
+    }
   }
   function osUpdateStatus(check) {
     return fetch("/api/surface/update-status" + (check ? "?check=1" : ""), { cache: "no-store" })
