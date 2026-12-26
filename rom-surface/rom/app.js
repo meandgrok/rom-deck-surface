@@ -935,7 +935,11 @@
       '<div class="srf-win-zoom" aria-hidden="true"><span class="srf-win-zoom-pct"></span></div>' +
       '<button type="button" class="srf-win-restart" title="Restart this rom">Restart</button>';
     w.el = el; w.frame = $("iframe", el); w.shade = $(".srf-win-shade", el);
-    w.frame.title = spec.title;
+    var dispTitle = spec.child
+      ? (spec.title || (tileById[spec.parent] ? bmDisplayName(tileById[spec.parent]) : "") || id)
+      : (bmDisplayName(tileById[id] || { id: id, name: spec.title, chip_code: spec.chip }) || spec.title || id);
+    w.displayTitle = dispTitle;
+    w.frame.title = dispTitle;
     if (spec.layer === "bg" || spec.layer === "pin") {
       el.classList.toggle("is-back", spec.layer === "bg");
       el.classList.toggle("is-pin", spec.layer === "pin");
@@ -968,6 +972,7 @@
       tellSkin(w);
       tellMindset(w);
       tell(w, { t: "wz", wz: w.wz });
+      if (w.displayTitle) tell(w, { t: "title", title: w.displayTitle });
     });
     waitWarm(spec, w, 0);
     remember();

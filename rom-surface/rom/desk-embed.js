@@ -163,6 +163,12 @@
       announceMindsetReady();
     }
     else if (d.t === "wz") { paintWz(d.wz); }
+    else if (d.t === "title" && typeof d.title === "string" && d.title) {
+      TITLE = d.title;
+      window.__DECK_CAPTION_TITLE = TITLE;
+      var capLab = document.querySelector("#deck-host-caption .dh-cap-title");
+      if (capLab) capLab.textContent = TITLE;
+    }
     else if (d.t === "lock") {
       try { window.dispatchEvent(new CustomEvent("desk-lock", { detail: { mode: d.mode || "" } })); } catch (err) {}
     }
@@ -792,6 +798,10 @@
     var s = document.createElement("script");
     s.src = DESK + "/__desk/caption.js";
     s.onload = function () {
+      if (TITLE) {
+        var capLab = document.querySelector("#deck-host-caption .dh-cap-title");
+        if (capLab) capLab.textContent = TITLE;
+      }
       if (!wireWinZoomCaption()) setTimeout(wireWinZoomCaption, 0);
     };
     var tries = 0, timer = setInterval(function () {
