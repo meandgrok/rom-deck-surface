@@ -294,6 +294,18 @@ body {
 .srf-win-shade { position: absolute; inset: 0; display: none; z-index: 3; touch-action: none; }
 body.is-busy .srf-win-shade, .srf-win.is-cold .srf-win-shade { display: block; }
 body.is-busy .srf-win.is-drag-src .srf-win-shade { display: none; }
+/* ARS-233: the drag shield is only for windows that have loaded. A cold window keeps its opaque boot screen,
+   also while it is the window being dragged, so the loader never disappears or lets a 502 page show through. */
+body.is-busy .srf-win.is-cold.is-drag-src .srf-win-shade { display: flex; }
+/* ARS-233: once a window has loaded, its boot screen content stays hidden even when the drag shield
+   shows the (transparent) shade over it. */
+.srf-win:not(.is-cold) .srf-boot { display: none; }
+.srf-win.is-cold .srf-win-shade {
+  position: absolute; inset: 0; overflow: hidden;
+  background-color: var(--dex-panel, var(--srf-paper, #15181e));
+  z-index: 3;
+}
+.srf-win.is-cold .srf-win-shade { cursor: default; }
 .srf-win.is-cold .srf-win-shade {
   display: flex; align-items: center; justify-content: center;
   background: var(--dex-panel); color: var(--srf-cap-ink); font-size: 12px; letter-spacing: 0.06em;
@@ -2411,3 +2423,44 @@ html.srf-veiling.srf-veil-out::after { animation: srf-veil-out .3s ease-in both;
 
 .srf-skins .srf-ask-note { color: var(--dsc-ink-muted); margin: 4px 0 8px; }
 .srf-skins .srf-skin-manage { margin: 2px 0 12px; }
+
+/* ARS-233: fileFIND dock window. Surface draws a small header (title + close) because a 502 page or the
+   install note has no caption of its own; the installed rom keeps its own caption below this bar. */
+.srf-win.is-find { position: absolute; }
+.srf-find-bar {
+  flex: 0 0 30px; display: flex; align-items: center; gap: 8px; padding: 0 6px 0 10px;
+  background: var(--srf-cab-bar, var(--dex-cap-bg)); color: var(--srf-cab-bar-ink, var(--srf-ink, var(--dex-ink)));
+  border-bottom: 1px solid var(--srf-cab-bar-edge, var(--srf-cap-rule));
+  font: 600 12px var(--srf-font, var(--dex-font)); user-select: none; cursor: move; touch-action: none;
+  position: relative; z-index: 4;
+}
+.srf-find-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.srf-find-close {
+  flex: 0 0 auto; width: 24px; height: 22px; padding: 0; cursor: pointer;
+  background: transparent; color: inherit; border: 1px solid transparent; border-radius: var(--srf-cab-btn-radius, 4px);
+  font: 16px/1 var(--srf-font, var(--dex-font));
+}
+.srf-find-close:hover, .srf-find-close:focus-visible { border-color: var(--srf-cab-bar-edge, var(--srf-cap-rule)); outline: none; }
+.srf-find-missing {
+  position: absolute; left: 0; right: 0; top: 30px; bottom: 0; z-index: 5;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+  padding: 20px; text-align: center; overflow: hidden;
+  background: var(--dex-panel, var(--srf-paper)); color: var(--srf-ink, var(--dex-ink));
+  font-family: var(--srf-font, var(--dex-font));
+}
+.srf-find-missing[hidden] { display: none; }
+.srf-find-missing img { width: 64px; height: 64px; object-fit: contain; display: block; }
+.srf-find-missing p { margin: 0; font-size: 14px; line-height: 1.4; }
+.srf-find-actions { display: flex; gap: 8px; margin-top: 4px; }
+.srf-find-actions button {
+  padding: 6px 16px; font: 12px/1.2 var(--srf-font, var(--dex-font)); cursor: pointer;
+  color: var(--srf-ink, var(--dex-ink)); background: transparent;
+  border: 1px solid var(--srf-accent, var(--srf-gold, var(--dex-accent))); border-radius: 999px;
+}
+.srf-find-actions button.is-primary {
+  background: color-mix(in srgb, var(--srf-accent, var(--srf-gold, var(--dex-accent))) 22%, transparent);
+}
+.srf-find-actions button:hover, .srf-find-actions button:focus-visible {
+  background: color-mix(in srgb, var(--srf-accent, var(--srf-gold, var(--dex-accent))) 34%, transparent); outline: none;
+}
+.srf-win.is-find .srf-win-restart { display: none; }

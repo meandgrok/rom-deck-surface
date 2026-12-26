@@ -94,6 +94,36 @@ CAB_DIR = _find_cab_dir()
 CAB_PORT = 43189
 FIND_DIR = HERE.parent.parent / "FIND"  # cc.fnd (Maker_CC/FIND): one search over everything, the FIND dock button
 FIND_PORT = 43188
+# ARS-233: FIND may sit beside the deck as FIND or find-tool, or be seated on the rom shelf (roms/<cart>).
+FIND_DIRS = (FIND_DIR, HERE.parent.parent / "find-tool", HERE.parent / "find-tool")
+
+
+def _find_seated_dir() -> Path | None:
+    """A seated cc.fnd cartridge on the deck's rom shelf, if any."""
+    try:
+        for folder, man in L.iter_seated():
+            if L.slugify(str(man.get("id") or man.get("sku") or folder.name)) == L.slugify("cc.fnd"):
+                return folder
+    except Exception:
+        pass
+    return None
+
+
+def _find_server() -> Path | None:
+    for d in FIND_DIRS:
+        if (d / "prod" / "fnd_sys" / "server.py").is_file():
+            return d / "prod" / "fnd_sys"
+    seated = _find_seated_dir()
+    if seated is not None:
+        for c in (seated / "prod" / "fnd_sys", seated):
+            if (c / "server.py").is_file():
+                return c
+    return None
+
+
+def find_installed() -> bool:
+    """fileFIND is on this desk when its folder is found, or when something already answers on FIND's port."""
+    return _find_server() is not None or bool(L.health_up(FIND_PORT))
 
 
 def _lan_settings() -> tuple[bool, str]:
@@ -914,6 +944,20 @@ def rom_ready(rid: str) -> dict[str, Any]:
     ready only when its window URL (desk proxy, or /rom/<id>/ with LAN on) answers with an
     HTTP status under 500. A proxy that is up while the rom behind it is still booting answers
     502, and a refused connection is not ready either. Never starts the rom."""
+    # ARS-233: the dock's FIND window loads FIND_PORT's proxy, so check that page, not a seated copy's port
+    if L.slugify(rid) == L.slugify("cc.fnd"):
+        target = (f"http://{HOST}:{DESK_PORT}/rom/{L.slugify(rid)}/" if LAN_ON
+                  else f"http://{HOST}:{proxy_for(FIND_PORT, L.slugify(rid))}/")
+        status: int | None = None
+        try:
+            with urllib.request.urlopen(urllib.request.Request(target, method="GET"), timeout=2.0) as resp:
+                status = int(resp.status)
+                resp.read(256)
+        except urllib.error.HTTPError as e:
+            status = int(e.code)
+        except Exception:
+            status = None
+        return {"ok": True, "ready": status is not None and status < 500, "static": False, "status": status}
     spec = open_spec(rid, start=False)
     if not spec.get("ok"):
         return {"ok": False, "ready": False, "error": spec.get("error") or "no such rom"}
@@ -1851,10 +1895,15 @@ class Handler(SimpleHTTPRequestHandler):
                 self._json(200, {"ok": False, "blocked": True, "id": rid, "error": "FIND is not on this desk's rom list"})
                 return
             up = bool(L.health_up(FIND_PORT))
-            if not up and self.role == "owner" and (FIND_DIR / "prod" / "fnd_sys" / "server.py").is_file():
-                _start_quiet([sys.executable, "server.py"], FIND_DIR / "prod" / "fnd_sys", "FIND")
+            # ARS-233: fileFIND not on this desk -> say so; the desk shows an install note instead of a 502 page
+            if not up and _find_server() is None and _find_seated_dir() is None:
+                self._json(200, {"ok": True, "id": rid, "installed": False, "up": False})
+                return
+            srv = _find_server()
+            if not up and self.role == "owner" and srv is not None:
+                _start_quiet([sys.executable, "server.py"], srv, "FIND")
             url = f"/rom/{rid}/" if LAN_ON else f"http://{HOST}:{proxy_for(FIND_PORT, rid)}/"
-            self._json(200, {"ok": True, "id": rid, "url": url, "up": up})
+            self._json(200, {"ok": True, "id": rid, "url": url, "up": up, "installed": True})
             return
         if path == "/api/store":
             fresh = parse_qs(urlparse(self.path).query).get("fresh", ["0"])[0] in ("1", "true", "yes")

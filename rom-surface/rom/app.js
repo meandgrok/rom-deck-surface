@@ -898,12 +898,53 @@
       btn.removeAttribute("data-quiet");
     }
   }
+  // ARS-233: did the frame land on the desk proxy's error page (502/504)? Same-origin frames can be read;
+  // a cross-origin frame that cannot be read is treated as a normal page.
+  function frameIsErrorPage(w) {
+    try {
+      var d = w.frame.contentDocument;
+      if (!d || !d.body) return false;
+      var t = (d.title || "") + " " + (d.body.textContent || "").slice(0, 400);
+      return /Error response/i.test(d.title || "") && /50[234]/.test(t) && /rom server did not answer|Gateway|proxy/i.test(t);
+    } catch (e) { return false; }
+  }
+  // ARS-233: the frame loaded, but a proxy 502/504 page also fires load. Ask the desk whether the rom's
+  // page is healthy before dropping the opaque boot screen; if not, blank the frame and keep waiting.
+  function finishBootCheck(w) {
+    var rid = romOwnerId(w) || (w.spec && w.spec.id);
+    var gen = w._bootGen;
+    fetch("/api/ready?id=" + encodeURIComponent(rid), { cache: "no-store" }).then(function (r) {
+      return r.json().catch(function () { return { ready: true }; });
+    }).then(function (j) {
+      if (!w.el || !w.el.isConnected || w._bootGen !== gen) return;
+      if (j && j.ready === false) { holdBootAfterError(w); return; }
+      bootReveal(w);
+    }).catch(function () { bootReveal(w); });
+  }
+  function holdBootAfterError(w) {
+    w._bootLoaded = false;
+    w._bootMounted = false;
+    if (w.frame) w.frame.src = "about:blank";
+    if (!w.spec || !w.spec.health) { bootFailed(w); return; }
+    if (!w._bootStarted) w._bootStarted = Date.now();
+    if (Date.now() - w._bootStarted >= bootTimeoutMs()) { bootFailed(w); return; }
+    bootStarting(w, "Starting\u2026");
+    if (w._bootTimer) clearTimeout(w._bootTimer);
+    var gen = w._bootGen;
+    w._bootTimer = setTimeout(function () { waitWarm(w.spec, w, gen); }, BOOT_POLL_MS);
+  }
   // iframe finished loading the rom: fade the boot screen out, then drop it
   function bootLoaded(w) {
     if (!w || !w.el || !w._bootMounted) return;
     var src = w.frame && w.frame.src;
     if (!src || src === "about:blank") return;
     w._bootMounted = false;
+    if (w.spec && w.spec.health && (!w.spec.child || w.spec.id === FIND_WIN)) { finishBootCheck(w); return; }
+    if (frameIsErrorPage(w)) { holdBootAfterError(w); return; }
+    bootReveal(w);
+  }
+  function bootReveal(w) {
+    if (!w || !w.el) return;
     w._bootLoaded = true;
     var fb = $(".srf-win-restart", w.el);
     if (fb && fb.getAttribute("data-state") === "failed" && !w._down) {
@@ -1070,6 +1111,7 @@
       '<div class="srf-win-zoom" aria-hidden="true"><span class="srf-win-zoom-pct"></span></div>' +
       '<button type="button" class="srf-win-restart" title="Restart this rom">Restart</button>';
     w.el = el; w.frame = $("iframe", el); w.shade = $(".srf-win-shade", el);
+    if (id === FIND_WIN) dressFindWindow(w, el);
     var dispTitle = spec.child
       ? (spec.title || (tileById[spec.parent] ? bmDisplayName(tileById[spec.parent]) : "") || id)
       : (bmDisplayName(tileById[id] || { id: id, name: spec.title, chip_code: spec.chip }) || spec.title || id);
@@ -1089,6 +1131,29 @@
     }
     world.appendChild(el);
     wins[id] = w; place(w); front(w); paint(); drawDock();
+    // ARS-233: a cold window's boot screen covers the rom's caption, so drag the window by its boot screen.
+    w.shade.addEventListener("pointerdown", function (e) {
+      if (e.button !== 0 || !el.classList.contains("is-cold") || w.max) return;
+      if (e.target.closest && e.target.closest("button")) return;
+      e.preventDefault(); e.stopPropagation();
+      try { w.shade.setPointerCapture(e.pointerId); } catch (err) {}
+      front(w); shieldOthers(true, w);
+      var sx = e.clientX, sy = e.clientY, ox = w.x, oy = w.y;
+      function mv(ev) {
+        w.x = ox + (ev.clientX - sx) / view.z;
+        w.y = oy + (ev.clientY - sy) / view.z;
+        place(w);
+      }
+      function up() {
+        w.shade.removeEventListener("pointermove", mv);
+        w.shade.removeEventListener("pointerup", up);
+        w.shade.removeEventListener("pointercancel", up);
+        shieldOthers(false); remember();
+      }
+      w.shade.addEventListener("pointermove", mv);
+      w.shade.addEventListener("pointerup", up);
+      w.shade.addEventListener("pointercancel", up);
+    });
     w.chip = $(".srf-win-zoom", el); w.pct = $(".srf-win-zoom-pct", el);
     // ctrl+wheel / pinch on the window's desk-side bits: handled by the desk's one wheel handler (winOf)
     place(w);
@@ -1117,7 +1182,8 @@
       if (w.displayTitle) tell(w, { t: "title", title: w.displayTitle });
       bootLoaded(w);
     });
-    waitWarm(spec, w, 0);
+    if (spec.findMissing) showFindMissing(w);
+    else waitWarm(spec, w, 0);
     remember();
     if (pendingSummon === id) { pendingSummon = ""; bringWinHere(w); }
     else seekWin(w);
@@ -1907,16 +1973,99 @@
   }
   if (grokBtn) grokBtn.addEventListener("click", openGrokWin);
   // FIND (cc.fnd): one search over everything, in a desk window (started quietly by the desk if down)
-  var FIND_WIN = "cc.fnd~dock", findBtn = $("#dockFind");
-  if (findBtn) findBtn.addEventListener("click", function () {
-    if (wins[FIND_WIN]) { front(wins[FIND_WIN]); seekWin(wins[FIND_WIN]); return; }
-    api("/api/finddock").then(function (j) {
+  var FIND_WIN = "cc.fnd~dock", findBtn = $("#dockFind"), findOpening = false;
+  // ARS-233: the Find window gets a Surface header with its title and a close button, so it can always be closed
+  // (a 502 page or the install note has no caption of its own). The header also drags the window.
+  function dressFindWindow(w, el) {
+    el.classList.add("is-find");
+    var bar = document.createElement("header");
+    bar.className = "srf-find-bar";
+    bar.innerHTML = '<span class="srf-find-title">fileFIND</span>' +
+      '<button type="button" class="srf-find-close" title="Close fileFIND" aria-label="Close fileFIND">\u00d7</button>';
+    el.insertBefore(bar, el.firstChild);
+    // the header drags the window on pointerdown; keep the close button's own press from starting a drag
+    bar.querySelector(".srf-find-close").addEventListener("pointerdown", function (e) { e.stopPropagation(); });
+    bar.querySelector(".srf-find-close").addEventListener("click", function (e) {
+      e.stopPropagation(); e.preventDefault();
+      closeWin(w);
+    });
+    dragger(bar, w, "move");
+  }
+  // ARS-233: fileFIND is not installed on this desk: a themed note with Open in Store / Close, no iframe to a 502.
+  function showFindMissing(w) {
+    if (!w || !w.el) return;
+    w._bootPending = false;
+    w._bootMounted = false;
+    w._bootLoaded = true;
+    if (w._bootTimer) { clearTimeout(w._bootTimer); w._bootTimer = 0; }
+    w._bootGen = (w._bootGen || 0) + 1;
+    if (w.frame) { w.frame.removeAttribute("src"); w.frame.hidden = true; }
+    w.el.classList.remove("is-cold", "is-boot-fade", "is-boot-failed", "is-veiled");
+    var box = $(".srf-find-missing", w.el);
+    if (!box) {
+      box = document.createElement("div");
+      box.className = "srf-find-missing";
+      box.setAttribute("role", "status");
+      var img = bmIconImg({ id: "cc.fnd", chip_code: "cc.fnd", name: "fileFIND" }, 64, "srf-find-ico");
+      if (img) box.appendChild(img);
+      var p = document.createElement("p");
+      p.textContent = "fileFIND isn't installed on this desk yet.";
+      box.appendChild(p);
+      var acts = document.createElement("div");
+      acts.className = "srf-find-actions";
+      acts.innerHTML = '<button type="button" class="srf-find-store is-primary">Open in Store</button>' +
+        '<button type="button" class="srf-find-dismiss">Close</button>';
+      box.appendChild(acts);
+      w.el.appendChild(box);
+      acts.querySelector(".srf-find-store").addEventListener("click", function (e) {
+        e.stopPropagation();
+        closeWin(w);
+        openStore("Core OS");
+      });
+      acts.querySelector(".srf-find-dismiss").addEventListener("click", function (e) {
+        e.stopPropagation();
+        closeWin(w);
+      });
+    }
+    box.hidden = false;
+  }
+  function findIsOnDeskList(tiles) {
+    return (tiles || []).some(function (t) {
+      return t && (t.id === "cc.fnd" || t.chip_code === "cc.fnd") && t.launchable !== false;
+    });
+  }
+  function openFindMissing() {
+    if (wins[FIND_WIN]) return;
+    spawnWindow({ id: FIND_WIN, child: true, parent: "cc.fnd", url: "", health: "", findMissing: true,
+      title: "fileFIND", chip: "cc.fnd", width: 560, height: 380 });
+  }
+  function toggleFind() {
+    if (wins[FIND_WIN]) { closeWin(wins[FIND_WIN]); return; } // ARS-233: dock button toggles Find closed
+    if (findOpening) return;
+    findOpening = true;
+    // Check the desk's rom list and the desk's FIND answer before opening any frame, so a desk without
+    // fileFIND never loads a proxy that answers 502.
+    Promise.all([api("/api/finddock"), api("/api/tiles").catch(function () { return null; })]).then(function (res) {
+      var j = res[0], t = res[1];
+      findOpening = false;
+      if (wins[FIND_WIN]) return;
       if (!j || !j.ok) { if (j && j.blocked) findBtn.hidden = true; return; }
+      if (j.installed === false) { openFindMissing(); return; }
+      if (t && t.ok && !j.up && !findIsOnDeskList(t.tiles) && j.installed !== true) { openFindMissing(); return; }
       setTimeout(function () {
-        spawnWindow({ id: FIND_WIN, child: true, parent: "cc.fnd", url: j.url, health: "",
+        if (wins[FIND_WIN]) return;
+        spawnWindow({ id: FIND_WIN, child: true, parent: "cc.fnd", url: j.url, health: "/api/ready?id=cc.fnd",
           title: "FIND", chip: "cc.fnd", width: 1000, height: 700 });
       }, j.up ? 0 : 1500);
-    });
+    }, function () { findOpening = false; });
+  }
+  if (findBtn) findBtn.addEventListener("click", toggleFind);
+  // ARS-233: Escape closes the Find window (when no dialog is open on top of it).
+  window.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape" || !wins[FIND_WIN]) return;
+    if (document.querySelector("dialog[open]")) return;
+    e.preventDefault();
+    closeWin(wins[FIND_WIN]);
   });
   // dictation: the mic records here (desk page, 127.0.0.1 = secure context), turns the clip into 16 kHz mono WAV,
   // POSTs it to this Surface (/api/dictate: CS9 or the local model) and posts the text to the front window's
@@ -4069,10 +4218,10 @@
       tabsEl.appendChild(b);
     });
   }
-  function openStore() {
+  function openStore(shelf) {
     var dlg = $("#romStore");
     if (!dlg) return;
-    storeShelf = "All";
+    storeShelf = (typeof shelf === "string" && STORE_TABS.indexOf(shelf) >= 0) ? shelf : "All";
     paintStore(false);
     if (!dlg.open) dlg.showModal();
   }
