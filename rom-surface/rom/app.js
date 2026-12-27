@@ -2556,7 +2556,7 @@
     e.preventDefault();
     var id = b.getAttribute("data-rom"), w = wins[id];
     openMenu([
-      { label: "Open", fn: function () { openPill(id); } },
+      { label: "Open", icon: "open", fn: function () { openPill(id); } },
       { label: "Restart", off: !w, fn: function () { front(w); restartWin(w); } },
       { label: "Close", off: !w, fn: function () { if (taken === w) exitTakeover(); closeWin(w); } },
       "-",
@@ -3640,7 +3640,7 @@
   function showGrpCtx(G, cx, cy) {
     hideCtx();
     ctx = document.createElement("div"); ctx.className = "srf-ctx";
-    var b = document.createElement("button"); b.type = "button"; b.textContent = "Rename group";
+    var b = ctxButton("Rename group", "rename");
     b.addEventListener("click", function () { hideCtx(); renameGroup(G); });
     ctx.appendChild(b);
     ctx.style.left = cx + "px"; ctx.style.top = cy + "px";
@@ -3755,6 +3755,64 @@
   }
   var ctx = null;
   function hideCtx() { if (!ctx) return false; ctx.remove(); ctx = null; return true; }
+  // HIG 04 rule 4 / 05: every desk right-click action carries its matching Rosewood line icon (24 grid, stroke 2).
+  var CTX_ICONS = {
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    group: '<rect x="3.5" y="3.5" width="7.5" height="7.5" rx="1.5"/><rect x="13" y="3.5" width="7.5" height="7.5" rx="1.5"/><rect x="3.5" y="13" width="7.5" height="7.5" rx="1.5"/><rect x="13" y="13" width="7.5" height="7.5" rx="1.5"/>',
+    gather: '<path d="M4 4l5.5 5.5M9.5 5.5v4h-4"/><path d="M20 4l-5.5 5.5M14.5 5.5v4h4"/><path d="M4 20l5.5-5.5M9.5 18.5v-4h-4"/><path d="M20 20l-5.5-5.5M14.5 18.5v-4h4"/>',
+    reload: '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4.5H15"/>',
+    restart: '<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.5V9H9"/>',
+    open: '<path d="M12.5 4.5H6.5A2 2 0 0 0 4.5 6.5v11A2 2 0 0 0 6.5 19.5h11a2 2 0 0 0 2-2v-6"/><path d="M10.5 13.5 19.5 4.5"/><path d="M14.75 4.5h4.75v4.75"/>',
+    close: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
+    bring: '<path d="M12 19.5v-14"/><path d="M6 11.5l6-6 6 6"/>',
+    here: '<path d="M12 4.5v10"/><path d="M8 10.5l4 4 4-4"/><path d="M5 19.5h14"/>',
+    front: '<rect x="4" y="7.5" width="12.5" height="12.5" rx="2"/><path d="M8 7.5V6a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-1.5"/>',
+    pin: '<path d="M9 4h6l-1 5 3 3H7l3-3z"/><path d="M12 12v8"/>',
+    unpin: '<path d="M9 4h6l-1 5 3 3H7l3-3z"/><path d="M12 12v8"/><path d="M4.5 4.5l15 15"/>',
+    rename: '<rect x="2.75" y="6" width="18.5" height="12" rx="2.5"/><path d="M12 8.5v7"/><path d="M10.4 8.5h3.2M10.4 15.5h3.2"/><path d="M5.75 12h3M15.25 12h3"/>',
+    fragment: '<rect x="4.5" y="4.5" width="15" height="15" rx="2"/><path d="M8.5 9.5h7M8.5 12.5h7M8.5 15.5h4"/>',
+    more: '<circle cx="5.5" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="18.5" cy="12" r="1.6" fill="currentColor" stroke="none"/>'
+  };
+  function ctxIconFor(label) {
+    var t = String(label || "").toLowerCase();
+    if (t.indexOf("unpin") === 0) return "unpin";
+    if (t.indexOf("pin") === 0) return "pin";
+    if (t.indexOf("rename") === 0) return "rename";
+    if (t.indexOf("new group") === 0) return "plus";
+    if (t.indexOf("group these") === 0) return "group";
+    if (t.indexOf("gather") === 0) return "gather";
+    if (t.indexOf("reload") === 0) return "reload";
+    if (t.indexOf("restart") === 0) return "restart";
+    if (t.indexOf("close") === 0) return "close";
+    if (t.indexOf("bring to front") === 0) return "front";
+    if (t.indexOf("bring here") === 0) return "here";
+    if (t.indexOf("bring") === 0) return "bring";
+    if (t === "open" || t.indexOf("open ") === 0) return "open";
+    if (t.indexOf("fragment") === 0) return "fragment";
+    return "more";
+  }
+  function ctxSvg(name) {
+    var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("class", "srf-ctx-ico rw-ic");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("fill", "none");
+    svg.setAttribute("stroke", "currentColor");
+    svg.setAttribute("stroke-width", "2");
+    svg.setAttribute("stroke-linecap", "round");
+    svg.setAttribute("stroke-linejoin", "round");
+    svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("focusable", "false");
+    svg.innerHTML = CTX_ICONS[name] || CTX_ICONS.more;
+    return svg;
+  }
+  // one menu row: icon + label (replaces plain textContent buttons)
+  function ctxButton(label, icon) {
+    var b = document.createElement("button"); b.type = "button"; b.setAttribute("role", "menuitem");
+    b.appendChild(ctxSvg(icon || ctxIconFor(label)));
+    var s = document.createElement("span"); s.className = "srf-ctx-lab"; s.textContent = label;
+    b.appendChild(s);
+    return b;
+  }
   // context menus (rom title bar, dock tile): the desk menu's own look (.srf-ctx), kept inside the screen,
   // Up/Down/Escape work. items: { label, fn, off } or "-" for a rule.
   function openMenu(items, cx, cy) {
@@ -3763,7 +3821,7 @@
     items.forEach(function (it) {
       if (it === "-") { if (ctx.lastChild && ctx.lastChild.tagName !== "HR") ctx.appendChild(document.createElement("hr")); return; }
       if (it.off) return;
-      var b = document.createElement("button"); b.type = "button"; b.textContent = it.label; b.setAttribute("role", "menuitem");
+      var b = ctxButton(it.label, it.icon);
       if (it.off) b.disabled = true;
       else b.addEventListener("click", function () { hideCtx(); it.fn(); });
       ctx.appendChild(b);
@@ -3803,22 +3861,22 @@
     var r = vp.getBoundingClientRect();
     var wx = (cx - r.left - view.x) / view.z, wy = (cy - r.top - view.y) / view.z;
     if (!fromRom) {
-      var b1 = document.createElement("button"); b1.type = "button"; b1.textContent = "New group";
+      var b1 = ctxButton("New group");
       b1.addEventListener("click", function () { hideCtx(); var G = newGroup(wx, wy); remember(); renameGroup(G); });
       ctx.appendChild(b1);
     }
     if (n) {
-      var b2 = document.createElement("button"); b2.type = "button"; b2.textContent = "Group these (" + n + ")";
+      var b2 = ctxButton("Group these (" + n + ")", "group");
       b2.addEventListener("click", function () { hideCtx(); groupSel(); });
       ctx.appendChild(b2);
     }
     if (!taken) {
-      var bG = document.createElement("button"); bG.type = "button"; bG.textContent = "Gather here";
+      var bG = ctxButton("Gather here");
       bG.addEventListener("click", function () { hideCtx(); gatherHere(); });
       ctx.appendChild(bG);
     }
     if (!fromRom) {
-      var bR = document.createElement("button"); bR.type = "button"; bR.textContent = "Reload Surface";
+      var bR = ctxButton("Reload Surface");
       bR.addEventListener("click", function () { hideCtx(); window.SRF_SYS.reload(); });
       ctx.appendChild(bR);
     }

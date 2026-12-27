@@ -244,6 +244,7 @@ body {
 .srf-hello[hidden] { display: none; }
 .srf-hello p { margin: 4px 0; }
 .srf-hello-big { font-family: var(--srf-font-chip); font-size: 22px; color: var(--srf-plum); letter-spacing: 0.06em; }
+html[data-theme="DEX_LIGHT"] .srf-hello-big { color: #6B5228; }
 
 /* ---- a rom window: the Deck Host chrome, on the desk ---- */
 .srf-win {
@@ -663,14 +664,22 @@ body.is-takeover .srf-pins { display: none; }
 .srf-win.is-sel { outline: 3px solid var(--srf-sel); outline-offset: 2px; }
 .srf-marq { position: fixed; z-index: 99998; pointer-events: none; border: 1px dashed var(--srf-sel); background: var(--srf-marq-bg); }
 .srf-ctx:focus { outline: none; }
-.srf-ctx { position: fixed; z-index: 99999; display: flex; flex-direction: column; min-width: 150px; padding: 4px;
-  background: var(--dex-panel); color: var(--srf-ink); border: 1px solid var(--srf-cap-rule); border-radius: var(--srf-radius); box-shadow: var(--srf-win-shadow); }
-.srf-ctx button { text-align: left; border: 0; background: transparent; color: inherit; font: inherit; padding: 6px 10px; border-radius: 4px; cursor: pointer; }
-.srf-ctx button:hover { background: var(--dex-hover); }
-.srf-ctx button:focus-visible { background: var(--dex-hover); outline: none; }
+/* HIG 04 rule 4: right-click menus are 27px rows, 12px type, 10px radius, 1px gold/bronze rim, an icon per action */
+.srf-ctx { position: fixed; z-index: 99999; display: flex; flex-direction: column; gap: 1px; min-width: 160px; padding: 5px;
+  background: var(--dex-role-menu, var(--dex-panel)); color: var(--dex-role-menu-ink, var(--srf-ink));
+  border: 1px solid var(--dex-role-toast-edge, var(--dex-role-menu-edge, var(--srf-cap-rule))); border-radius: 10px;
+  box-shadow: var(--dex-role-menu-shadow, var(--srf-win-shadow)); font-size: 12px; line-height: 1.25; }
+.srf-ctx button { display: flex; align-items: center; gap: 9px; box-sizing: border-box; width: 100%; height: 27px; min-height: 27px;
+  text-align: left; border: 0; background: transparent; color: inherit; font: inherit; font-size: 12px; line-height: 1.25;
+  padding: 0 10px 0 8px; border-radius: 6px; cursor: pointer; white-space: nowrap; }
+.srf-ctx .srf-ctx-ico { width: 14px; height: 14px; flex: 0 0 14px; display: block;
+  color: var(--dex-role-icon, var(--dex-role-menu-ink, currentColor)); opacity: .72; transition: opacity 110ms ease; }
+.srf-ctx button:hover .srf-ctx-ico, .srf-ctx button:focus-visible .srf-ctx-ico { opacity: 1; color: currentColor; }
+.srf-ctx button:hover { background: var(--dex-role-menu-hover, var(--dex-hover)); }
+.srf-ctx button:focus-visible { background: var(--dex-role-menu-hover, var(--dex-hover)); outline: none; }
 .srf-ctx button:disabled { opacity: .45; cursor: default; }
 .srf-ctx button:disabled:hover { background: transparent; }
-.srf-ctx hr { border: 0; border-top: 1px solid var(--srf-cap-rule); margin: 4px 2px; width: auto; }
+.srf-ctx hr { border: 0; border-top: 1px solid var(--dex-role-menu-sep, var(--srf-cap-rule)); margin: 4px 6px; width: auto; }
 
 /* grouptabs: dock tabs for surface groups */
 :root {

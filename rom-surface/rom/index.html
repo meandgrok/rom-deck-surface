@@ -60,7 +60,7 @@
       <button type="button" class="srf-dock-iconbtn srf-dock-search-btn" id="dockSearchToggle" data-tip="Find a rom (/)" aria-label="Find a rom" aria-expanded="false">
         <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>
       </button>
-      <input type="search" id="dockSearch" class="srf-dock-search-input" placeholder="Find a rom…" spellcheck="false" autocomplete="off" tabindex="-1">
+      <input type="search" id="dockSearch" class="srf-dock-search-input" placeholder="Find a rom…" spellcheck="true" autocomplete="off" tabindex="-1">
     </div>
     <div class="bm" id="dockMenu" hidden>
       <div class="bm-sys">
@@ -74,7 +74,7 @@
           <button type="button" class="bm-sys-btn" data-act="about" id="bmAboutBtn" data-tip="About Surface">About</button>
         </div>
       </div>
-      <label class="bm-search"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg><input type="search" id="bmSearch" placeholder="Find a rom…" spellcheck="false" autocomplete="off"></label>
+      <label class="bm-search"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg><input type="search" id="bmSearch" placeholder="Find a rom…" spellcheck="true" autocomplete="off"></label>
       <div class="bm-body" id="dockList"></div>
       <div class="bm-foot">
         <button type="button" data-act="store" id="bmStoreBtn" aria-label="Rosewood Store"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 7h12l1 13H5L6 7z"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/></svg><span>Store</span><span class="srf-dock-badge" id="dockStoreBadge" hidden></span></button>

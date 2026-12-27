@@ -239,6 +239,33 @@
     var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
   }
 
+  // HIG 04 rule 4 / 05: each text-menu action shows its matching Rosewood line icon.
+  var ICONS = {
+    sug: '<path d="m4.75 12.5 4.75 4.75L19.25 7"/>',
+    add: '<path d="M12 6.5C10.5 5.3 8.4 4.75 5.5 4.75h-1.5v13.5h2c2.6 0 4.6.5 6 1.75 1.4-1.25 3.4-1.75 6-1.75h2V4.75h-1.5c-1.3 0-2.45.15-3.45.45"/><path d="M12 6.5V20"/><path d="M16.5 7.5v4M14.5 9.5h4"/>',
+    cut: '<circle cx="6.5" cy="6.5" r="2.5"/><circle cx="6.5" cy="17.5" r="2.5"/><path d="M8.6 8.1 20 19"/><path d="M8.6 15.9 20 5"/>',
+    copy: '<rect x="8.5" y="3.5" width="12" height="12" rx="2"/><path d="M15.5 18.5a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2"/>',
+    paste: '<rect x="5" y="4.5" width="14" height="16" rx="2"/><path d="M9 4.5V3.75A1.25 1.25 0 0 1 10.25 2.5h3.5A1.25 1.25 0 0 1 15 3.75V4.5"/><rect x="8.5" y="3" width="7" height="3.5" rx="1"/>',
+    all: '<path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><rect x="8" y="8" width="8" height="8" rx="1"/>',
+    more: '<circle cx="5.5" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="18.5" cy="12" r="1.6" fill="currentColor" stroke="none"/>'
+  };
+  function iconFor(it) {
+    if (it.icon && ICONS[it.icon]) return it.icon;
+    if (it.sug) return "sug";
+    var t = String(it.label || "").toLowerCase();
+    if (t === "cut") return "cut";
+    if (t === "copy") return "copy";
+    if (t === "paste") return "paste";
+    if (t === "select all") return "all";
+    if (t.indexOf("dictionary") >= 0) return "add";
+    return "more";
+  }
+  function iconSvg(name) {
+    var wrap = document.createElement("span");
+    wrap.innerHTML = '<svg class="dsc-spell-ico rw-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + (ICONS[name] || ICONS.more) + "</svg>";
+    return wrap.firstChild;
+  }
+
   // ---------- the menu ----------
   var menuEl = null, menuSpot = null, toastEl = null, toastTimer = 0;
   function css() {
@@ -246,20 +273,23 @@
     var st = document.createElement("style");
     st.id = "dsc-spell-css";
     st.textContent =
-      ".dsc-spell-menu{position:fixed;z-index:2147483003;min-width:190px;max-width:min(320px,calc(100vw - 12px));padding:4px 0;" +
+      ".dsc-spell-menu{position:fixed;z-index:2147483003;min-width:176px;max-width:min(320px,calc(100vw - 12px));padding:5px;display:flex;flex-direction:column;gap:1px;" +
       "background:var(--dex-role-menu,var(--dex-menu-bg,var(--dex-panel,#12151e)));background-image:var(--dex-role-menu-image,none);" +
       "color:var(--dex-role-menu-ink,var(--dex-ink,#e4e8f0));" +
-      "border:1px solid var(--dex-role-menu-edge,var(--dex-menu-rule,var(--dex-cap-rule,rgba(120,140,200,.3))));" +
-      "border-radius:var(--dex-role-menu-radius,var(--dex-radius,6px));box-shadow:var(--dex-role-menu-shadow,var(--dex-menu-shadow,0 12px 32px rgba(0,0,0,.55)));" +
-      "font:var(--dex-role-menu-size,13px)/1.3 var(--dex-role-menu-font,var(--dex-font,system-ui,sans-serif));text-align:left;user-select:none}" +
-      ".dsc-spell-menu button{display:flex;align-items:center;justify-content:space-between;gap:24px;width:100%;" +
-      "min-height:28px;padding:5px 14px;border:0;border-radius:0;box-shadow:none;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}" +
+      "border:1px solid var(--dex-role-toast-edge,var(--dex-role-menu-edge,var(--dex-menu-rule,var(--dex-cap-rule,rgba(120,140,200,.3)))));" +
+      "border-radius:10px;box-shadow:var(--dex-role-menu-shadow,var(--dex-menu-shadow,0 12px 32px rgba(0,0,0,.55)));" +
+      "font:12px/1.25 var(--dex-role-menu-font,var(--dex-font,system-ui,sans-serif));text-align:left;user-select:none}" +
+      ".dsc-spell-menu button{display:flex;align-items:center;justify-content:flex-start;gap:9px;width:100%;box-sizing:border-box;" +
+      "height:27px;min-height:27px;padding:0 10px 0 8px;border:0;border-radius:6px;box-shadow:none;background:transparent;color:inherit;font:inherit;font-size:12px;line-height:1.25;text-align:left;cursor:pointer;white-space:nowrap}" +
       ".dsc-spell-menu button:hover:not(:disabled),.dsc-spell-menu button.is-on{background:var(--dex-role-menu-hover,var(--dex-hover,rgba(90,138,176,.15)));color:var(--dex-role-menu-hover-ink,inherit);outline:none}" +
       ".dsc-spell-menu button:disabled{opacity:.45;cursor:default}" +
+      ".dsc-spell-menu .dsc-spell-ico{width:14px;height:14px;flex:0 0 14px;display:block;color:var(--dex-role-icon,var(--dex-role-menu-ink,currentColor));opacity:.72;transition:opacity 110ms ease}" +
+      ".dsc-spell-menu button:hover .dsc-spell-ico,.dsc-spell-menu button.is-on .dsc-spell-ico{opacity:1;color:currentColor}" +
+      ".dsc-spell-menu .dsc-spell-lab{min-width:0;overflow:hidden;text-overflow:ellipsis}" +
       ".dsc-spell-menu .is-sug{font-weight:600}" +
-      ".dsc-spell-menu .dsc-spell-kbd{opacity:.65;font-size:12px}" +
-      ".dsc-spell-menu .dsc-spell-note{padding:5px 14px;opacity:.65;font-style:italic}" +
-      ".dsc-spell-menu .dsc-spell-sep{height:1px;margin:4px 8px;background:var(--dex-role-menu-sep,var(--dex-menu-rule,var(--dex-cap-rule,rgba(120,140,200,.3))))}" +
+      ".dsc-spell-menu .dsc-spell-kbd{margin-left:auto;padding-left:16px;opacity:.6;font-size:11px}" +
+      ".dsc-spell-menu .dsc-spell-note{padding:5px 10px 5px 31px;opacity:.65;font-style:italic}" +
+      ".dsc-spell-menu .dsc-spell-sep{height:1px;margin:4px 6px;background:var(--dex-role-menu-sep,var(--dex-menu-rule,var(--dex-cap-rule,rgba(120,140,200,.3))))}" +
       "@media (pointer:coarse){.dsc-spell-menu button{min-height:44px;padding:10px 16px;font-size:16px}}" +
       ".dsc-spell-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:2147483003;padding:8px 14px;" +
       "background:var(--dex-role-menu,var(--dex-panel,#12151e));color:var(--dex-role-menu-ink,var(--dex-ink,#e4e8f0));border:1px solid var(--dex-role-menu-edge,var(--dex-menu-rule,rgba(120,140,200,.3)));" +
@@ -286,7 +316,8 @@
     var b = document.createElement("button");
     b.type = "button"; b.setAttribute("role", "menuitem"); b.tabIndex = -1;
     if (it.sug) b.className = "is-sug";
-    var l = document.createElement("span"); l.textContent = it.label; b.appendChild(l);
+    b.appendChild(iconSvg(iconFor(it)));
+    var l = document.createElement("span"); l.className = "dsc-spell-lab"; l.textContent = it.label; b.appendChild(l);
     if (it.key) { var k = document.createElement("span"); k.className = "dsc-spell-kbd"; k.textContent = it.key; b.appendChild(k); }
     if (it.off) b.disabled = true;
     b.addEventListener("mousedown", function (e) { e.preventDefault(); });
@@ -296,6 +327,7 @@
   function fill(menu, items) {
     var last = null;
     items.forEach(function (it) {
+      if (it && it !== "-" && it.off) return; // unavailable here: leave it out
       if (it === "-" && (!last || last === "-")) return;
       menu.appendChild(row(it)); last = it;
     });
