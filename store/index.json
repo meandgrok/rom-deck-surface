@@ -1,6 +1,6 @@
 {
   "index_format": 1,
-  "generated": "2026-12-27T16:53:53Z",
+  "generated": "2026-12-27T19:11:47Z",
   "roms": [
     {
       "id": "cc.tfc",
@@ -221,18 +221,18 @@
       "visibility": "public",
       "producer": "CC",
       "description": "A pocket Spotify remote. Now playing, skip, volume, and a device picker. This computer only.",
-      "latest": "0.2.0",
-      "tag": "v0.2.0",
-      "asset": "spot-tool-v0.2.0.rom",
-      "download_url": "https://github.com/meandgrok/spot-tool/releases/download/v0.2.0/spot-tool-v0.2.0.rom",
-      "sha256_url": "https://github.com/meandgrok/spot-tool/releases/download/v0.2.0/spot-tool-v0.2.0.rom.sha256",
-      "sha256": "5e8daa71470685b9b64b064e84f179668f7e5076edc5681bcdc7f62ae66b2f51",
+      "latest": "0.2.1",
+      "tag": "v0.2.1",
+      "asset": "spot-tool-v0.2.1.rom",
+      "download_url": "https://github.com/meandgrok/spot-tool/releases/download/v0.2.1/spot-tool-v0.2.1.rom",
+      "sha256_url": "https://github.com/meandgrok/spot-tool/releases/download/v0.2.1/spot-tool-v0.2.1.rom.sha256",
+      "sha256": "c199f8ee2243ae09a92f2081b5255543c324c88130cfedc77fdb080e7575f78d",
       "header": "https://raw.githubusercontent.com/meandgrok/spot-tool/main/header.png",
-      "changelog": "Posh SPOT v1: Rosewood OS Option 1 chrome, Mira DSC styling across Orbital Obsidian, Solar Alabaster and VOSS, compact wrapping playlist chips, Playlists drawer toggle, Rosewood context menus, tooltips and modals, and contrast polish.",
+      "changelog": "callSPOT v0.2.1: fixes wide-mode double lyrics and album art collision, handles Sonos and restricted devices with a dismissible toast and dimmed controls, fixes six queue issues, and adds a scrolling playlist browser with a playlist detail view and single-click play.",
       "data_paths": [
         "data/"
       ],
-      "release_url": "https://github.com/meandgrok/spot-tool/releases/tag/v0.2.0"
+      "release_url": "https://github.com/meandgrok/spot-tool/releases/tag/v0.2.1"
     },
     {
       "id": "elle.evb",
