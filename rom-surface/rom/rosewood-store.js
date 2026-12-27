@@ -401,14 +401,14 @@
           '<span class="rw-win-title">Rosewood Store</span>' +
         "</div>" +
         '<div class="rw-win-ctrls">' +
-          '<button type="button" data-win="min" aria-label="Close Store">' + WIN.min + "</button>" +
+          '<button type="button" data-win="min" aria-label="Minimize Store">' + WIN.min + "</button>" +
           '<button type="button" data-win="max" aria-label="Maximize Store">' + WIN.max + "</button>" +
           '<button type="button" data-win="close" aria-label="Close Store">' + WIN.close + "</button>" +
         "</div>" +
       "</div>" +
       '<div class="rw-body">' +
         '<aside class="rw-rail">' +
-          '<label class="rw-rail-search">' + svg("search") + '<input id="rwStoreSearch" type="search" placeholder="Search ROMs…" spellcheck="false" autocomplete="off" aria-label="Search ROMs" /></label>' +
+          '<label class="rw-rail-search">' + svg("search") + '<input id="rwStoreSearch" type="search" placeholder="Search ROMs…" spellcheck="true" autocomplete="off" aria-label="Search ROMs" /></label>' +
           '<div class="rail-label">STORE</div>' +
           '<nav class="nav" aria-label="Store">' +
             '<button type="button" class="nav-item" data-nav="discover">' + svg("discover") + "<span>Discover</span></button>" +
@@ -537,7 +537,7 @@
     }
     var grid = pool.filter(function (r) { return !feat || r.id !== feat.id; });
     html += '<div class="sec-head"><h3>' + (feat ? "The collection" : (state.shelf === "All" ? "All ROMs" : esc(state.shelf))) + "</h3><span>" + pool.length + (pool.length === 1 ? " ROM" : " ROMs") + "</span></div>";
-    if (!grid.length) html += '<div class="empty">No ROMs here yet.</div>';
+    if (!grid.length) html += '<div class="empty">' + (searching ? "No ROMs match your search." : "No ROMs here yet.") + '</div>';
     else html += '<div class="grid">' + grid.map(cardHtml).join("") + "</div>";
     html += "</section>";
     return html;

@@ -2,7 +2,7 @@
    Role tokens (--dex-role-*) come from the active Mira DSC skin; Store-only colours below. */
 #romStore.rw-store {
   padding: 0; border: 0; background: transparent; color: var(--ink, #F3F0E8);
-  width: min(1020px, calc(100vw - 32px)); height: min(700px, calc(100vh - 32px));
+  width: min(1020px, calc(100vw - 24px)); height: min(700px, calc(100vh - 24px));
   max-width: none; max-height: none; overflow: visible;
   font-family: "DM Sans", "Inter", system-ui, sans-serif;
 }
@@ -32,8 +32,9 @@
 :root[data-scheme="light"] #romStore {
   --ink: #1B1916;
   --ink-soft: #595248;
-  --mute: #857C6F;
+  --mute: #665D50;
   --accent: #8A6624;
+  --eyebrow-featured: #74551B;
   --accent-soft: rgba(158,120,48,0.13);
   --accent-edge: rgba(158,120,48,0.38);
   --card: #FFFDF8;
@@ -55,7 +56,7 @@
 #romStore .ic-16 { width: 16px; height: 16px;
 }
 #romStore .rw-win {
-    width: 1020px; height: 700px; flex: none;
+    width: 100%; height: 100%; flex: none;
     border-radius: var(--dex-role-radius);
     border: 1px solid var(--win-edge);
     box-shadow: var(--win-shadow);
@@ -157,10 +158,10 @@
 }
 #romStore .page-sub { margin-top: 6px; font-size: 13.5px; color: var(--ink-soft);
 }
-#romStore .pills { display: flex; gap: 6px; margin-top: 14px; flex-wrap: nowrap;
+#romStore .pills { display: flex; gap: 5px; margin-top: 14px; flex-wrap: wrap; row-gap: 6px;
 }
 #romStore .pill {
-    height: 28px; padding: 0 12px; border-radius: 999px; display: inline-flex; align-items: center;
+    height: 28px; padding: 0 10px; border-radius: 999px; display: inline-flex; align-items: center;
     font-size: 12.5px; font-weight: 500; color: var(--ink-soft);
     border: 1px solid var(--dex-role-edge-soft); white-space: nowrap;
 }
@@ -499,3 +500,58 @@
 #romStore ul, #romStore ol { list-style: none; }
 #romStore .shot .frame .preview-card img { width: 64px; height: 64px; object-fit: contain; }
 #romStore .hero-art .preview-card img { width: 48px; height: 48px; object-fit: contain; }
+
+/* Featured eyebrow sits on the hero warm gradient; deeper brass on light skins for >= 4.5:1. */
+:root[data-scheme="light"] #romStore .hero .eyebrow { color: var(--eyebrow-featured, #74551B); }
+
+/* ===== Responsive Store window: follow the dialog instead of a rigid 1020x700 ===== */
+@media (max-width: 1000px) {
+  #romStore .rw-canvas { padding: 20px 24px 16px; }
+  #romStore .hero { grid-template-columns: 1fr 280px; }
+  #romStore .hero-art .a1 { width: 190px; right: 20px; }
+  #romStore .hero-art .a2 { width: 96px; right: 170px; }
+}
+/* Product hero: keep Open + more button inside the canvas when the window narrows. */
+@media (max-width: 800px) {
+  #romStore .prod-hero { grid-template-columns: 72px minmax(0, 1fr); gap: 14px 16px; }
+  #romStore .prod-hero .cart { width: 72px; height: 72px; border-radius: 16px; }
+  #romStore .prod-hero .cart img { width: 50px; height: 50px; }
+  #romStore .prod-hero .prod-cta { grid-column: 2; justify-self: start; }
+}
+@media (max-width: 860px) {
+  #romStore .grid, #romStore .current-list { grid-template-columns: 1fr; }
+  #romStore .hero { grid-template-columns: 1fr; }
+  #romStore .hero-art { display: none; }
+  #romStore .prod-cols { grid-template-columns: 1fr; }
+  #romStore .gallery { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 640px) {
+  #romStore .rw-body { grid-template-columns: 168px minmax(0, 1fr); }
+  #romStore .rw-rail { padding: 12px 8px 10px; }
+  #romStore .rw-canvas { padding: 16px 14px 14px; }
+  #romStore h1.page-title { font-size: 24px; }
+  #romStore .hero-copy { padding: 20px 18px; }
+  #romStore .hero h2 { font-size: 28px; }
+  #romStore .rom-card { grid-template-columns: 44px minmax(0, 1fr) auto; gap: 10px; padding: 6px 10px 6px 8px; }
+  #romStore .rom-card .cart { width: 44px; height: 44px; }
+  #romStore .rom-card .cart img { width: 32px; height: 32px; }
+  #romStore .prod-hero { grid-template-columns: 64px minmax(0, 1fr); gap: 14px; }
+  #romStore .prod-hero .cart { width: 64px; height: 64px; }
+  #romStore .prod-hero > :last-child { grid-column: 1 / -1; justify-self: start; }
+  #romStore .gallery { grid-template-columns: 1fr; }
+  #romStore .os-card { grid-template-columns: 48px minmax(0, 1fr); }
+  #romStore .os-card > :last-child { grid-column: 1 / -1; justify-self: start; }
+  #romStore .upd-row { grid-template-columns: 40px minmax(0, 1fr) auto; gap: 10px; }
+  #romStore .page-head { flex-wrap: wrap; gap: 10px; }
+}
+@media (max-width: 460px) {
+  #romStore .rw-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  #romStore .rw-rail { border-right: 0; border-bottom: 1px solid var(--dex-role-edge-soft); padding: 10px 10px 8px; }
+  #romStore .rail-label { display: none; }
+  #romStore .nav { flex-direction: row; gap: 4px; margin-top: 8px; }
+  #romStore .nav-item { flex: 1; justify-content: center; padding: 0 6px; gap: 6px; }
+  #romStore .nav-item .count, #romStore .nav-item .badge { margin-left: 2px; }
+  #romStore .rail-foot { display: none; }
+  #romStore .rom-card { grid-template-columns: 40px minmax(0, 1fr); }
+  #romStore .rom-card > .btn { grid-column: 2; justify-self: start; }
+}
