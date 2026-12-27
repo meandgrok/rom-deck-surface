@@ -1,6 +1,6 @@
 {
   "index_format": 1,
-  "generated": "2026-12-27T04:10:40Z",
+  "generated": "2026-12-27T04:49:24Z",
   "roms": [
     {
       "id": "cc.tfc",
@@ -286,19 +286,19 @@
       "visibility": "public",
       "producer": "SMH",
       "description": "Investigate Studio, the point-and-click game engine: a story-deck reader for point-and-click rooms and Phoenix Wright style testimony. Something Mattered Here.",
-      "latest": "0.1.0",
-      "tag": "v0.1.0",
-      "asset": "investigate-studio-v0.1.0.rom",
-      "download_url": "https://github.com/meandgrok/investigate-studio/releases/download/v0.1.0/investigate-studio-v0.1.0.rom",
-      "sha256_url": "https://github.com/meandgrok/investigate-studio/releases/download/v0.1.0/investigate-studio-v0.1.0.rom.sha256",
-      "sha256": "9c0e094fb439b0751f79172002ff705f8b375ee33da61ffa67896483085caab7",
+      "latest": "0.1.1",
+      "tag": "v0.1.1",
+      "asset": "investigate-studio-v0.1.1.rom",
+      "download_url": "https://github.com/meandgrok/investigate-studio/releases/download/v0.1.1/investigate-studio-v0.1.1.rom",
+      "sha256_url": "https://github.com/meandgrok/investigate-studio/releases/download/v0.1.1/investigate-studio-v0.1.1.rom.sha256",
+      "sha256": "0fd63af73ff7e82e4a7a8144d28d045b8c0bf788acd55940c9facb7a270c817b",
       "header": "https://raw.githubusercontent.com/meandgrok/investigate-studio/main/header.png",
-      "changelog": "First Cartridge release (v0.1.0). Syncs Objects & Rooms manager v2, Scenes & Cast manager, and clean scene ending returns; seeds the starter Missing Meow deck into prod/decks/ on first run and keeps user decks in store/ and prod/decks/ safe on update.",
+      "changelog": "v0.1.1 fixes creating a new case, which failed with \"Couldn't make the case: NameError\" on a fresh install, and lets the starter Missing Meow deck seed into prod/decks/. Existing cases in store/ and prod/decks/ are kept on update.",
       "data_paths": [
         "store/",
         "prod/decks/"
       ],
-      "release_url": "https://github.com/meandgrok/investigate-studio/releases/tag/v0.1.0"
+      "release_url": "https://github.com/meandgrok/investigate-studio/releases/tag/v0.1.1"
     },
     {
       "id": "elle.cty",
