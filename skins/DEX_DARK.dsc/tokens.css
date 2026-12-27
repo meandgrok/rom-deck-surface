@@ -138,6 +138,13 @@
   --dex-role-btn-primary-ink: #151310;
   --dex-role-btn-primary-hover: #EBC678;
   --dex-role-btn-primary-edge: #DFB460;
+
+  /* Rosewood OS Primary CTA (locked Dec 27, 2026 from Rosewood Store v2) */
+  --dex-role-cta-bg: linear-gradient(180deg, rgba(201, 165, 102, 0.34) 0%, rgba(164, 130, 74, 0.22) 100%);
+  --dex-role-cta-bg-hover: linear-gradient(180deg, rgba(201, 165, 102, 0.44) 0%, rgba(164, 130, 74, 0.30) 100%);
+  --dex-role-cta-border: rgba(220, 184, 118, 0.56);
+  --dex-role-cta-ink: #F5E6C8;
+  --dex-role-cta-inset: inset 0 1px 0 rgba(255, 236, 196, 0.18);
   --dex-role-btn: #161922;
   --dex-role-btn-ink: #EFECE4;
   --dex-role-btn-edge: rgba(255, 255, 255, 0.11);

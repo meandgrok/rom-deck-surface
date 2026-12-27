@@ -95,8 +95,8 @@
 }
 :root[data-dsc-skin] .dex-btn:hover { background: var(--dex-role-btn-hover); color: var(--dex-role-btn-hover-ink); }
 :root[data-dsc-skin] .dex-btn:active, :root[data-dsc-skin] .dex-btn[aria-pressed="true"] { background: var(--dex-role-btn-active); box-shadow: var(--dex-role-btn-bevel-in); }
-:root[data-dsc-skin] .dex-btn.is-primary { background: var(--dex-role-btn-primary); color: var(--dex-role-btn-primary-ink); border-color: var(--dex-role-btn-primary-edge); }
-:root[data-dsc-skin] .dex-btn.is-primary:hover { background: var(--dex-role-btn-primary-hover); }
+:root[data-dsc-skin] .dex-btn.is-primary { background: var(--dex-role-cta-bg, var(--dex-role-btn-primary)); color: var(--dex-role-cta-ink, var(--dex-role-btn-primary-ink)); border-color: var(--dex-role-cta-border, var(--dex-role-btn-primary-edge)); box-shadow: var(--dex-role-cta-inset, none); }
+:root[data-dsc-skin] .dex-btn.is-primary:hover { background: var(--dex-role-cta-bg-hover, var(--dex-role-btn-primary-hover)); }
 :root[data-dsc-skin] .dex-field {
   background: var(--dex-role-field); color: var(--dex-role-field-ink); caret-color: var(--dex-input-caret);
   border: var(--dex-role-edge-w) solid var(--dex-role-field-edge); border-radius: var(--dex-role-field-radius);
@@ -615,10 +615,11 @@ html[data-rosewood-hosted="true"] #deck-host-caption {
   gap: 6px;
   height: 36px;
   padding: 0 18px;
-  border: var(--dex-role-edge-w, 1px) solid var(--dex-role-btn-primary-edge, var(--dex-role-btn-primary));
+  border: var(--dex-role-edge-w, 1px) solid var(--dex-role-cta-border, var(--dex-role-btn-primary-edge, var(--dex-role-btn-primary)));
   border-radius: var(--dex-role-radius-ctrl, 9px);
-  background: var(--dex-role-btn-primary, #DFB460);
-  color: var(--dex-role-btn-primary-ink, #151310);
+  background: var(--dex-role-cta-bg, var(--dex-role-btn-primary, #DFB460));
+  color: var(--dex-role-cta-ink, var(--dex-role-btn-primary-ink, #151310));
+  box-shadow: var(--dex-role-cta-inset, none);
   font-family: var(--dex-role-font, system-ui, sans-serif);
   font-size: 13.5px;
   font-weight: 600;
@@ -627,7 +628,7 @@ html[data-rosewood-hosted="true"] #deck-host-caption {
   transition: filter 110ms ease, background 110ms ease;
 }
 .rw-btn-primary:hover {
-  background: var(--dex-role-btn-primary-hover, var(--dex-role-btn-primary));
+  background: var(--dex-role-cta-bg-hover, var(--dex-role-btn-primary-hover, var(--dex-role-btn-primary)));
 }
 
 /* Quiet Overflow Trigger (.rw-overflow-btn) */

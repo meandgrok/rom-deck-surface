@@ -21,7 +21,21 @@
       "data_paths": [
         "store/"
       ],
-      "release_url": "https://github.com/meandgrok/file-cabinet-tool/releases/tag/v0.1.4"
+      "release_url": "https://github.com/meandgrok/file-cabinet-tool/releases/tag/v0.1.4",
+      "pitch": "Your files, letters and books in one quiet cabinet.",
+      "about": "fileCAB keeps your files, letters and books in one quiet cabinet. Follow folder connections, preview a file, and pop it onto the desk beside your work.",
+      "highlights": [
+        "Folder connections you can follow at a glance",
+        "Quick previews and pop-out reading",
+        "A calm place for letters and books"
+      ],
+      "whats_new_summary": "A calmer layout, quiet icon buttons, and a reading mode for popped-out notes.",
+      "whats_new": [
+        "A calmer layout that is easier to read.",
+        "Quiet icon buttons for everyday actions.",
+        "A reading mode for popped-out notes.",
+        "Connector color swatches look right in dark mode."
+      ]
     },
     {
       "id": "cc.cab",
@@ -42,7 +56,19 @@
       "data_paths": [
         "store/"
       ],
-      "release_url": "https://github.com/meandgrok/cab-tool/releases/tag/v0.1.0"
+      "release_url": "https://github.com/meandgrok/cab-tool/releases/tag/v0.1.0",
+      "pitch": "Notes and clues that stay beside the file you have open.",
+      "about": "sideCAB keeps notes and clues beside the file you have open. It reads and writes through fileCAB, so your notes stay with the right file.",
+      "highlights": [
+        "Notes that follow the file you are on",
+        "Works hand in hand with fileCAB",
+        "Your glossary and helper notes stay safe"
+      ],
+      "whats_new_summary": "The first release of sideCAB for Rosewood OS.",
+      "whats_new": [
+        "The first release of sideCAB.",
+        "Your glossary and helper notes are kept safe when it updates."
+      ]
     },
     {
       "id": "cc.fnd",
@@ -64,7 +90,20 @@
         "prod/fnd_sys/data/",
         "data/"
       ],
-      "release_url": "https://github.com/meandgrok/find-tool/releases/tag/v0.1.0"
+      "release_url": "https://github.com/meandgrok/find-tool/releases/tag/v0.1.0",
+      "pitch": "One calm search across all your folders and cabinets.",
+      "about": "fileFIND is one calm search across your folders, banks and cabinet bins. Narrow things down with advanced search. It only reads, so nothing is changed.",
+      "highlights": [
+        "Search everything from one place",
+        "Advanced search for finer results",
+        "Read-only, so your files stay as they are"
+      ],
+      "whats_new_summary": "The first release of fileFIND for Rosewood OS.",
+      "whats_new": [
+        "The first release of fileFIND.",
+        "It dresses in your Rosewood skin wherever it is installed.",
+        "Your search choices are remembered after updates."
+      ]
     },
     {
       "id": "cc.rdm",
@@ -85,7 +124,20 @@
       "data_paths": [
         "store/"
       ],
-      "release_url": "https://github.com/meandgrok/rosedoc-med-tool/releases/tag/v0.1.0"
+      "release_url": "https://github.com/meandgrok/rosedoc-med-tool/releases/tag/v0.1.0",
+      "pitch": "A word processor where you write directly on the page.",
+      "about": "roseDOC is a word processor where you write directly on the rendered page. What you see is what your document looks like.",
+      "highlights": [
+        "Write directly on the page",
+        "Dresses in your Rosewood skin",
+        "Your papers stay safe when it updates"
+      ],
+      "whats_new_summary": "The first release of roseDOC for Rosewood OS.",
+      "whats_new": [
+        "The first release of roseDOC.",
+        "Polished Rosewood skin support.",
+        "Your papers and shelf stay safe when it updates."
+      ]
     },
     {
       "id": "cc.sht",
@@ -106,7 +158,20 @@
       "data_paths": [
         "store/"
       ],
-      "release_url": "https://github.com/meandgrok/sheet-tool/releases/tag/v0.1.0"
+      "release_url": "https://github.com/meandgrok/sheet-tool/releases/tag/v0.1.0",
+      "pitch": "A small, tidy spreadsheet that keeps your notes beside your tables.",
+      "about": "roseCELL is a small, tidy spreadsheet. Your sheets are plain CSV files in the file cabinet, with notes kept beside your tables.",
+      "highlights": [
+        "Plain CSV sheets in your file cabinet",
+        "Notes beside your tables",
+        "Your sheets stay safe when it updates"
+      ],
+      "whats_new_summary": "The first release of roseCELL for Rosewood OS.",
+      "whats_new": [
+        "The first release of roseCELL.",
+        "The Pocket Ledger redesign.",
+        "Your sheets and settings stay safe when it updates."
+      ]
     },
     {
       "id": "cc.skb",
@@ -127,7 +192,19 @@
       "data_paths": [
         "data/"
       ],
-      "release_url": "https://github.com/meandgrok/sketchbook-studio/releases/tag/v0.1.0"
+      "release_url": "https://github.com/meandgrok/sketchbook-studio/releases/tag/v0.1.0",
+      "pitch": "A pocket sketchbook with one good pen and lovely paper.",
+      "about": "roseIMG is a pocket sketchbook with one good pen, pressure and smoothing, and themed paper and ink. Export your sketches as SVG or PNG.",
+      "highlights": [
+        "One good pen with pressure and smoothing",
+        "Themed paper and ink",
+        "SVG and PNG export"
+      ],
+      "whats_new_summary": "The first release of roseIMG for Rosewood OS.",
+      "whats_new": [
+        "The first release of roseIMG.",
+        "Your sketches and exports are kept safe when it updates."
+      ]
     },
     {
       "id": "cc.dbx",
@@ -148,7 +225,20 @@
       "data_paths": [
         "store/"
       ],
-      "release_url": "https://github.com/meandgrok/datbox-tool/releases/tag/v0.1.0"
+      "release_url": "https://github.com/meandgrok/datbox-tool/releases/tag/v0.1.0",
+      "pitch": "Notes arranged as bins you can browse like cards.",
+      "about": "datBOX arranges your notes as decks of bins in columns. Pick a bin, open a card, and read or edit it.",
+      "highlights": [
+        "Bins laid out in columns",
+        "Open a card to read or edit",
+        "Your decks and cards stay safe"
+      ],
+      "whats_new_summary": "The first release of datBOX for Rosewood OS.",
+      "whats_new": [
+        "The first release of datBOX.",
+        "A narrow header that wraps neatly.",
+        "Your decks and cards stay safe when it updates."
+      ]
     },
     {
       "id": "bb.gtd",
@@ -169,7 +259,19 @@
       "data_paths": [
         "store/"
       ],
-      "release_url": "https://github.com/meandgrok/gtd-tool/releases/tag/v0.1.0"
+      "release_url": "https://github.com/meandgrok/gtd-tool/releases/tag/v0.1.0",
+      "pitch": "Index cards for what you mean to do, and the next step.",
+      "about": "planBIN keeps what you mean to do on index cards in bins. Pull out the to-dos and mark the next step.",
+      "highlights": [
+        "Bins of index cards",
+        "Pull out your to-dos",
+        "Mark the next step"
+      ],
+      "whats_new_summary": "The first release of planBIN for Rosewood OS.",
+      "whats_new": [
+        "The first release of planBIN.",
+        "Your bins, cards and profiles stay safe when it updates."
+      ]
     },
     {
       "id": "bb.grm",
@@ -190,7 +292,19 @@
       "data_paths": [
         "store/"
       ],
-      "release_url": "https://github.com/meandgrok/great-road-mapper-tool/releases/tag/v0.1.0"
+      "release_url": "https://github.com/meandgrok/great-road-mapper-tool/releases/tag/v0.1.0",
+      "pitch": "A calm production board for titles, phases and the people on them.",
+      "about": "roadMAP is a calm production board for titles, phases, gates and the people on them. The board starts empty, ready for your plan.",
+      "highlights": [
+        "Titles, phases and gates",
+        "See who is on each piece",
+        "Your roadmaps stay safe"
+      ],
+      "whats_new_summary": "The first release of roadMAP for Rosewood OS.",
+      "whats_new": [
+        "The first release of roadMAP.",
+        "Your roadmaps stay safe when it updates."
+      ]
     },
     {
       "id": "cc.rom",
@@ -211,7 +325,19 @@
       "data_paths": [
         "prod/romcat_sys/data/"
       ],
-      "release_url": "https://github.com/meandgrok/rom-cat-tool/releases/tag/v0.1.0"
+      "release_url": "https://github.com/meandgrok/rom-cat-tool/releases/tag/v0.1.0",
+      "pitch": "A catalog of ROM makers and the ROMs they make.",
+      "about": "romCAT is a catalog of ROM makers and the ROMs they make, so you can see who made what.",
+      "highlights": [
+        "Browse ROM makers",
+        "See the ROMs each maker makes",
+        "Your catalog stays safe"
+      ],
+      "whats_new_summary": "The first release of romCAT for Rosewood OS.",
+      "whats_new": [
+        "The first release of romCAT.",
+        "Your catalog stays safe when it updates."
+      ]
     },
     {
       "id": "cc.spt",
@@ -232,7 +358,22 @@
       "data_paths": [
         "data/"
       ],
-      "release_url": "https://github.com/meandgrok/spot-tool/releases/tag/v0.2.1"
+      "release_url": "https://github.com/meandgrok/spot-tool/releases/tag/v0.2.1",
+      "pitch": "A pocket hi-fi player with synced lyrics for your desk.",
+      "about": "SPOT is a small, jewel-like music player that lives on your Rosewood desk. Keep it pocket-sized beside your work, or widen it and it opens into a calm two-column library with your playlists and search.",
+      "highlights": [
+        "Synced lyrics that keep the album cover in view",
+        "Playlists, liked songs and search in one quiet drawer",
+        "Choose which speaker plays from a single icon"
+      ],
+      "whats_new_summary": "Tidier wide-window lyrics, a playlist browser, and a more reliable queue.",
+      "whats_new": [
+        "Wide windows now show one tidy set of lyrics and album art.",
+        "Browse your playlists, open one, and play a track with a single click.",
+        "Adding songs to the queue is more reliable.",
+        "Speakers that can't be controlled are handled gently, with a quiet note."
+      ],
+      "display_name": "SPOT"
     },
     {
       "id": "elle.evb",
@@ -254,7 +395,19 @@
         "store/",
         "cache/"
       ],
-      "release_url": "https://github.com/meandgrok/ems-voynich-bench/releases/tag/v0.1.0"
+      "release_url": "https://github.com/meandgrok/ems-voynich-bench/releases/tag/v0.1.0",
+      "pitch": "A reading bench for the Voynich manuscript and your notes.",
+      "about": "emsVOYNICH is a reading bench for the Voynich manuscript. Browse the Yale MS 408 folios and the EVA transcription, and keep your notes and vellum drawings beside them.",
+      "highlights": [
+        "All the Yale MS 408 folios",
+        "The EVA transcription beside each page",
+        "Your notes and vellum drawings stay yours"
+      ],
+      "whats_new_summary": "The first release of emsVOYNICH for Rosewood OS.",
+      "whats_new": [
+        "The first release of emsVOYNICH.",
+        "It dresses in your Rosewood skin wherever it is installed."
+      ]
     },
     {
       "id": "elle.fc2",
@@ -276,7 +429,20 @@
         "store/",
         "data/"
       ],
-      "release_url": "https://github.com/meandgrok/first-colony-v2/releases/tag/v0.1.0"
+      "release_url": "https://github.com/meandgrok/first-colony-v2/releases/tag/v0.1.0",
+      "pitch": "Build a tiny colony on Mars, one greenhouse at a time.",
+      "about": "firstCOLONY is a tiny city builder on Mars: one top-down landing zone with roads, power, habitats, greenhouses and orders from Earth.",
+      "highlights": [
+        "Roads, power and habitats",
+        "Greenhouses and Earth orders",
+        "A small TerraFab mini-game"
+      ],
+      "whats_new_summary": "The first release of firstCOLONY for Rosewood OS.",
+      "whats_new": [
+        "The first release of firstCOLONY.",
+        "The Mission Control view.",
+        "Smoother astronaut spawning and building rotation."
+      ]
     },
     {
       "id": "smh.kd1",
@@ -298,7 +464,20 @@
         "store/",
         "prod/decks/"
       ],
-      "release_url": "https://github.com/meandgrok/investigate-studio/releases/tag/v0.1.1"
+      "release_url": "https://github.com/meandgrok/investigate-studio/releases/tag/v0.1.1",
+      "pitch": "A studio for point-and-click mysteries and courtroom testimony.",
+      "about": "clueSTUDIO is a studio for point-and-click mysteries and courtroom testimony. Read story decks, walk through rooms, and question witnesses.",
+      "highlights": [
+        "Point-and-click rooms",
+        "Courtroom testimony scenes",
+        "Story decks you can read and play"
+      ],
+      "whats_new_summary": "Creating a new case works again on a fresh install.",
+      "whats_new": [
+        "Creating a new case works again on a fresh install.",
+        "The starter Missing Meow deck is ready to play.",
+        "Your existing cases are kept when it updates."
+      ]
     },
     {
       "id": "elle.cty",
@@ -322,7 +501,20 @@
         "exports/",
         "custom-art/"
       ],
-      "release_url": "https://github.com/meandgrok/casino-tycoon-game/releases/tag/v0.1.0"
+      "release_url": "https://github.com/meandgrok/casino-tycoon-game/releases/tag/v0.1.0",
+      "pitch": "Run your own casino floor, from placing cabinets to reading the day.",
+      "about": "casinoTYCOON lets you run your own casino floor: buy, place and rotate cabinets, set the odds and bets, run the day, and read how it went.",
+      "highlights": [
+        "Buy, place and rotate cabinets",
+        "Set odds and bets",
+        "Run the day and read the results"
+      ],
+      "whats_new_summary": "The first release of casinoTYCOON for Rosewood OS.",
+      "whats_new": [
+        "The first release of casinoTYCOON.",
+        "Live carpet previews and an On the floor tab.",
+        "Your saves, exports and custom art stay safe when it updates."
+      ]
     },
     {
       "id": "edde.ems",
@@ -344,7 +536,19 @@
         "store/",
         "paper/"
       ],
-      "release_url": "https://github.com/meandgrok/ems-tech-bench/releases/tag/v0.1.0"
+      "release_url": "https://github.com/meandgrok/ems-tech-bench/releases/tag/v0.1.0",
+      "pitch": "A translation bench for Genesis, with your notes beside the text.",
+      "about": "emsGENESIS is a translation bench for Genesis. Read the Hebrew and Strong's references, and keep your notes beside the text.",
+      "highlights": [
+        "Genesis in Hebrew",
+        "Strong's references to read",
+        "Your notes stay beside the text"
+      ],
+      "whats_new_summary": "The first release of emsGENESIS for Rosewood OS.",
+      "whats_new": [
+        "The first release of emsGENESIS.",
+        "Your notes stay safe when it updates."
+      ]
     }
   ]
 }

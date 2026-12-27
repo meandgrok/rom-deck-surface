@@ -4602,6 +4602,18 @@
     setWz: function (id, z) { if (wins[id]) setWz(wins[id], z); },
     centered: function (id) { return !!wins[id] && isCentered(wins[id]); } };
 
+  // Rosewood Store v2 host bridge: keeps legacy capabilities (Load cart, Dev folder, Open, Uninstall).
+  window.RosewoodHost = {
+    openRom: function (id) { if (typeof openRom === "function") openRom(id); },
+    refreshTiles: function () {
+      if (typeof loadTiles !== "function") return Promise.resolve();
+      return loadTiles().then(function () { if (typeof paintDockList === "function") paintDockList(); }, function () {});
+    },
+    installFile: function () { return pickThen("rom", "Load a .rom cart", "/api/install").then(function () { return loadTiles(); }); },
+    linkFolder: function () { return pickThen("dev", "Point at a dev folder", "/api/link").then(function () { return loadTiles(); }); },
+    askUninstall: function (rom, desk) { askUninstall(rom, desk); }
+  };
+
   // ---------- Cartridge ROM Store ----------
   // Store shelf filter: "All" plus the 7 Start Menu shelves, same shelf resolver (bmShelf).
   var storeShelf = "All";
@@ -4636,6 +4648,7 @@
     });
   }
   function openStore(shelf) {
+    if (window.RosewoodStore && typeof window.RosewoodStore.open === "function") { window.RosewoodStore.open(shelf); return; }
     var dlg = $("#romStore");
     if (!dlg) return;
     storeShelf = (typeof shelf === "string" && STORE_TABS.indexOf(shelf) >= 0) ? shelf : "All";

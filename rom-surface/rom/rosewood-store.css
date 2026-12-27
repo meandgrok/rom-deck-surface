@@ -1,0 +1,501 @@
+/* Rosewood Store v2 - built from Voss rosewood-store-v2.html. Scoped to #romStore.
+   Role tokens (--dex-role-*) come from the active Mira DSC skin; Store-only colours below. */
+#romStore.rw-store {
+  padding: 0; border: 0; background: transparent; color: var(--ink, #F3F0E8);
+  width: min(1020px, calc(100vw - 32px)); height: min(700px, calc(100vh - 32px));
+  max-width: none; max-height: none; overflow: visible;
+  font-family: "DM Sans", "Inter", system-ui, sans-serif;
+}
+#romStore.rw-store::backdrop { background: rgba(4, 6, 10, 0.55); }
+#romStore.rw-store[open] { display: block; }
+#romStore, #romStore *, #romStore *::before, #romStore *::after { box-sizing: border-box; }
+#romStore button { font: inherit; cursor: pointer; color: inherit; background: none; border: 0; padding: 0; }
+#romStore {
+  --ink: #F3F0E8;
+  --ink-soft: #A3AAB8;
+  --mute: #7C8493;
+  --accent: #DFB460;
+  --accent-soft: rgba(223,180,96,0.13);
+  --accent-edge: rgba(223,180,96,0.36);
+  --card: #13161E;
+  --card-edge: rgba(255,255,255,0.075);
+  --well: #0A0C11;
+  --well-edge: rgba(255,255,255,0.08);
+  --win-edge: rgba(223,180,96,0.28);
+  --win-shadow: 0 30px 70px rgba(0,0,0,0.72), 0 0 0 1px rgba(255,255,255,0.04);
+  --hero-bg: linear-gradient(115deg, #171A23 0%, #13161E 55%, #1B1A1A 100%);
+  --hero-glow: radial-gradient(ellipse 46% 90% at 86% 50%, rgba(223,180,96,0.16), transparent 70%);
+  --stage: #080A0F;
+  --shot-shadow: 0 18px 40px rgba(0,0,0,0.55);
+  --ok: #7FC7A6;
+}
+:root[data-scheme="light"] #romStore {
+  --ink: #1B1916;
+  --ink-soft: #595248;
+  --mute: #857C6F;
+  --accent: #8A6624;
+  --accent-soft: rgba(158,120,48,0.13);
+  --accent-edge: rgba(158,120,48,0.38);
+  --card: #FFFDF8;
+  --card-edge: rgba(110,94,70,0.16);
+  --well: #F6F1E6;
+  --well-edge: rgba(110,94,70,0.16);
+  --win-edge: rgba(158,120,48,0.30);
+  --win-shadow: 0 26px 60px rgba(60,48,28,0.18), 0 0 0 1px rgba(110,94,70,0.10);
+  --hero-bg: linear-gradient(115deg, #FBF6EA 0%, #F7F0E1 55%, #F3EADA 100%);
+  --hero-glow: radial-gradient(ellipse 46% 90% at 86% 50%, rgba(158,120,48,0.16), transparent 70%);
+  --stage: #E9E3D6;
+  --shot-shadow: 0 16px 36px rgba(60,48,28,0.18);
+  --ok: #2F7D5B;
+}
+#romStore .rw-win { width: 100%; height: 100%; }
+
+#romStore .ic { width: 18px; height: 18px; display: block; flex: none;
+}
+#romStore .ic-16 { width: 16px; height: 16px;
+}
+#romStore .rw-win {
+    width: 1020px; height: 700px; flex: none;
+    border-radius: var(--dex-role-radius);
+    border: 1px solid var(--win-edge);
+    box-shadow: var(--win-shadow);
+    background: var(--dex-role-app);
+    color: var(--ink);
+    overflow: hidden;
+    position: relative;
+    display: flex; flex-direction: column;
+}
+#romStore .rw-win::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 2px; background: var(--dex-role-win-beam); z-index: 3;
+}
+#romStore .rw-win-bar {
+    height: 42px; flex: none;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 10px 0 12px;
+    background: var(--dex-role-bar);
+    color: var(--dex-role-bar-ink);
+    border-bottom: 1px solid var(--dex-role-bar-edge);
+}
+#romStore .rw-bar-l { display: flex; align-items: center; gap: 10px;
+}
+#romStore .rw-cart-btn {
+    width: 28px; height: 28px; border-radius: 7px; display: grid; place-items: center;
+    background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent-edge); color: var(--accent);
+}
+#romStore .rw-cart-btn .ic { width: 16px; height: 16px;
+}
+#romStore .rw-win-title { font-family: "Space Grotesk", sans-serif; font-weight: 600; font-size: 13.5px; letter-spacing: -0.01em;
+}
+#romStore .rw-win-ctrls { display: flex; gap: 2px; color: var(--ink-soft);
+}
+#romStore .rw-win-ctrls span { width: 30px; height: 28px; display: grid; place-items: center; border-radius: 7px;
+}
+#romStore .rw-win-ctrls svg { width: 12px; height: 12px;
+}
+#romStore .rw-body { flex: 1; display: grid; grid-template-columns: 224px 1fr; min-height: 0;
+}
+#romStore .rw-rail { background: var(--dex-role-panel); border-right: 1px solid var(--dex-role-edge-soft); display: flex; flex-direction: column; padding: 16px 12px 14px;
+}
+#romStore .rw-rail-search {
+    height: 34px; border-radius: var(--dex-role-radius-ctrl);
+    background: var(--dex-role-field); border: 1px solid var(--dex-role-field-edge);
+    display: flex; align-items: center; gap: 8px; padding: 0 11px;
+    color: var(--mute); font-size: 13px;
+}
+#romStore .rw-rail-search .ic { width: 15px; height: 15px;
+}
+#romStore .rail-label { font-family: "IBM Plex Mono", monospace; font-size: 10px; letter-spacing: 0.16em; color: var(--mute); padding: 22px 10px 8px;
+}
+#romStore .nav { display: flex; flex-direction: column; gap: 2px;
+}
+#romStore .nav-item {
+    height: 36px; border-radius: 8px; display: flex; align-items: center; gap: 11px; padding: 0 10px;
+    color: var(--ink-soft); font-size: 13.5px; font-weight: 500;
+}
+#romStore .nav-item .ic { color: var(--mute);
+}
+#romStore .nav-item.is-active { background: var(--dex-role-select); color: var(--ink);
+}
+#romStore .nav-item.is-active .ic { color: var(--accent);
+}
+#romStore .nav-item .count { margin-left: auto; font-family: "IBM Plex Mono", monospace; font-size: 11px; color: var(--mute);
+}
+#romStore .nav-item .badge {
+    margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px;
+    background: var(--dex-role-cta-bg); color: var(--dex-role-cta-ink);
+    box-shadow: inset 0 0 0 1px var(--dex-role-cta-border), var(--dex-role-cta-inset);
+    font-family: "IBM Plex Mono", monospace; font-size: 11px; font-weight: 500;
+    display: grid; place-items: center;
+}
+#romStore .rail-foot { margin-top: auto; border-top: 1px solid var(--dex-role-edge-soft); padding: 14px 10px 2px; display: flex; align-items: center; gap: 10px;
+}
+#romStore .rail-foot img { width: 26px; height: 26px; border-radius: 7px;
+}
+#romStore .rail-foot b { display: block; font-family: "Space Grotesk", sans-serif; font-weight: 600; font-size: 12.5px; color: var(--ink);
+}
+#romStore .rail-foot span { display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--ink-soft); margin-top: 1px;
+}
+#romStore .rail-foot .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); display: inline-block;
+}
+#romStore .rail-foot .dot.ok { background: var(--ok);
+}
+#romStore .rw-canvas { padding: 22px 34px 18px; min-width: 0; overflow: hidden; display: flex; flex-direction: column;
+}
+#romStore .view { display: none; flex-direction: column; flex: 1; min-height: 0;
+}
+#romStore .view > * { flex-shrink: 0;
+}
+#romStore .rw-win[data-view="discover"] .view-discover,
+#romStore .rw-win[data-view="product"] .view-product,
+#romStore .rw-win[data-view="updates"] .view-updates,
+#romStore .rw-win[data-view="installed"] .view-installed { display: flex;
+}
+#romStore .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px;
+}
+#romStore .eyebrow { font-family: "IBM Plex Mono", monospace; font-size: 10.5px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent);
+}
+#romStore h1.page-title { font-family: "Space Grotesk", sans-serif; font-weight: 600; font-size: 28px; letter-spacing: -0.025em; margin-top: 4px; line-height: 1.1;
+}
+#romStore .page-sub { margin-top: 6px; font-size: 13.5px; color: var(--ink-soft);
+}
+#romStore .pills { display: flex; gap: 6px; margin-top: 14px; flex-wrap: nowrap;
+}
+#romStore .pill {
+    height: 28px; padding: 0 12px; border-radius: 999px; display: inline-flex; align-items: center;
+    font-size: 12.5px; font-weight: 500; color: var(--ink-soft);
+    border: 1px solid var(--dex-role-edge-soft); white-space: nowrap;
+}
+#romStore .pill.is-active { background: var(--accent-soft); border-color: var(--accent-edge); color: var(--ink);
+}
+#romStore .btn { height: 32px; padding: 0 16px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; font-size: 13px; font-weight: 600; white-space: nowrap; flex: none; font-family: "DM Sans", sans-serif;
+}
+#romStore .btn-primary {
+    background: var(--dex-role-cta-bg); color: var(--dex-role-cta-ink);
+    border: 1px solid var(--dex-role-cta-border);
+    box-shadow: var(--dex-role-cta-inset);
+}
+#romStore .btn-primary:hover { background: var(--dex-role-cta-bg-hover);
+}
+#romStore .btn-open { background: var(--dex-role-btn); color: var(--dex-role-btn-ink); border: 1px solid var(--dex-role-btn-edge); font-weight: 500;
+}
+#romStore .btn-update { background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent-edge);
+}
+#romStore .btn-lg { height: 38px; padding: 0 22px; font-size: 14px; border-radius: 9px;
+}
+#romStore .btn-ghost { height: 32px; padding: 0 12px; border-radius: 8px; display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 500; color: var(--ink-soft); white-space: nowrap;
+}
+#romStore .icon-btn { width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; background: var(--dex-role-btn); border: 1px solid var(--dex-role-btn-edge); color: var(--ink-soft); flex: none;
+}
+#romStore .icon-btn.lg { width: 38px; height: 38px; border-radius: 9px;
+}
+#romStore .cart { border-radius: 12px; background: var(--well); border: 1px solid var(--well-edge); display: grid; place-items: center; flex: none;
+}
+#romStore .cart img { display: block; image-rendering: auto;
+}
+#romStore .hero {
+    margin-top: 14px; border-radius: 14px; border: 1px solid var(--card-edge);
+    background: var(--hero-glow), var(--hero-bg);
+    height: auto; display: grid; grid-template-columns: 1fr 350px; overflow: hidden; position: relative;
+}
+#romStore .hero-copy { padding: 26px 28px; display: flex; flex-direction: column; justify-content: center;
+}
+#romStore .hero-kicker { display: flex; align-items: center; gap: 10px;
+}
+#romStore .hero-kicker .cart { width: 34px; height: 34px; border-radius: 9px;
+}
+#romStore .hero-kicker .cart img { width: 24px; height: 24px;
+}
+#romStore .hero h2 { font-family: "Newsreader", serif; font-weight: 500; font-size: 34px; letter-spacing: -0.015em; line-height: 1.05; margin-top: 12px;
+}
+#romStore .hero p { font-family: "Newsreader", serif; font-style: italic; font-size: 17.5px; color: var(--ink-soft); margin-top: 6px;
+}
+#romStore .hero-actions { display: flex; align-items: center; gap: 14px; margin-top: 16px;
+}
+#romStore .hero-link { font-size: 13px; color: var(--ink-soft); font-weight: 500;
+}
+#romStore .hero-art { position: relative;
+}
+#romStore .hero-art img { position: absolute; border-radius: 10px; box-shadow: var(--shot-shadow); border: 1px solid var(--card-edge);
+}
+#romStore .hero-art .a1 { width: 222px; right: 30px; top: 50%; transform: translateY(-50%);
+}
+#romStore .hero-art .a2 { width: 112px; right: 214px; top: 50%; transform: translateY(-42%);
+}
+#romStore .sec-head { display: flex; align-items: baseline; justify-content: space-between; margin-top: 10px;
+}
+#romStore .sec-head h3 { font-family: "Space Grotesk", sans-serif; font-weight: 600; font-size: 15px; letter-spacing: -0.01em;
+}
+#romStore .sec-head span { font-size: 12.5px; color: var(--mute);
+}
+#romStore .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin-top: 4px;
+}
+#romStore .rom-card {
+    display: grid; grid-template-columns: 56px 1fr auto; align-items: center; gap: 14px;
+    padding: 5px 14px 5px 10px; border-radius: 12px;
+    background: var(--card); border: 1px solid var(--card-edge); min-width: 0;
+}
+#romStore .rom-card .cart { width: 52px; height: 52px;
+}
+#romStore .rom-card .cart img { width: 38px; height: 38px;
+}
+#romStore .rom-card .meta { min-width: 0;
+}
+#romStore .rom-name { display: flex; align-items: baseline; gap: 8px;
+}
+#romStore .rom-name b { font-family: "Space Grotesk", sans-serif; font-weight: 600; font-size: 14.5px; letter-spacing: -0.01em;
+}
+#romStore .rom-name span { font-size: 11.5px; color: var(--mute); white-space: nowrap;
+}
+#romStore .rom-pitch { font-size: 12.5px; line-height: 1.38; color: var(--ink-soft); margin-top: 3px;
+}
+#romStore .rom-card .btn { height: 30px; padding: 0 14px; min-width: 68px; font-size: 12.5px;
+}
+#romStore .crumb { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--mute);
+}
+#romStore .crumb .ic { width: 14px; height: 14px;
+}
+#romStore .crumb b { color: var(--ink-soft); font-weight: 500;
+}
+#romStore .prod-hero { display: grid; grid-template-columns: 88px 1fr auto; gap: 20px; align-items: center; margin-top: 16px;
+}
+#romStore .prod-hero .cart { width: 88px; height: 88px; border-radius: 18px;
+}
+#romStore .prod-hero .cart img { width: 62px; height: 62px;
+}
+#romStore .prod-hero h1 { font-family: "Space Grotesk", sans-serif; font-weight: 600; font-size: 32px; letter-spacing: -0.03em; line-height: 1;
+}
+#romStore .prod-hero .tag { font-family: "Newsreader", serif; font-style: italic; font-size: 17px; color: var(--ink-soft); margin-top: 6px;
+}
+#romStore .prod-meta { display: flex; align-items: center; gap: 8px; margin-top: 9px; font-size: 12px; color: var(--mute);
+}
+#romStore .prod-meta .sep { opacity: 0.6;
+}
+#romStore .prod-meta .mono { font-family: "IBM Plex Mono", monospace; font-size: 11.5px;
+}
+#romStore .prod-meta .state { color: var(--accent); font-weight: 500;
+}
+#romStore .prod-cta { display: flex; align-items: center; gap: 8px;
+}
+#romStore .gallery { display: grid; grid-template-columns: 150px 150px 1fr; gap: 14px; margin-top: 20px;
+}
+#romStore .shot { min-width: 0;
+}
+#romStore .shot .frame { height: 238px; border-radius: 11px; overflow: hidden; border: 1px solid var(--card-edge); background: var(--well); box-shadow: var(--shot-shadow); display: flex; justify-content: center;
+}
+#romStore .shot .frame img { height: 100%; width: 100%; object-fit: cover; object-position: top center; display: block;
+}
+#romStore .shot figcaption { margin-top: 8px; font-size: 12px; color: var(--ink-soft); text-align: center;
+}
+#romStore .prod-cols { display: grid; grid-template-columns: 1.15fr 1fr; gap: 28px; margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--dex-role-edge-soft);
+}
+#romStore .col-title { font-family: "Space Grotesk", sans-serif; font-weight: 600; font-size: 14.5px; display: flex; align-items: baseline; gap: 8px;
+}
+#romStore .col-title .mono { font-family: "IBM Plex Mono", monospace; font-weight: 400; font-size: 11px; color: var(--mute);
+}
+#romStore .about p { font-size: 13px; line-height: 1.55; color: var(--ink-soft); margin-top: 8px;
+}
+#romStore .hl { list-style: none; margin-top: 10px; display: flex; flex-direction: column; gap: 6px;
+}
+#romStore .hl li { display: flex; gap: 9px; font-size: 12.5px; color: var(--ink); align-items: flex-start; line-height: 1.4;
+}
+#romStore .hl li .ic { width: 14px; height: 14px; color: var(--accent); margin-top: 2px;
+}
+#romStore .notes { list-style: none; margin-top: 8px; display: flex; flex-direction: column; gap: 7px;
+}
+#romStore .notes li { position: relative; padding-left: 14px; font-size: 12.5px; line-height: 1.45; color: var(--ink-soft);
+}
+#romStore .notes li::before { content: ""; position: absolute; left: 0; top: 7px; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); opacity: 0.8;
+}
+#romStore .os-card {
+    margin-top: 20px; border-radius: 14px; border: 1px solid var(--accent-edge);
+    background: var(--hero-glow), var(--card);
+    padding: 20px 22px; display: grid; grid-template-columns: 64px 1fr auto; gap: 20px; align-items: center;
+}
+#romStore .os-emblem { width: 64px; height: 64px; border-radius: 16px; background: var(--well); border: 1px solid var(--well-edge); display: grid; place-items: center;
+}
+#romStore .os-emblem img { width: 46px; height: 46px; border-radius: 10px;
+}
+#romStore .os-card h2 { font-family: "Space Grotesk", sans-serif; font-weight: 600; font-size: 19px; letter-spacing: -0.015em; display: flex; align-items: baseline; gap: 10px;
+}
+#romStore .os-card h2 small { font-family: "DM Sans", sans-serif; font-weight: 400; font-size: 13px; color: var(--ink-soft); letter-spacing: 0;
+}
+#romStore .os-list { list-style: none; margin-top: 8px; display: flex; flex-direction: column; gap: 4px;
+}
+#romStore .os-list li { position: relative; padding-left: 14px; font-size: 12.5px; color: var(--ink-soft); line-height: 1.45;
+}
+#romStore .os-list li::before { content: ""; position: absolute; left: 0; top: 7px; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); opacity: 0.8;
+}
+#romStore .os-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
+}
+#romStore .os-actions small { font-size: 11.5px; color: var(--mute);
+}
+#romStore .upd-list { margin-top: 12px; border-radius: 12px; border: 1px solid var(--card-edge); background: var(--card);
+}
+#romStore .upd-row { display: grid; grid-template-columns: 48px 1fr auto; gap: 14px; align-items: center; padding: 13px 16px 13px 14px;
+}
+#romStore .upd-row + .upd-row { border-top: 1px solid var(--dex-role-edge-soft);
+}
+#romStore .upd-row .cart { width: 48px; height: 48px; border-radius: 11px;
+}
+#romStore .upd-row .cart img { width: 34px; height: 34px;
+}
+#romStore .upd-title { display: flex; align-items: baseline; gap: 10px;
+}
+#romStore .upd-title b { font-family: "Space Grotesk", sans-serif; font-weight: 600; font-size: 14.5px;
+}
+#romStore .ver { font-family: "IBM Plex Mono", monospace; font-size: 11px; color: var(--mute); display: inline-flex; align-items: center; gap: 5px;
+}
+#romStore .ver .to { color: var(--accent);
+}
+#romStore .upd-sum { font-size: 12.5px; color: var(--ink-soft); margin-top: 3px;
+}
+#romStore .upd-sum a { color: var(--accent); text-decoration: none; margin-left: 8px; font-weight: 500;
+}
+#romStore .upd-actions { display: flex; align-items: center; gap: 8px;
+}
+#romStore .current { margin-top: 18px;
+}
+#romStore .current-list { margin-top: 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px;
+}
+#romStore .cur { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 9px;
+}
+#romStore .cur img { width: 22px; height: 22px;
+}
+#romStore .cur b { font-family: "Space Grotesk", sans-serif; font-weight: 500; font-size: 13px;
+}
+#romStore .cur .ver { margin-left: auto;
+}
+#romStore .cur .ok { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--ink-soft); margin-left: 12px;
+}
+#romStore .cur .ok .ic { width: 13px; height: 13px; color: var(--ok);
+}
+#romStore .paused {
+    width: 1020px; border-radius: 14px; padding: 16px 20px;
+    display: grid; grid-template-columns: 40px 1fr auto; gap: 16px; align-items: center;
+    background: var(--card); border: 1px solid var(--card-edge); color: var(--ink);
+}
+#romStore .paused .pi { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent);
+}
+#romStore .paused b { font-family: "Space Grotesk", sans-serif; font-weight: 600; font-size: 14px;
+}
+#romStore .paused p { font-size: 12.5px; color: var(--ink-soft); margin-top: 3px; line-height: 1.45;
+}
+#romStore .paused .acts { display: flex; gap: 8px;
+}
+
+/* ===== Rosewood Store v2 — live behaviour additions ===== */
+#romStore .rw-win { position: relative; }
+#romStore .rw-win.is-max { position: fixed; inset: 10px; width: auto; height: auto; }
+#romStore .rw-win-ctrls button { width: 30px; height: 28px; display: grid; place-items: center; border-radius: 7px; color: var(--ink-soft); }
+#romStore .rw-win-ctrls button:hover { background: var(--dex-role-select); color: var(--ink); }
+#romStore .rw-win-ctrls svg { width: 12px; height: 12px; }
+#romStore .rw-cart-btn { cursor: pointer; border: 0; padding: 0; }
+#romStore .rw-cart-btn:hover, #romStore .rw-cart-btn[aria-expanded="true"] { box-shadow: inset 0 0 0 1px var(--accent); }
+#romStore .rw-rail-search { cursor: text; }
+#romStore .rw-rail-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--ink); font: 13px "DM Sans", sans-serif; padding: 0; }
+#romStore .rw-rail-search input::placeholder { color: var(--mute); }
+#romStore .rw-rail-search:focus-within { border-color: var(--accent-edge); }
+#romStore .nav-item { width: 100%; text-align: left; }
+#romStore .nav-item:hover { background: var(--dex-role-select); }
+#romStore .nav-item .badge[hidden], #romStore .nav-item .count[hidden] { display: none; }
+#romStore .pill { cursor: pointer; background: transparent; }
+#romStore .pill:hover { border-color: var(--accent-edge); color: var(--ink); }
+#romStore .btn { cursor: pointer; }
+#romStore .btn:disabled { opacity: 0.6; cursor: progress; }
+#romStore .btn-ghost:hover { color: var(--ink); }
+#romStore .hero-link { cursor: pointer; background: none; border: 0; }
+#romStore .hero-link:hover { color: var(--ink); }
+#romStore .hero { cursor: default; }
+#romStore .rom-card { cursor: pointer; text-align: left; }
+#romStore .rom-card:hover { border-color: var(--accent-edge); }
+#romStore .rom-card:focus-visible, #romStore button:focus-visible, #romStore .pill:focus-visible { outline: 2px solid var(--accent-edge); outline-offset: 2px; }
+#romStore .rw-canvas { overflow: hidden; }
+#romStore .view { overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; padding-right: 2px; }
+#romStore .view-product { overflow-y: auto; }
+#romStore .crumb button { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-soft); font-weight: 500; }
+#romStore .crumb button:hover { color: var(--ink); }
+#romStore .upd-sum button, #romStore .relnotes-toggle { color: var(--accent); background: none; border: 0; margin-left: 8px; font-weight: 500; font-size: 12.5px; padding: 0; }
+#romStore .relnotes { margin: 8px 0 2px; }
+#romStore .upd-row.is-open { align-items: start; }
+#romStore .cur { cursor: pointer; }
+#romStore .cur:hover { background: var(--dex-role-select); }
+#romStore .installed-list { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
+#romStore .inst-row { display: grid; grid-template-columns: 52px 1fr auto; align-items: center; gap: 14px; padding: 8px 14px 8px 10px; border-radius: 12px; background: var(--card); border: 1px solid var(--card-edge); cursor: pointer; }
+#romStore .inst-row:hover { border-color: var(--accent-edge); }
+#romStore .inst-row .cart { width: 52px; height: 52px; }
+#romStore .inst-row .cart img { width: 38px; height: 38px; }
+#romStore .inst-actions { display: flex; gap: 8px; align-items: center; }
+#romStore .empty { margin-top: 28px; padding: 28px; border-radius: 14px; border: 1px dashed var(--card-edge); color: var(--ink-soft); text-align: center; font-size: 13.5px; }
+
+/* menus */
+#romStore .rw-menu { position: absolute; z-index: 20; min-width: 220px; padding: 6px; border-radius: 10px; background: var(--dex-role-menu, #161A24); border: 1px solid var(--dex-role-menu-edge, var(--card-edge)); box-shadow: 0 18px 40px rgba(0,0,0,0.45); display: flex; flex-direction: column; gap: 1px; }
+#romStore .rw-menu[hidden] { display: none; }
+#romStore .rw-menu button { display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 10px; border-radius: 7px; font-size: 13px; color: var(--ink); text-align: left; width: 100%; }
+#romStore .rw-menu button:hover, #romStore .rw-menu button:focus-visible { background: var(--dex-role-select); outline: none; }
+#romStore .rw-menu button .ic { width: 16px; height: 16px; color: var(--ink-soft); }
+#romStore .rw-menu button.is-danger { color: var(--ink); }
+#romStore .rw-menu .sep { height: 1px; margin: 4px 6px; background: var(--dex-role-edge-soft); }
+
+/* paused state, inline in the Rosewood OS card */
+#romStore .os-card.is-paused { grid-template-columns: 64px 1fr; align-items: start; }
+#romStore .paused-inline { grid-column: 1 / -1; margin-top: 4px; border-radius: 12px; padding: 12px 14px; display: grid; grid-template-columns: 40px 1fr auto; gap: 14px; align-items: center; background: var(--well); border: 1px solid var(--card-edge); }
+#romStore .paused-inline .pi { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); }
+#romStore .paused-inline b { font-family: "Space Grotesk", sans-serif; font-weight: 600; font-size: 14px; }
+#romStore .paused-inline p { font-size: 12.5px; color: var(--ink-soft); margin-top: 3px; line-height: 1.45; }
+#romStore .paused-inline .acts { display: flex; gap: 8px; }
+#romStore .os-card.is-quiet { border-color: var(--card-edge); background: var(--card); }
+
+/* graceful preview when a ROM has no screenshots */
+#romStore .preview-card { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 18px; text-align: center; background: var(--hero-glow), var(--hero-bg); }
+#romStore .preview-card img { width: 64px; height: 64px; }
+#romStore .preview-card b { font-family: "Space Grotesk", sans-serif; font-weight: 600; font-size: 16px; color: var(--ink); }
+#romStore .preview-card span { font-family: "Newsreader", serif; font-style: italic; font-size: 13.5px; color: var(--ink-soft); line-height: 1.4; }
+#romStore .gallery.is-preview { grid-template-columns: 1fr; }
+#romStore .gallery.is-preview .frame { height: 200px; }
+#romStore .hero-art .preview-card { position: absolute; right: 28px; top: 50%; transform: translateY(-50%); width: 250px; height: 150px; border-radius: 10px; border: 1px solid var(--card-edge); box-shadow: var(--shot-shadow); }
+#romStore .hero-art .preview-card img { width: 48px; height: 48px; }
+
+/* store toast + small modal */
+#romStore .rw-store-toast { position: absolute; top: 54px; right: 18px; z-index: 30; max-width: 360px; padding: 10px 14px; border-radius: 10px; background: var(--dex-role-menu, #161A24); color: var(--ink); border: 1px solid var(--accent-edge); box-shadow: 0 14px 34px rgba(0,0,0,0.4); font-size: 13px; }
+#romStore .rw-store-toast[hidden] { display: none; }
+#romStore .rw-store-toast.is-error { border-color: rgba(214, 120, 100, 0.6); }
+#romStore .rw-modal-back { position: absolute; inset: 0; z-index: 40; background: rgba(4,6,10,0.45); display: grid; place-items: center; border-radius: var(--dex-role-radius); }
+#romStore .rw-modal-back[hidden] { display: none; }
+#romStore .rw-modal { width: 420px; max-width: calc(100% - 40px); padding: 20px 22px; border-radius: 12px; background: var(--dex-role-menu, #161A24); border: 1px solid var(--accent-edge); color: var(--ink); box-shadow: 0 24px 60px rgba(0,0,0,0.5); }
+#romStore .rw-modal h3 { font-family: "Space Grotesk", sans-serif; font-size: 16px; font-weight: 600; }
+#romStore .rw-modal p { margin-top: 8px; font-size: 13px; line-height: 1.5; color: var(--ink-soft); }
+#romStore .rw-modal .acts { display: flex; justify-content: flex-end; margin-top: 16px; }
+#romStore .checked-note { font-size: 12px; color: var(--mute); margin-right: 4px; }
+#romStore .progress-line { font-size: 12.5px; color: var(--ink-soft); }
+
+/* ===== Isolation from the shared Option 1 chrome classes (.rw-*) and CTA fallbacks ===== */
+#romStore {
+  --rw-cta-bg: var(--dex-role-cta-bg, linear-gradient(180deg, rgba(201, 165, 102, 0.34) 0%, rgba(164, 130, 74, 0.22) 100%));
+  --rw-cta-bg-hover: var(--dex-role-cta-bg-hover, linear-gradient(180deg, rgba(201, 165, 102, 0.44) 0%, rgba(164, 130, 74, 0.30) 100%));
+  --rw-cta-border: var(--dex-role-cta-border, rgba(220, 184, 118, 0.56));
+  --rw-cta-ink: var(--dex-role-cta-ink, #F5E6C8);
+  --rw-cta-inset: var(--dex-role-cta-inset, inset 0 1px 0 rgba(255, 236, 196, 0.18));
+}
+:root[data-scheme="light"] #romStore {
+  --rw-cta-bg: var(--dex-role-cta-bg, linear-gradient(180deg, #7C6238 0%, #6F5732 100%));
+  --rw-cta-bg-hover: var(--dex-role-cta-bg-hover, linear-gradient(180deg, #735A34 0%, #664E2C 100%));
+  --rw-cta-border: var(--dex-role-cta-border, rgba(74, 56, 28, 0.55));
+  --rw-cta-ink: var(--dex-role-cta-ink, #FAF6EE);
+  --rw-cta-inset: var(--dex-role-cta-inset, inset 0 1px 0 rgba(255, 244, 220, 0.24));
+}
+#romStore .btn-primary { background: var(--rw-cta-bg); color: var(--rw-cta-ink); border: 1px solid var(--rw-cta-border); box-shadow: var(--rw-cta-inset); }
+#romStore .btn-primary:hover { background: var(--rw-cta-bg-hover); }
+#romStore .nav-item .badge { background: var(--rw-cta-bg); color: var(--rw-cta-ink); box-shadow: inset 0 0 0 1px var(--rw-cta-border), var(--rw-cta-inset); }
+#romStore .rw-rail-search { flex: 0 0 34px; height: 34px; }
+#romStore .rw-win-bar { height: 42px; min-height: 42px; }
+#romStore .rw-cart-btn { width: 28px; height: 28px; border: 0; background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent-edge); color: var(--accent); }
+#romStore .rw-cart-btn:hover, #romStore .rw-cart-btn[aria-expanded="true"] { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+#romStore .rw-cart-btn svg { width: 16px; height: 16px; }
+#romStore .rw-body { grid-template-columns: 224px minmax(0, 1fr); }
+#romStore .rw-canvas { padding: 22px 34px 18px; overflow: hidden; }
+#romStore .rw-win-ctrls button svg { width: 12px; height: 12px; }
+
+/* Reset UA margins inside the Store (Voss proof resets * margin/padding). */
+#romStore h1, #romStore h2, #romStore h3, #romStore p, #romStore ul, #romStore ol, #romStore li, #romStore figure, #romStore dl, #romStore dd { margin: 0; padding: 0; }
+#romStore ul, #romStore ol { list-style: none; }
+#romStore .shot .frame .preview-card img { width: 64px; height: 64px; object-fit: contain; }
+#romStore .hero-art .preview-card img { width: 48px; height: 48px; object-fit: contain; }

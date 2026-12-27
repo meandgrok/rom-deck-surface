@@ -10,9 +10,9 @@
   --srf-desk-grid-major: rgba(148, 128, 96, 0.16);
   --srf-beam: linear-gradient(90deg, rgba(35,124,130,0) 0%, rgba(35,124,130,0.55) 22%, #B5843A 50%, #C79649 78%, rgba(199,150,73,0) 100%);
   --srf-dock-hairline: linear-gradient(90deg, rgba(35,124,130,0.14) 0%, rgba(35,124,130,0.42) 28%, rgba(181,132,58,0.72) 50%, rgba(35,124,130,0.38) 72%, rgba(35,124,130,0.14) 100%);
-  --srf-btn-primary-bg: linear-gradient(180deg, #C79649 0%, #A6762E 100%);
-  --srf-btn-primary-edge: #926624;
-  --srf-btn-primary-ink: #FFFDF8;
+  --srf-btn-primary-bg: var(--dex-role-cta-bg);
+  --srf-btn-primary-edge: var(--dex-role-cta-border);
+  --srf-btn-primary-ink: var(--dex-role-cta-ink);
   --srf-m-bg: rgba(251, 249, 245, 0.97);
   --srf-m-edge: #C4B497;
   --srf-m-radius: 10px;
@@ -246,6 +246,7 @@
   background: var(--srf-btn-primary-bg);
   border: 1px solid var(--srf-btn-primary-edge);
   color: var(--srf-btn-primary-ink);
+  box-shadow: var(--dex-role-cta-inset);
   font-weight: 600;
 }
 .srf-ghost {

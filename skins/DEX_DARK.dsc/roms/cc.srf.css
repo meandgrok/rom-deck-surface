@@ -10,9 +10,9 @@
   --srf-desk-grid-major: rgba(200, 165, 108, 0.095);
   --srf-beam: linear-gradient(90deg, rgba(66,178,184,0) 0%, rgba(66,178,184,0.85) 20%, #E5C17B 50%, #F0B254 78%, rgba(240,178,84,0) 100%);
   --srf-dock-hairline: linear-gradient(90deg, rgba(66,178,184,0.14) 0%, rgba(66,178,184,0.46) 28%, rgba(232,185,108,0.74) 50%, rgba(66,178,184,0.42) 72%, rgba(66,178,184,0.14) 100%);
-  --srf-btn-primary-bg: linear-gradient(180deg, #E4C17D 0%, #C49448 100%);
-  --srf-btn-primary-edge: rgba(250, 230, 184, 0.50);
-  --srf-btn-primary-ink: #110E09;
+  --srf-btn-primary-bg: var(--dex-role-cta-bg);
+  --srf-btn-primary-edge: var(--dex-role-cta-border);
+  --srf-btn-primary-ink: var(--dex-role-cta-ink);
   --srf-m-bg: rgba(15, 19, 27, 0.96);
   --srf-m-edge: rgba(223, 185, 119, 0.42);
   --srf-m-radius: 10px;
@@ -249,6 +249,7 @@
   background: var(--srf-btn-primary-bg);
   border: 1px solid var(--srf-btn-primary-edge);
   color: var(--srf-btn-primary-ink);
+  box-shadow: var(--dex-role-cta-inset);
   font-weight: 600;
 }
 .srf-ghost {
