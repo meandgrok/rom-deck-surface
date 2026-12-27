@@ -145,6 +145,19 @@
   --dex-role-cta-border: rgba(220, 184, 118, 0.56);
   --dex-role-cta-ink: #F5E6C8;
   --dex-role-cta-inset: inset 0 1px 0 rgba(255, 236, 196, 0.18);
+
+  /* Rosewood OS toasts, tooltips and Mira Terminal */
+  --dex-role-toast: #161A24;
+  --dex-role-toast-ink: #EFECE4;
+  --dex-role-toast-edge: rgba(223, 185, 119, 0.34);
+  --dex-role-toast-shadow: 0 16px 40px rgba(0, 0, 0, 0.6);
+  --dex-role-tip: #161A24;
+  --dex-role-tip-ink: #EFECE4;
+  --dex-role-tip-edge: rgba(223, 185, 119, 0.34);
+  --dex-role-term: #0B0D13;
+  --dex-role-term-ink: #EFECE4;
+  --dex-role-term-accent: #E4C17D;
+
   --dex-role-btn: #161922;
   --dex-role-btn-ink: #EFECE4;
   --dex-role-btn-edge: rgba(255, 255, 255, 0.11);

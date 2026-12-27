@@ -34,7 +34,12 @@
     var o = body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
     return fetch(path, o).then(function (r) { return r.json().catch(function () { return { ok: false, error: "bad reply" }; }); });
   }
-  function say(msg) { if (whisper) whisper.textContent = msg || ""; }
+  function say(msg) {
+    if (window.RosewoodToast) { window.RosewoodToast.status(msg || ""); return; }
+    if (whisper) whisper.textContent = msg || "";
+  }
+  function logAct(msg, source) { if (window.RosewoodLog) window.RosewoodLog.add(msg, { source: source || "Rosewood OS" }); }
+  function winName(w) { return (w && (w.displayTitle || (w.spec && (w.spec.title || w.spec.id)))) || "ROM"; }
 
   // ---------- view ----------
   function paint() {
@@ -98,7 +103,7 @@
     var on = isFull();
     fsBtn.classList.toggle("is-on", on);
     fsBtn.setAttribute("aria-pressed", on ? "true" : "false");
-    fsBtn.title = on ? "Exit full screen (F11)" : "Enter full screen (F11)";
+    fsBtn.dataset.tip = on ? "Exit full screen (F11)" : "Enter full screen (F11)";
   }
   if (fsBtn) fsBtn.addEventListener("click", function () {
     if (isFull()) leaveFullscreen();
@@ -757,7 +762,7 @@
       if (state) btn.setAttribute("data-state", state);
       else btn.removeAttribute("data-state");
       if (!state || state === "failed") btn.removeAttribute("data-quiet");
-      btn.title = msg || (state === "restarting" ? "Restarting this rom\u2026"
+      btn.dataset.tip = msg || (state === "restarting" ? "Restarting this rom\u2026"
         : state === "back" ? "This rom is back"
         : state === "failed" ? (msg || "Restart failed")
         : "Restart this rom");
@@ -797,6 +802,7 @@
     var rid = romOwnerId(w);
     if (!rid || !w || w._restarting) return;
     w._restarting = true;
+    logAct("Restarted " + winName(w), winName(w));
     // a restart from the header on a healthy rom keeps the footer button hidden (the shade shows progress);
     // only a rom that was already failed keeps the big footer one on screen while it comes back
     var fb = w.el && $(".srf-win-restart", w.el);
@@ -1100,41 +1106,42 @@
     // Restart sits on this frame so it still works when the iframe is dead
     var barHtml = spec.bare ? '' :
       '<header class="rw-win-bar" data-rw-win-bar="1">' +
-        '<button type="button" class="rw-cart-btn" aria-haspopup="menu" aria-expanded="false" title="ROM menu"></button>' +
+        '<button type="button" class="rw-cart-btn" aria-haspopup="menu" aria-expanded="false" data-tip="ROM menu"></button>' +
         '<span class="rw-win-title"></span>' +
         '<span class="rw-win-drag"></span>' +
         '<div class="rw-win-ctrls">' +
-          '<button type="button" class="rw-win-ctrl" data-act="min" aria-label="Minimize" title="Minimize">' +
+          '<button type="button" class="rw-win-ctrl" data-act="min" aria-label="Minimize" data-tip="Minimize">' +
             '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><line x1="2" y1="6.5" x2="10" y2="6.5"/></svg>' +
           '</button>' +
-          '<button type="button" class="rw-win-ctrl" data-act="max" aria-label="Maximize" title="Maximize">' +
+          '<button type="button" class="rw-win-ctrl" data-act="max" aria-label="Maximize" data-tip="Maximize">' +
             '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2.2" y="2.2" width="7.6" height="7.6" rx="1"/></svg>' +
           '</button>' +
-          '<button type="button" class="rw-win-ctrl" data-act="close" aria-label="Close" title="Close">' +
+          '<button type="button" class="rw-win-ctrl" data-act="close" aria-label="Close" data-tip="Close">' +
             '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><line x1="2.5" y1="2.5" x2="9.5" y2="9.5"/><line x1="9.5" y1="2.5" x2="2.5" y2="9.5"/></svg>' +
           '</button>' +
         '</div>' +
       '</header>';
     el.innerHTML =
       barHtml +
-      '<iframe title="" allow="clipboard-read; clipboard-write; fullscreen"></iframe>' +
+      '<iframe aria-label="" allow="clipboard-read; clipboard-write; fullscreen"></iframe>' +
       '<div class="srf-win-veil" aria-hidden="true"></div>' +
-      '<div class="srf-win-wake" title="Wake this background"></div>' +
+      '<div class="srf-win-wake" data-tip="Wake this background"></div>' +
       '<div class="srf-win-shade"><div class="srf-boot" role="status" aria-live="polite">' +
         '<div class="srf-boot-art"></div><div class="srf-boot-title"></div>' +
         '<div class="srf-boot-status">Starting\u2026</div>' +
         '<div class="srf-boot-bar" aria-hidden="true"><i></i></div>' +
         '<button type="button" class="srf-boot-retry">Retry</button>' +
-      '</div></div><div class="srf-win-grip" title="resize"></div>' +
+      '</div></div><div class="srf-win-grip" data-tip="resize"></div>' +
       '<div class="srf-win-zoom" aria-hidden="true"><span class="srf-win-zoom-pct"></span></div>' +
-      '<button type="button" class="srf-win-restart" title="Restart this rom">Restart</button>';
+      '<button type="button" class="srf-win-restart" data-tip="Restart this rom">Restart</button>';
     w.el = el; w.frame = $("iframe", el); w.shade = $(".srf-win-shade", el);
     if (id === FIND_WIN) dressFindWindow(w, el);
     var dispTitle = spec.child
       ? (spec.title || (tileById[spec.parent] ? bmDisplayName(tileById[spec.parent]) : "") || id)
       : (bmDisplayName(tileById[id] || { id: id, name: spec.title, chip_code: spec.chip }) || spec.title || id);
     w.displayTitle = dispTitle;
-    w.frame.title = dispTitle;
+    w.frame.setAttribute("aria-label", dispTitle);
+    if (!seekMute) logAct("Opened " + dispTitle, dispTitle);
     paintBoot(w);
     wireRwWinBar(w, el);
     var bootRetry = $(".srf-boot-retry", el);
@@ -1269,6 +1276,7 @@
   }
   function closeWin(w) {
     var id = w.spec.id;
+    logAct("Closed " + winName(w), winName(w));
     w.el.remove(); delete wins[id]; delete sel[id]; untray(id);
     if (cabActive) delete cabActive[id];
     if (id === CAB_POP) { cab.pop = false; paintCab(); cabReplay(); }
@@ -1522,6 +1530,9 @@
     Object.keys(wins).forEach(function (k) { if (wins[k].frame && wins[k].frame.contentWindow === e.source) w = wins[k]; });
     if (!w || e.origin !== originOf(w.frame.src)) return; // only our own seated frames
     if (d.t === "mindset-ready") { w._ready = true; if (w._veil) w._veil.onReady(); }
+    else if (d.t === "toast") { if (window.RosewoodToast) window.RosewoodToast.show(String(d.message || ""), { kind: String(d.kind || "info"), source: winName(w) }); }
+    else if (d.t === "log") { if (window.RosewoodLog) window.RosewoodLog.add(String(d.message || ""), { kind: String(d.kind || "info"), source: winName(w) }); }
+    else if (d.t === "terminal") { if (window.RosewoodTerminal) window.RosewoodTerminal.toggle(); }
     else if (d.t === "dsc:ready") { tellSkin(w); }
     else if (d.t === "focus") { hideCtx(); if (d.mod) setSel(w, !sel[w.spec.id]); wakeWin(w); front(w); }
     else if (d.t === "title-ctx") { var tp = framePoint(w, d) || { x: 40, y: 40 }; showWinMenu(w, tp.x, tp.y); }
@@ -1866,20 +1877,21 @@
     if (!el) return;
     var botBtn = $(".srf-grok-bot", el);
     if (botBtn) {
-      botBtn.disabled = !sysConfig.grok;
+      botBtn.disabled = !sysConfig.grok; botBtn.hidden = !sysConfig.grok;
       var sm = $("small", botBtn);
       if (sm) sm.textContent = sysConfig.grok ? "Raise or start the Grok Bot desktop app." : "Available on Linux desktops with wmctrl.";
     }
     var xoiBtn = $(".srf-grok-xoi", el);
     if (xoiBtn) {
       var hasXoi = !!tileById[GROK_ID];
-      xoiBtn.disabled = !hasXoi;
+      xoiBtn.disabled = !hasXoi; xoiBtn.hidden = !hasXoi;
       var xsm = $("small", xoiBtn);
       if (xsm) xsm.textContent = hasXoi ? "Open or focus the seated GrokXOI cartridge." : "Install GrokXOI from the deck to launch here.";
     }
   }
   function openGrokWin() {
     var existing = wins[GROK_WIN_ID];
+    if (existing && !existing.el.hidden) { closeWin(existing); return; }
     if (existing) {
       existing.el.hidden = false;
       updateGrokCards(existing.el);
@@ -1911,9 +1923,9 @@
         '<span class="srf-grok-chip">GROK</span>' +
         '<span class="srf-grok-title">Grok</span>' +
         '<div class="srf-grok-ctrls">' +
-          '<button type="button" class="srf-grok-ctrl is-min" title="Minimize" aria-label="Minimize">\u2014</button>' +
-          '<button type="button" class="srf-grok-ctrl is-max" title="Maximize" aria-label="Maximize">\u25a1</button>' +
-          '<button type="button" class="srf-grok-ctrl is-close" title="Close" aria-label="Close">\u00d7</button>' +
+          '<button type="button" class="srf-grok-ctrl is-min" data-tip="Minimize" aria-label="Minimize">\u2014</button>' +
+          '<button type="button" class="srf-grok-ctrl is-max" data-tip="Maximize" aria-label="Maximize">\u25a1</button>' +
+          '<button type="button" class="srf-grok-ctrl is-close" data-tip="Close" aria-label="Close">\u00d7</button>' +
         '</div>' +
       '</header>' +
       '<div class="srf-grok-body">' +
@@ -1929,10 +1941,11 @@
         '</div>' +
         '<div class="srf-grok-status" aria-live="polite"></div>' +
       '</div>' +
-      '<div class="srf-win-grip" title="resize"></div>';
+      '<div class="srf-win-grip" data-tip="resize"></div>';
     w.el = el;
     world.appendChild(el);
     wins[GROK_WIN_ID] = w;
+    logAct("Opened Grok", "Grok");
     updateGrokCards(el);
     place(w);
     front(w);
@@ -2011,7 +2024,7 @@
     var bar = document.createElement("header");
     bar.className = "srf-find-bar";
     bar.innerHTML = '<span class="srf-find-title">fileFIND</span>' +
-      '<button type="button" class="srf-find-close" title="Close fileFIND" aria-label="Close fileFIND">\u00d7</button>';
+      '<button type="button" class="srf-find-close" data-tip="Close fileFIND" aria-label="Close fileFIND">\u00d7</button>';
     el.insertBefore(bar, el.firstChild);
     // the header drags the window on pointerdown; keep the close button's own press from starting a drag
     bar.querySelector(".srf-find-close").addEventListener("pointerdown", function (e) { e.stopPropagation(); });
@@ -2373,7 +2386,7 @@
         var h = document.createElement("button"); h.type = "button"; h.className = "srf-ptab-head";
         h.innerHTML = '<span class="srf-ptab-arrow"></span><span class="srf-ptab-name"></span><span class="srf-ptab-n"></span>';
         $(".srf-ptab-name", h).textContent = G.title || "Group";
-        h.title = "group \u00b7 click to " + (folds[g] ? "open" : "fold");
+        h.dataset.tip = "group \u00b7 click to " + (folds[g] ? "open" : "fold");
         tab.appendChild(h);
         var body = document.createElement("div"); body.className = "srf-ptab-body"; tab.appendChild(body);
         tab.classList.toggle("is-fold", !!folds[g]);
@@ -2391,7 +2404,7 @@
       if (pillIco) {
         var codeEl = $(".srf-pill-code", b);
         codeEl.classList.add("has-ico");
-        codeEl.title = shortCode(pillT);
+        codeEl.dataset.tip = shortCode(pillT);
         pillIco.onerror = function () { pillIco.remove(); codeEl.classList.remove("has-ico"); codeEl.textContent = shortCode(pillT); };
         codeEl.appendChild(pillIco);
       } else $(".srf-pill-code", b).textContent = shortCode(pillT);
@@ -2400,7 +2413,7 @@
       if (ext[id]) b.classList.add("is-open");
       if (w && !w.el.hidden && w.el.classList.contains("is-front")) { b.classList.add("is-focus"); b.setAttribute("aria-current", "true"); }
       if (pins.indexOf(id) >= 0) b.classList.add("is-pinned");
-      b.title = (w && w.spec.child) ? "minimized \u00b7 click to bring it back \u00b7 Shift+click to bring it here"
+      b.dataset.tip = (w && w.spec.child) ? "minimized \u00b7 click to bring it back \u00b7 Shift+click to bring it here"
         : (pins.indexOf(id) >= 0 ? "pinned" : "not pinned") + " \u00b7 click to go there \u00b7 Shift+click to bring it here \u00b7 right-click for pin or bring here";
       var T = into[id];
       if (T) { T.body.appendChild(b); T.n++; if (b.classList.contains("is-open") || b.classList.contains("is-min")) T.tab.classList.add("is-live"); }
@@ -2567,8 +2580,7 @@
   if (searchToggle) {
     searchToggle.addEventListener("click", function () {
       var open = searchWrap && searchWrap.classList.contains("is-open");
-      if (open && !search.value.trim()) { setSearchOpen(false); }
-      else if (open) { search.focus(); }
+      if (open) { if (search.value) { search.value = ""; drawDock(); } setSearchOpen(false); }
       else { setSearchOpen(true); }
     });
   }
@@ -2811,7 +2823,7 @@
     else if (t.icon) { var im = document.createElement("img"); im.alt = ""; im.src = t.icon; im.onerror = function () { ico.textContent = bmMono(disp); }; ico.appendChild(im); }
     else ico.textContent = bmMono(disp);
     b.querySelector(".bm-name").textContent = disp;
-    b.title = disp + (t.chip_code ? " \u00b7 " + t.chip_code : "") + " \u00b7 " + shelf;
+    b.dataset.tip = disp + (t.chip_code ? " \u00b7 " + t.chip_code : "") + " \u00b7 " + shelf;
     b.setAttribute("data-rom", t.id || "");
     bmCartArt(b, t);
     b.addEventListener("click", function () { go(t); });
@@ -2830,7 +2842,7 @@
     else rico.textContent = bmMono(disp);
     b.querySelector(".bm-name").textContent = disp;
     bmPaintChip(b, t);
-    b.title = disp + (t.chip_code ? " \u00b7 " + t.chip_code : "") + " \u00b7 " + shelf;
+    b.dataset.tip = disp + (t.chip_code ? " \u00b7 " + t.chip_code : "") + " \u00b7 " + shelf;
     b.setAttribute("data-rom", t.id || "");
     bmCartArt(b, t);
     b.addEventListener("click", function () { go(t); });
@@ -2908,7 +2920,7 @@
     var act = b.getAttribute("data-act");
     if (act === "settings") { paintSettings(); $("#settings").showModal(); return; }
     if (act === "skins") { paintSkins(); $("#skins").showModal(); return; }
-    if (act === "store") { openStore(); return; }
+    if (act === "store") { toggleStore(); return; }
     if (act === "about") { if (window.SRF_PROFILES && window.SRF_PROFILES.openAbout) window.SRF_PROFILES.openAbout(); return; }
     if (act === "deskstyle") { if (window.SRF_PROFILES && window.SRF_PROFILES.openStyling) window.SRF_PROFILES.openStyling(); return; }
     if (act === "reload") { location.reload(); return; }
@@ -3043,12 +3055,20 @@
   // CAB_HEADER 20261213: the dock's one title bar shows the name of the open file; CAB says it (desk: "cc.cab").
   window.addEventListener("message", function (e) {
     var d = e.data;
+    if (!d || d.desk !== "cc.srf" || !cabFrame || e.source !== cabFrame.contentWindow) return;
+    if (e.origin !== originOf(cabFrame.src || cab.url)) return;
+    if (d.t === "toast" && window.RosewoodToast) window.RosewoodToast.show(String(d.message || ""), { kind: String(d.kind || "info"), source: "sideCAB" });
+    else if (d.t === "log" && window.RosewoodLog) window.RosewoodLog.add(String(d.message || ""), { kind: String(d.kind || "info"), source: "sideCAB" });
+    else if (d.t === "terminal" && window.RosewoodTerminal) window.RosewoodTerminal.toggle();
+  });
+  window.addEventListener("message", function (e) {
+    var d = e.data;
     if (!d || d.desk !== "cc.cab" || d.t !== "title" || !cabFrame || e.source !== cabFrame.contentWindow) return;
     if (e.origin !== originOf(cabFrame.src || cab.url)) return;
     var t = $("#cabTitle");
     if (!t) return;
     t.textContent = d.title ? String(d.title) : "nothing open";
-    t.title = String(d.tip || "");
+    t.dataset.tip = String(d.tip || "");
     t.classList.toggle("is-empty", !d.title);
   });
   // CAB_FOLLOW 20261120: remember each window's last file and send it to CAB when that window is front.
@@ -3227,7 +3247,7 @@
     skinToggle.setAttribute("data-skin", code);
     skinToggle.setAttribute("data-scheme", light ? "light" : "dark");
     skinToggle.setAttribute("aria-pressed", light ? "true" : "false");
-    skinToggle.title = name + " (" + (light ? "Light" : "Dark") + ") · switch to " + (light ? "Orbital Obsidian" : "Solar Alabaster");
+    skinToggle.dataset.tip = name + " (" + (light ? "Light" : "Dark") + ") · switch to " + (light ? "Orbital Obsidian" : "Solar Alabaster");
   }
   document.addEventListener("dsc:change", syncSkinToggle);
   syncSkinToggle();
@@ -3329,7 +3349,7 @@
       go.type = "button";
       go.className = "srf-pin-go";
       go.textContent = String(i + 1);
-      go.title = "Back to this view · " + Math.round(p.z * 100) + "%";
+      go.dataset.tip = "Back to this view · " + Math.round(p.z * 100) + "%";
       go.addEventListener("click", function () {
         if (taken) return;
         view.x = p.x; view.y = p.y; view.z = p.z;
@@ -3339,7 +3359,7 @@
       drop.type = "button";
       drop.className = "srf-pin-x";
       drop.textContent = "\u00d7";
-      drop.title = "Drop this pin";
+      drop.dataset.tip = "Drop this pin";
       drop.setAttribute("aria-label", "Drop pin " + (i + 1));
       drop.addEventListener("click", function () {
         camPins.splice(i, 1);
@@ -3545,11 +3565,11 @@
     var el = document.createElement("div");
     el.className = "srf-grp";
     el.innerHTML = '<div class="srf-grp-bar"><span class="srf-grp-title" spellcheck="false"></span><span class="srf-grp-tools">' +
-      '<button type="button" data-g="out" title="shrink the group (ctrl+wheel)">\u2212</button><span class="srf-grp-pct"></span>' +
-      '<button type="button" data-g="in" title="grow the group (ctrl+wheel)">+</button>' +
-      '<button type="button" data-g="fold" title="collapse / expand"></button>' +
-      '<button type="button" data-g="ungroup" title="ungroup (the roms stay)">\u00d7</button></span></div>' +
-      '<div class="srf-grp-grip" title="resize = scale the whole group"></div>';
+      '<button type="button" data-g="out" data-tip="shrink the group (ctrl+wheel)">\u2212</button><span class="srf-grp-pct"></span>' +
+      '<button type="button" data-g="in" data-tip="grow the group (ctrl+wheel)">+</button>' +
+      '<button type="button" data-g="fold" data-tip="collapse / expand"></button>' +
+      '<button type="button" data-g="ungroup" data-tip="ungroup (the roms stay)">\u00d7</button></span></div>' +
+      '<div class="srf-grp-grip" data-tip="resize = scale the whole group"></div>';
     world.appendChild(el);
     var bar = $(".srf-grp-bar", el), title = $(".srf-grp-title", el);
     bar.addEventListener("pointerdown", function (e) {
@@ -3741,7 +3761,8 @@
     hideCtx();
     ctx = document.createElement("div"); ctx.className = "srf-ctx"; ctx.setAttribute("role", "menu");
     items.forEach(function (it) {
-      if (it === "-") { ctx.appendChild(document.createElement("hr")); return; }
+      if (it === "-") { if (ctx.lastChild && ctx.lastChild.tagName !== "HR") ctx.appendChild(document.createElement("hr")); return; }
+      if (it.off) return;
       var b = document.createElement("button"); b.type = "button"; b.textContent = it.label; b.setAttribute("role", "menuitem");
       if (it.off) b.disabled = true;
       else b.addEventListener("click", function () { hideCtx(); it.fn(); });
@@ -3907,6 +3928,8 @@
       else localStorage.setItem(romSkinKey(w), code);
     } catch (e) {}
     tellSkin(w);
+    var sk = code && code !== "system" ? skinByCode(code) : null;
+    logAct(winName(w) + " dressed in " + (code && code !== "system" ? ((sk && (sk.label || sk.name)) || code) : "the Rosewood OS skin"), winName(w));
   }
   function matchHelpBooklet(w) {
     if (!w) return "";
@@ -4005,7 +4028,7 @@
     helpBtn.innerHTML = '<span class="rw-menu-ico" aria-hidden="true">&#128214;</span><span>Open Help booklet</span>';
     if (!booklet) {
       helpBtn.disabled = true;
-      helpBtn.title = "No Help booklet for this ROM";
+      helpBtn.hidden = true;
     } else {
       helpBtn.addEventListener("click", function () {
         closeCartridgeMenu();
@@ -4105,7 +4128,11 @@
     }
 
     dressBtn.addEventListener("mouseenter", openDressSub);
-    dressBtn.addEventListener("click", function (e) { e.stopPropagation(); openDressSub(); });
+    dressBtn.addEventListener("click", function (e) {
+      e.stopPropagation();
+      if (rwCartSubEl && dressBtn.__pinned) { rwCartSubEl.remove(); rwCartSubEl = null; dressBtn.classList.remove("is-open"); dressBtn.__pinned = false; return; }
+      openDressSub(); dressBtn.__pinned = true;
+    });
 
     document.body.appendChild(menu);
     rwCartMenuEl = menu;
@@ -4114,7 +4141,7 @@
       var bk = matchHelpBooklet(w);
       if (bk && helpBtn.disabled) {
         helpBtn.disabled = false;
-        helpBtn.title = "";
+        helpBtn.hidden = false;
         helpBtn.addEventListener("click", function () { closeCartridgeMenu(); openHelpBookletFor(bk); });
       }
     });
@@ -4334,6 +4361,12 @@
   function paintSkins(keepNote) {
     var note = $("#skinNote");
     if (!keepNote) note.textContent = "";
+    var dscBtn = $("#skinOpenDsc");
+    if (dscBtn) {
+      var hasDsc = function (list) { return (list || []).some(function (x) { return x && (x.id === "mira.dsc" || x.chip_code === "mira.dsc") && x.launchable !== false; }); };
+      dscBtn.hidden = !hasDsc(tiles);
+      if (!tiles.length) api("/api/tiles").then(function (t) { dscBtn.hidden = !hasDsc(t && t.tiles); }).catch(function () {});
+    }
     fetch(SKIN_HOST + "/skins/list", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (d) {
       if (d.active) rememberSkin(d.active);
       skinShelf = d;
@@ -4363,7 +4396,8 @@
       use.className = "srf-keep";
       use.textContent = "Get";
       use.disabled = true;
-      use.title = "Not installed yet";
+      use.hidden = true;
+      use.style.display = "none";
       return use;
     }
     use.className = on ? "srf-keep" : "srf-ghost";
@@ -4414,7 +4448,7 @@
     var row = document.createElement("div");
     row.className = "srf-skin srf-skin-row" + (on ? " is-on" : "");
     row.setAttribute("data-skin-code", s.code);
-    row.title = s.code + (s.builtin ? " · built in" : "");
+    row.dataset.tip = s.code + (s.builtin ? " · built in" : "");
     var nm = document.createElement("span"); nm.className = "srf-skin-name";
     nm.textContent = s.label || s.name;
     var core = !!CORE_SKINS[s.code];
@@ -4438,7 +4472,7 @@
     if (s.builtin) head.appendChild(skinBadge("Built in", false));
     var desc = document.createElement("div"); desc.className = "srf-skin-card-desc";
     desc.textContent = s.description || s.set || SKIN_BLURBS[s.code] || ((s.scheme === "dark" ? "Dark" : "Light") + " community skin.");
-    desc.title = desc.textContent;
+    desc.dataset.tip = desc.textContent;
     var meta = document.createElement("div"); meta.className = "srf-skin-card-meta";
     meta.appendChild(skinSwatch(s));
     var ver = document.createElement("span"); ver.className = "srf-skin-card-ver";
@@ -4552,6 +4586,7 @@
       .then(function (d) {
         if (!d.ok) { $("#skinNote").textContent = d.error || "Couldn't switch skins."; return; }
         rememberSkin(d.skin);
+        logAct("Desk dressed in " + ((d.skin && (d.skin.label || d.skin.name || d.skin.code)) || code), "Skins");
         if (window.__dsc) window.__dsc.apply(d.skin);
         tellAllSkins(d.skin);
         paintSkins();
@@ -4603,6 +4638,34 @@
     centered: function (id) { return !!wins[id] && isCentered(wins[id]); } };
 
   // Rosewood Store v2 host bridge: keeps legacy capabilities (Load cart, Dev folder, Open, Uninstall).
+  window.RosewoodDesk = {
+    openRom: function (id) { openRom(id); },
+    roms: function () { return tiles.filter(function (t) { return t && t.launchable !== false; }).map(function (t) { return { id: t.id, label: bmDisplayName(t) || t.name || t.id }; }); },
+    useSkin: function (code) { useSkin(code); },
+    skins: function () {
+      return fetch(SKIN_HOST + "/skins/list", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (d) {
+        var cur = document.documentElement.getAttribute("data-dsc-skin") || (d.active && d.active.code);
+        return (d.skins || []).filter(function (s) { return s && s.code && s.installed !== false; }).map(function (s) {
+          return { code: s.code, name: s.name, label: s.code === "cc.dex" ? "Orbital Obsidian" : s.code === "cc.dxl" ? "Solar Alabaster" : String(s.label || s.name || s.code), on: s.code === cur };
+        });
+      }).catch(function () { return []; });
+    },
+    papers: function () {
+      var w = frontWin();
+      var open = Object.keys(wins).map(function (k) { return winName(wins[k]); });
+      var lines = ["papers please · " + (w ? winName(w) : "desk")];
+      if (w) {
+        lines.push("  rom      " + (w.spec.chip || w.spec.id));
+        if (cabActive[w.spec.id]) lines.push("  file     " + cabActive[w.spec.id]);
+        lines.push("  window   " + Math.round(w.w) + "×" + Math.round(w.h));
+      }
+      var sc = document.documentElement.getAttribute("data-dsc-skin") || "";
+      var sk = skinByCode(sc);
+      lines.push("  skin     " + (sc === "cc.dex" ? "Orbital Obsidian" : sc === "cc.dxl" ? "Solar Alabaster" : ((sk && (sk.label || sk.name)) || sc || "—")));
+      lines.push("  open     " + (open.length ? open.join(", ") : "nothing"));
+      return lines;
+    }
+  };
   window.RosewoodHost = {
     openRom: function (id) { if (typeof openRom === "function") openRom(id); },
     refreshTiles: function () {
@@ -4816,14 +4879,9 @@
     });
   }
   // ---------- ARS-235: toast + uninstall confirm ----------
-  var toastTimer = 0;
   function showToast(msg) {
-    var t = $("#srfToast");
-    if (!t) { say(msg); return; }
-    t.textContent = msg;
-    t.hidden = false;
-    if (toastTimer) clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { t.hidden = true; }, 3600);
+    if (window.RosewoodToast) window.RosewoodToast.show(msg, { kind: "success" });
+    else say(msg);
   }
   var uninstallPending = null;
   function askUninstall(rom, desk) {
@@ -5000,7 +5058,12 @@
       });
   });
   if (osReloadBtn) osReloadBtn.addEventListener("click", function () { location.reload(); });
-  if (dockStoreBtn) dockStoreBtn.addEventListener("click", openStore);
+  if (dockStoreBtn) dockStoreBtn.addEventListener("click", toggleStore);
+  function toggleStore() {
+    var dlg = $("#romStore");
+    if (dlg && dlg.open) { dlg.close(); return; }
+    openStore();
+  }
   var storeRefreshBtn = $("#storeRefresh");
   if (storeRefreshBtn) storeRefreshBtn.addEventListener("click", function () { paintStore(true); });
 

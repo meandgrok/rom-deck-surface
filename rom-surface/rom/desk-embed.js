@@ -78,6 +78,22 @@
   // cab dock) which file the rom has open
   window.__DESK_EMBED.post = post;
 
+  // Rosewood OS toasts: a seated ROM asks the desk, which paints one standard toast.
+  function hostToast(message, o) {
+    if (message && typeof message === "object") { o = message; message = o.message; }
+    if (typeof o === "string") o = { kind: o };
+    o = o || {};
+    post("toast", { message: String(message == null ? "" : message).slice(0, 280), kind: String(o.kind || "info") });
+  }
+  function hostLog(message, o) {
+    o = o || {};
+    post("log", { message: String(message == null ? "" : message).slice(0, 280), kind: String(o.kind || "info") });
+  }
+  window.RosewoodToast = { show: hostToast, hosted: true };
+  window.RosewoodLog = { add: hostLog, hosted: true };
+  document.addEventListener("rosewood:toast", function (e) { if (e.detail) hostToast(e.detail); });
+  document.addEventListener("rosewood:log", function (e) { if (e.detail) hostLog(e.detail.message, e.detail); });
+
   // dictation: remember the last text field focused in this rom (clicking the desk's mic blurs it),
   // then type the desk's words at its caret. Inputs, textareas and contenteditable; nested frames are out of reach.
   var dictField = null, dictRange = null;
@@ -346,9 +362,9 @@
         .then(function (r) { return r.json(); })
         .then(function (d) {
           if (d && d.ok) { stamp = d.stamp; location.reload(); }
-          else alert("Restart failed: " + ((d && d.message) || "no answer"));
+          else hostToast("Restart failed: " + ((d && d.message) || "no answer"), "error");
         })
-        .catch(function () { alert("Restart failed: the desk did not answer"); });
+        .catch(function () { hostToast("Restart failed: the desk did not answer", "error"); });
     },
     open_deck: function () { post("deck"); },
     home: function () { post("deck"); },
@@ -738,6 +754,9 @@
     if (e.key === "F11") { e.preventDefault(); e.stopImmediatePropagation(); post("takeover"); }
     else if (e.key === "Escape") post("esc");
     var ctrl = e.ctrlKey || e.metaKey;
+    if (ctrl && !e.altKey && (e.code === "Backquote" || e.key === "~" || e.key === "\u0060")) {
+      e.preventDefault(); e.stopImmediatePropagation(); post("terminal"); return;
+    }
     if (ctrl && (e.key === "0" || e.code === "Digit0" || e.code === "Numpad0")) {
       e.preventDefault(); e.stopImmediatePropagation(); post("wz-reset");
     } else if (ctrl && (e.key === "=" || e.key === "+" || e.code === "Equal" || e.code === "NumpadAdd")) {
@@ -753,7 +772,7 @@
     if (!wzLab) wzLab = document.querySelector("#deck-host-caption .dh-cap-zoom");
     if (wzLab) {
       wzLab.textContent = Math.round(lastWz * 100) + "%";
-      wzLab.title = "Window zoom \u00b7 click for 100% \u00b7 pinch / Ctrl+scroll or Ctrl+plus/minus";
+      wzLab.dataset.tip = "Window zoom \u00b7 click for 100% \u00b7 pinch / Ctrl+scroll or Ctrl+plus/minus";
     }
   }
   function wireWinZoomCaption() {
@@ -775,7 +794,7 @@
       b.type = "button";
       b.className = "dh-cap-btn";
       b.setAttribute("data-srf-take", "1");
-      b.title = "Take over the screen (F11 \u00b7 Esc to leave)";
+      b.dataset.tip = "Take over the screen (F11 \u00b7 Esc to leave)";
       b.textContent = "\u26f6";
       b.addEventListener("click", function (e) {
         e.preventDefault();
@@ -799,7 +818,7 @@
     rb.type = "button";
     rb.className = "dh-cap-btn";
     rb.setAttribute("data-srf-restart", "1");
-    rb.title = "Restart this rom";
+    rb.dataset.tip = "Restart this rom";
     rb.setAttribute("aria-label", "Restart this rom");
     rb.textContent = "\u21bb";
     rb.addEventListener("click", function (e) {

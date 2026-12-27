@@ -745,6 +745,8 @@
   }
 
   function note(text) {
+    if (typeof window.DSC_NOTE === "function") { window.DSC_NOTE(text); return; }
+    if (window.RosewoodToast && typeof window.RosewoodToast.show === "function") { window.RosewoodToast.show(text); return; }
     var el = document.getElementById("dsc-note");
     if (!el) {
       el = document.createElement("div");

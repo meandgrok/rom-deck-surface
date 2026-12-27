@@ -397,13 +397,13 @@
     '<div class="rw-win" data-view="discover">' +
       '<div class="rw-win-bar">' +
         '<div class="rw-bar-l">' +
-          '<button type="button" class="rw-cart-btn" id="rwStoreCart" aria-label="Store menu" aria-haspopup="menu" aria-expanded="false">' + svg("store") + "</button>" +
+          '<button type="button" class="rw-cart-btn" id="rwStoreCart" aria-label="Store menu" data-tip="Store menu" aria-haspopup="menu" aria-expanded="false">' + svg("store") + "</button>" +
           '<span class="rw-win-title">Rosewood Store</span>' +
         "</div>" +
         '<div class="rw-win-ctrls">' +
-          '<button type="button" data-win="min" aria-label="Minimize Store">' + WIN.min + "</button>" +
-          '<button type="button" data-win="max" aria-label="Maximize Store">' + WIN.max + "</button>" +
-          '<button type="button" data-win="close" aria-label="Close Store">' + WIN.close + "</button>" +
+          '<button type="button" data-win="min" aria-label="Minimize Store" data-tip="Minimize">' + WIN.min + "</button>" +
+          '<button type="button" data-win="max" aria-label="Maximize Store" data-tip="Maximize">' + WIN.max + "</button>" +
+          '<button type="button" data-win="close" aria-label="Close Store" data-tip="Close">' + WIN.close + "</button>" +
         "</div>" +
       "</div>" +
       '<div class="rw-body">' +
@@ -421,7 +421,6 @@
       "</div>" +
       '<div class="rw-menu" id="rwCartMenu" role="menu" hidden></div>' +
       '<div class="rw-menu" id="rwMoreMenu" role="menu" hidden></div>' +
-      '<div class="rw-store-toast" id="rwStoreToast" role="status" aria-live="polite" hidden></div>' +
       '<div class="rw-modal-back" id="rwStoreModal" hidden><div class="rw-modal" role="dialog" aria-modal="true"></div></div>' +
     "</div>";
 
@@ -431,14 +430,8 @@
   var moreMenu = dlg.querySelector("#rwMoreMenu");
   var searchInput = dlg.querySelector("#rwStoreSearch");
 
-  var toastTimer = 0;
   function toast(msg, isErr) {
-    var t = dlg.querySelector("#rwStoreToast");
-    t.textContent = msg;
-    t.classList.toggle("is-error", !!isErr);
-    t.hidden = false;
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { t.hidden = true; }, 3600);
+    if (window.RosewoodToast) window.RosewoodToast.show(msg, { kind: isErr ? "error" : "success", source: "Rosewood Store" });
   }
   function showModal(title, text) {
     var back = dlg.querySelector("#rwStoreModal");

@@ -477,3 +477,17 @@
   --dex-role-badge-missing: var(--dex-cap-close);
   --dex-role-badge-missing-ink: var(--dex-cap-close-ink);
 }
+
+/* Rosewood OS toast, tooltip and Mira Terminal fallbacks (zero specificity; any .dsc overrides) */
+:where(:root) {
+  --dex-role-toast: var(--dex-role-menu, var(--dex-panel));
+  --dex-role-toast-ink: var(--dex-role-menu-ink, var(--dex-ink));
+  --dex-role-toast-edge: var(--dex-role-menu-edge, var(--dex-role-edge-soft));
+  --dex-role-toast-shadow: var(--dex-pop-shadow);
+  --dex-role-tip: var(--dex-role-menu, var(--dex-panel));
+  --dex-role-tip-ink: var(--dex-role-menu-ink, var(--dex-ink));
+  --dex-role-tip-edge: var(--dex-role-menu-edge, var(--dex-role-edge-soft));
+  --dex-role-term: var(--dex-role-app, var(--dex-panel));
+  --dex-role-term-ink: var(--dex-ink);
+  --dex-role-term-accent: var(--dex-accent);
+}

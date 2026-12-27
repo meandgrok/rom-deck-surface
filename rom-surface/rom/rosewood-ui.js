@@ -1,0 +1,459 @@
+/* Rosewood OS · shared chrome: toasts, session log, Mira Terminal (~), tooltips and modals.
+ *
+ * ROMs seated on the desk reach the same toast through window.RosewoodToast (desk-embed.js),
+ * a "rosewood:toast" CustomEvent, or postMessage({ desk: "cc.srf", t: "toast", message, kind }).
+ */
+(function () {
+  "use strict";
+  var TOAST_MS = 3600, TOAST_ERR_MS = 5200, TOAST_MAX = 3, LOG_MAX = 300;
+  var KINDS = { info: 1, success: 1, warn: 1, error: 1, busy: 1, rec: 1 };
+  var ICONS = {
+    info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5"/><path d="M12 8h.01"/>',
+    success: '<circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.2 2.4 2.4 4.6-4.9"/>',
+    warn: '<path d="M12 4 3.5 19h17L12 4Z"/><path d="M12 10v4"/><path d="M12 16.5h.01"/>',
+    error: '<circle cx="12" cy="12" r="8.5"/><path d="m9.5 9.5 5 5M14.5 9.5l-5 5"/>',
+    busy: '<path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/>',
+    rec: '<rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M6 11.5a6 6 0 0 0 12 0M12 17.5v3"/>',
+    close: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
+    term: '<path d="m5 7.5 5 4.5-5 4.5"/><path d="M12.5 17H19"/>',
+    log: '<path d="M8 6.5h11M8 12h11M8 17.5h11"/><path d="M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01"/>'
+  };
+  function svg(name, cls) {
+    return '<svg class="' + (cls || "rw-ic") + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + (ICONS[name] || ICONS.info) + "</svg>";
+  }
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+  function clean(v, n) { return String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, n || 280); }
+
+  // Overlays ride in the top layer so they stay visible above an open modal dialog.
+  function layer(node) {
+    if (typeof node.showPopover === "function") {
+      node.setAttribute("popover", "manual");
+      try { if (node.matches(":popover-open")) node.hidePopover(); node.showPopover(); } catch (e) {}
+    }
+  }
+
+  new MutationObserver(function (list) {
+    for (var i = 0; i < list.length; i++) {
+      var n = list[i].target;
+      if (n.tagName === "DIALOG" && n.open && live.length) { layer(stack); return; }
+    }
+  }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ["open"] });
+
+  // ---------- session log ----------
+  var entries = [];
+  var logOn = true;
+  try { logOn = localStorage.getItem("rosewood.sessionLog") !== "off"; } catch (e) {}
+  function stamp(t) {
+    var d = new Date(t);
+    function p(n) { return (n < 10 ? "0" : "") + n; }
+    return p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds());
+  }
+  function record(message, o) {
+    o = o || {};
+    var msg = clean(message);
+    if (!msg) return null;
+    var last = entries[entries.length - 1];
+    var src = clean(o.source || "Rosewood OS", 48);
+    if (last && last.message === msg && last.source === src && Date.now() - last.at < 1500) return last;
+    var e = { at: Date.now(), message: msg, source: src, kind: KINDS[o.kind] ? o.kind : "info", type: o.type || "action" };
+    entries.push(e);
+    if (entries.length > LOG_MAX) entries.shift();
+    if (term && logOn) appendLog(e);
+    paintLogToggle();
+    return e;
+  }
+
+  // ---------- toasts ----------
+  var stack = el("div", "rw-toasts");
+  stack.id = "rwToasts";
+  stack.setAttribute("role", "status");
+  stack.setAttribute("aria-live", "polite");
+  document.body.appendChild(stack);
+  var live = [];
+  function drop(t) {
+    var i = live.indexOf(t);
+    if (i < 0) return;
+    live.splice(i, 1);
+    clearTimeout(t.timer);
+    t.node.classList.add("is-leaving");
+    setTimeout(function () { t.node.remove(); }, 220);
+  }
+  function arm(t) {
+    clearTimeout(t.timer);
+    if (t.sticky) return;
+    t.timer = setTimeout(function () { drop(t); }, t.ms);
+  }
+  function toast(message, o) {
+    if (typeof message === "object" && message) { o = message; message = o.message; }
+    if (typeof o === "string") o = { kind: o };
+    o = o || {};
+    var msg = clean(message);
+    if (!msg) return null;
+    var kind = KINDS[o.kind] ? o.kind : "info";
+    var src = clean(o.source || "", 48);
+    if (o.key) live.filter(function (x) { return x.key === o.key; }).forEach(drop);
+    var same = live.filter(function (x) { return x.msg === msg && x.kind === kind; })[0];
+    if (same) { arm(same); return same; }
+    var node = el("div", "rw-toast");
+    node.setAttribute("data-kind", kind);
+    var ic = el("span", "rw-toast-ic"); ic.innerHTML = svg(kind);
+    var body = el("div", "rw-toast-body");
+    if (src && src !== "Rosewood OS") body.appendChild(el("span", "rw-toast-src", src));
+    body.appendChild(el("span", "rw-toast-msg", msg));
+    var x = el("button", "rw-toast-x"); x.type = "button"; x.setAttribute("aria-label", "Dismiss"); x.innerHTML = svg("close");
+    node.appendChild(ic); node.appendChild(body); node.appendChild(x);
+    var t = { node: node, msg: msg, kind: kind, key: o.key || "", sticky: !!o.sticky || kind === "rec",
+      ms: kind === "error" || kind === "warn" ? TOAST_ERR_MS : TOAST_MS };
+    x.addEventListener("click", function () { drop(t); });
+    node.addEventListener("mouseenter", function () { clearTimeout(t.timer); });
+    node.addEventListener("mouseleave", function () { arm(t); });
+    stack.insertBefore(node, stack.firstChild);
+    live.push(t);
+    while (live.length > TOAST_MAX) drop(live[0]);
+    layer(stack);
+    arm(t);
+    if (o.log !== false) record(msg, { source: src || "Rosewood OS", kind: kind, type: "toast" });
+    return t;
+  }
+  function dismiss(key) { live.filter(function (t) { return !key || t.key === key; }).forEach(drop); }
+
+  // Desk status line: one slot, replaced by the next message, cleared by "".
+  function status(msg, o) {
+    o = o || {};
+    if (!msg) { dismiss("status"); return; }
+    var s = String(msg);
+    var kind = o.kind || (/^(●|Listening)/.test(s) ? "rec"
+      : /couldn|could not|failed|didn.t|did not|refused|not loaded|not saved|not removed|not changed|no mic|can.t|no sound/i.test(s) ? "error"
+      : /(…|\.\.\.)$/.test(s) ? "busy" : "info");
+    toast(s, { kind: kind, key: "status", source: o.source, sticky: kind === "rec" || (kind === "busy" && /writing/i.test(s)),
+      log: kind !== "busy" && kind !== "rec" });
+  }
+
+  window.RosewoodToast = { show: toast, dismiss: dismiss, status: status, duration: TOAST_MS, errorDuration: TOAST_ERR_MS };
+  window.RosewoodLog = { add: record, entries: function () { return entries.slice(); } };
+  document.addEventListener("rosewood:toast", function (e) { if (e.detail) toast(e.detail); });
+  document.addEventListener("rosewood:log", function (e) { if (e.detail) record(e.detail.message, e.detail); });
+  // dsc-load.js notes (skin installs) join the same stack.
+  window.DSC_NOTE = function (text) { status(text, { source: "Skins" }); };
+
+  // ---------- modals ----------
+  function modal(o) {
+    o = o || {};
+    return new Promise(function (resolve) {
+      var opener = document.activeElement;
+      var d = el("dialog", "srf-ask rw-dialog");
+      d.setAttribute("aria-labelledby", "rwDialogTitle");
+      var f = el("form"); f.method = "dialog";
+      var h = el("p", "srf-ask-title", o.title || "Rosewood OS"); h.id = "rwDialogTitle";
+      f.appendChild(h);
+      if (o.message) f.appendChild(el("p", "rw-dialog-text", o.message));
+      var inp = null;
+      if (o.mode === "prompt") {
+        inp = el("input"); inp.type = "text"; inp.value = o.value || ""; inp.autocomplete = "off";
+        inp.placeholder = o.placeholder || ""; inp.setAttribute("aria-label", o.message || o.title || "Value");
+        f.appendChild(inp);
+      }
+      var row = el("div", "srf-ask-row");
+      var no = null;
+      if (o.mode !== "alert") { no = el("button", "srf-ghost", o.cancel || "Cancel"); no.value = "cancel"; row.appendChild(no); }
+      var ok = el("button", "srf-keep", o.ok || "OK"); ok.value = "ok"; row.appendChild(ok);
+      f.appendChild(row); d.appendChild(f);
+      if (inp) inp.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); d.close("ok"); } });
+      d.addEventListener("keydown", function (e) { e.stopPropagation(); });
+      d.addEventListener("close", function () {
+        var yes = d.returnValue === "ok";
+        var v = o.mode === "prompt" ? (yes ? inp.value : "") : o.mode === "alert" ? true : yes;
+        d.remove();
+        try { if (opener && opener.isConnected && opener.focus) opener.focus({ preventScroll: true }); } catch (e) {}
+        resolve(v);
+      });
+      document.body.appendChild(d);
+      d.showModal();
+      if (inp) { inp.focus(); inp.select(); } else (o.danger && no ? no : ok).focus();
+    });
+  }
+  function withMode(m, o, msg) { o = typeof o === "string" ? { message: o } : Object.assign({}, o || {}); if (msg) o.message = msg; o.mode = m; return modal(o); }
+  window.RosewoodModal = {
+    confirm: function (o, m) { return withMode("confirm", o, m); },
+    alert: function (o, m) { return withMode("alert", o, m); },
+    prompt: function (o, m) { return withMode("prompt", o, m); }
+  };
+  if (typeof window.DSC_ASK !== "function") {
+    window.DSC_ASK = function (title, label) { return window.RosewoodModal.prompt({ title: title, message: label, ok: "Install" }); };
+  }
+
+  // ---------- tooltips ----------
+  var tip = el("div", "rw-tip");
+  tip.id = "rwTip"; tip.setAttribute("role", "tooltip"); tip.hidden = true;
+  document.body.appendChild(tip);
+  var tipFor = null, tipTimer = 0;
+  function adopt(n) {
+    if (!n || n.nodeType !== 1 || !n.hasAttribute("title")) return;
+    var v = n.getAttribute("title");
+    n.removeAttribute("title");
+    if (n.tagName === "IFRAME") { if (v) n.setAttribute("aria-label", v); return; }
+    if (v) {
+      n.setAttribute("data-tip", v);
+      if (!n.hasAttribute("aria-label") && !(n.textContent || "").trim() && /^(BUTTON|A|INPUT)$/.test(n.tagName)) n.setAttribute("aria-label", v);
+    } else n.removeAttribute("data-tip");
+  }
+  function sweep(root) {
+    if (!root || root.nodeType !== 1) return;
+    adopt(root);
+    var all = root.querySelectorAll("[title]");
+    for (var i = 0; i < all.length; i++) adopt(all[i]);
+  }
+  sweep(document.body);
+  new MutationObserver(function (list) {
+    for (var i = 0; i < list.length; i++) {
+      var m = list[i];
+      if (m.type === "attributes") adopt(m.target);
+      else for (var j = 0; j < m.addedNodes.length; j++) sweep(m.addedNodes[j]);
+    }
+  }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["title"] });
+
+  function hideTip() { clearTimeout(tipTimer); tipFor = null; tip.hidden = true; tip.classList.remove("is-on"); }
+  function showTip(n) {
+    var text = n.getAttribute("data-tip");
+    if (!text || !n.isConnected) { hideTip(); return; }
+    tipFor = n;
+    tip.textContent = text;
+    tip.hidden = false;
+    layer(tip);
+    var r = n.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight, gap = 7;
+    var top = r.bottom + gap;
+    if (top + h > innerHeight - 6) top = r.top - gap - h;
+    var left = Math.max(6, Math.min(innerWidth - w - 6, r.left + r.width / 2 - w / 2));
+    tip.style.left = Math.round(left) + "px";
+    tip.style.top = Math.round(Math.max(6, top)) + "px";
+    tip.classList.add("is-on");
+  }
+  function tipTarget(t) { return t && t.closest ? t.closest("[data-tip]") : null; }
+  document.addEventListener("pointerover", function (e) {
+    if (e.pointerType === "touch") return;
+    var n = tipTarget(e.target);
+    if (n === tipFor) return;
+    hideTip();
+    if (!n) return;
+    tipFor = n;
+    tipTimer = setTimeout(function () { if (tipFor === n) showTip(n); }, 420);
+  }, true);
+  document.addEventListener("pointerout", function (e) {
+    if (tipFor && !(e.relatedTarget && tipFor.contains(e.relatedTarget))) hideTip();
+  }, true);
+  document.addEventListener("focusin", function (e) {
+    var n = tipTarget(e.target);
+    if (n && n.matches(":focus-visible") && !/^(INPUT|TEXTAREA|SELECT)$/.test(n.tagName)) { hideTip(); showTip(n); }
+  }, true);
+  document.addEventListener("focusout", hideTip, true);
+  document.addEventListener("pointerdown", hideTip, true);
+  document.addEventListener("keydown", hideTip, true);
+  window.addEventListener("blur", hideTip);
+  window.addEventListener("wheel", hideTip, { passive: true, capture: true });
+  window.RosewoodTip = { show: showTip, hide: hideTip };
+
+  // ---------- Mira Terminal (~) ----------
+  var term = null, out = null, input = null, logBtn = null, hist = [], hi = -1;
+  function host() { return window.RosewoodDesk || {}; }
+  function line(text, kind) {
+    String(text == null ? "" : text).split("\n").forEach(function (s) {
+      out.appendChild(el("div", "rw-term-row is-" + (kind || "reply"), s.length ? s : " "));
+    });
+    out.scrollTop = out.scrollHeight;
+  }
+  function logRow(e) {
+    var r = el("div", "rw-term-row is-log");
+    r.setAttribute("data-kind", e.kind);
+    r.appendChild(el("span", "rw-term-tag", "session"));
+    r.appendChild(el("time", "rw-term-time", stamp(e.at)));
+    r.appendChild(el("span", "rw-term-src", e.source));
+    r.appendChild(el("span", "rw-term-msg", e.message));
+    return r;
+  }
+  function appendLog(e) {
+    var stick = out.scrollHeight - out.scrollTop - out.clientHeight < 40;
+    out.appendChild(logRow(e));
+    if (stick) out.scrollTop = out.scrollHeight;
+  }
+  function paintLogToggle() {
+    if (!logBtn) return;
+    logBtn.setAttribute("aria-pressed", logOn ? "true" : "false");
+    logBtn.querySelector("span").textContent = "Session log" + (entries.length ? " · " + entries.length : "");
+    logBtn.setAttribute("data-tip", logOn ? "Hide the live session log" : "Show the live session log");
+  }
+  function setLog(on) {
+    logOn = !!on;
+    try { localStorage.setItem("rosewood.sessionLog", logOn ? "on" : "off"); } catch (e) {}
+    if (out) {
+      Array.prototype.forEach.call(out.querySelectorAll(".is-log"), function (r) { r.remove(); });
+      if (logOn) {
+        var frag = document.createDocumentFragment();
+        entries.forEach(function (e) { frag.appendChild(logRow(e)); });
+        var hello = out.querySelector(".is-hello");
+        out.insertBefore(frag, hello ? hello.nextSibling : out.firstChild);
+        out.scrollTop = out.scrollHeight;
+      }
+    }
+    paintLogToggle();
+  }
+  function run(raw) {
+    var s = String(raw || "").trim();
+    if (!s) return;
+    line(">| " + s, "echo");
+    var low = s.toLowerCase().replace(/\s+/g, " ");
+    var H = host();
+    if (low === "help" || low === "?") {
+      line(["words that live here:",
+        "  papers please        what is in hand on the desk",
+        "  session              this session's changelog",
+        "  session on / off     show or hide the live session log",
+        "  dress up list        skins on this desk",
+        "  dress up <name>      wear that skin",
+        "  open rom list        ROMs on this desk",
+        "  open rom <name>      open that ROM",
+        "  clear                wipe this terminal",
+        "  quit                 close the terminal"].join("\n"));
+      return;
+    }
+    if (low === "clear") { out.textContent = ""; return; }
+    if (low === "quit") { closeTerm(); return; }
+    if (low === "session on" || low === "session off") { setLog(low === "session on"); line("session log " + (logOn ? "on" : "off")); return; }
+    if (low === "session") {
+      if (!entries.length) { line("nothing has happened this session yet"); return; }
+      if (logOn) { setLog(true); return; }
+      entries.forEach(appendLog); out.scrollTop = out.scrollHeight; return;
+    }
+    if (low === "papers please") { line((H.papers ? H.papers() : ["papers please · desk"]).join("\n")); return; }
+    if (low === "dress up list") {
+      Promise.resolve(H.skins ? H.skins() : []).then(function (list) {
+        line(list.length ? list.map(function (k) { return (k.on ? "✓ " : "  ") + k.label; }).join("\n") : "no skins found");
+      });
+      return;
+    }
+    if (low.indexOf("dress up ") === 0) {
+      var want = low.slice(9);
+      Promise.resolve(H.skins ? H.skins() : []).then(function (list) {
+        var k = list.filter(function (x) { return [x.label, x.name, x.code].some(function (v) { return String(v || "").toLowerCase().replace(/_/g, " ") === want.replace(/_/g, " "); }); })[0]
+          || list.filter(function (x) { return String(x.label).toLowerCase().indexOf(want) >= 0; })[0];
+        if (!k) { line("no skin called " + want); return; }
+        H.useSkin(k.code); line("dressing up in " + k.label);
+      });
+      return;
+    }
+    if (low === "open rom list") {
+      var rs = H.roms ? H.roms() : [];
+      line(rs.length ? rs.map(function (r) { return "  " + r.label; }).join("\n") : "no ROMs on this desk yet");
+      return;
+    }
+    if (low.indexOf("open rom ") === 0) {
+      var q = low.slice(9), all = H.roms ? H.roms() : [];
+      var r = all.filter(function (x) { return x.label.toLowerCase() === q || x.id.toLowerCase() === q; })[0]
+        || all.filter(function (x) { return x.label.toLowerCase().indexOf(q) >= 0; })[0];
+      if (!r) { line("no ROM called " + q); return; }
+      H.openRom(r.id); line("opening " + r.label); return;
+    }
+    line("that word doesn't live here · try help");
+  }
+  function buildTerm() {
+    term = el("section", "rw-term");
+    term.id = "rwTerm";
+    term.setAttribute("role", "dialog");
+    term.setAttribute("aria-label", "Mira Terminal");
+    term.hidden = true;
+    var bar = el("header", "rw-term-bar");
+    var mark = el("span", "rw-term-mark"); mark.innerHTML = svg("term");
+    bar.appendChild(mark);
+    bar.appendChild(el("span", "rw-term-title", "Mira Terminal"));
+    bar.appendChild(el("span", "rw-term-ver", "ver. ʞ"));
+    logBtn = el("button", "rw-term-log"); logBtn.type = "button";
+    logBtn.innerHTML = svg("log") + "<span></span>";
+    logBtn.addEventListener("click", function () { setLog(!logOn); input.focus(); });
+    bar.appendChild(logBtn);
+    var x = el("button", "rw-term-x"); x.type = "button"; x.setAttribute("aria-label", "Close Mira Terminal"); x.setAttribute("data-tip", "Close (~)");
+    x.innerHTML = svg("close");
+    x.addEventListener("click", closeTerm);
+    bar.appendChild(x);
+    out = el("div", "rw-term-out"); out.setAttribute("role", "log"); out.setAttribute("aria-live", "polite");
+    var form = el("form", "rw-term-line");
+    form.appendChild(el("span", "rw-term-ps", ">|"));
+    input = el("input", "rw-term-in"); input.type = "text"; input.autocomplete = "off"; input.spellcheck = false;
+    input.setAttribute("aria-label", "Mira Terminal command"); input.placeholder = "help";
+    form.appendChild(input);
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var v = input.value; input.value = "";
+      if (v.trim()) { hist.push(v); hi = hist.length; }
+      run(v);
+    });
+    input.addEventListener("keydown", function (e) {
+      if (e.key === "ArrowUp" && hist.length) { e.preventDefault(); hi = Math.max(0, hi - 1); input.value = hist[hi]; }
+      else if (e.key === "ArrowDown" && hist.length) { e.preventDefault(); hi = Math.min(hist.length, hi + 1); input.value = hist[hi] || ""; }
+    });
+    term.appendChild(bar); term.appendChild(out); term.appendChild(form);
+    term.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") { e.preventDefault(); closeTerm(); }
+      e.stopPropagation();
+    });
+    term.addEventListener("pointerdown", function (e) { e.stopPropagation(); });
+    term.addEventListener("wheel", function (e) { e.stopPropagation(); }, { passive: true });
+    bar.addEventListener("pointerdown", function (e) {
+      if (e.target.closest("button")) return;
+      var r = term.getBoundingClientRect(), ox = e.clientX - r.left, oy = e.clientY - r.top;
+      function mv(ev) {
+        term.style.left = Math.max(0, Math.min(innerWidth - 80, ev.clientX - ox)) + "px";
+        term.style.top = Math.max(0, Math.min(innerHeight - 40, ev.clientY - oy)) + "px";
+        term.style.bottom = "auto";
+      }
+      function up() { removeEventListener("pointermove", mv); removeEventListener("pointerup", up); }
+      addEventListener("pointermove", mv); addEventListener("pointerup", up);
+    });
+    document.body.appendChild(term);
+    line("Mira is listening · say help", "reply");
+    out.firstChild.classList.add("is-hello");
+    if (logOn) entries.forEach(appendLog);
+    paintLogToggle();
+  }
+  function isOpen() { return !!term && !term.hidden; }
+  function syncDock() {
+    var b = document.getElementById("dockTerm");
+    if (b) { b.setAttribute("aria-expanded", isOpen() ? "true" : "false"); b.classList.toggle("is-on", isOpen()); }
+  }
+  function openTerm() {
+    if (!term) buildTerm();
+    term.hidden = false;
+    out.scrollTop = out.scrollHeight;
+    input.focus({ preventScroll: true });
+    syncDock();
+  }
+  function closeTerm() {
+    if (!term) return;
+    term.hidden = true;
+    syncDock();
+    var b = document.getElementById("dockTerm");
+    if (b && document.activeElement && term.contains(document.activeElement)) b.focus({ preventScroll: true });
+    if (document.activeElement === input) input.blur();
+  }
+  function toggleTerm() { if (isOpen()) closeTerm(); else openTerm(); }
+  function isTilde(e) { return e.code === "Backquote" || e.key === "~" || e.key === "`"; }
+  document.addEventListener("keydown", function (e) {
+    if (!isTilde(e) || e.altKey) return;
+    var chord = e.ctrlKey || e.metaKey;
+    var t = e.target;
+    var typing = t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || ""));
+    if (!chord) {
+      if (t === input) { if (input.value) return; }
+      else if (typing) return;
+    }
+    if (document.querySelector("dialog[open]")) return;
+    e.preventDefault(); e.stopPropagation();
+    toggleTerm();
+  }, true);
+  var dockBtn = document.getElementById("dockTerm");
+  if (dockBtn) dockBtn.addEventListener("click", toggleTerm);
+  window.RosewoodTerminal = { open: openTerm, close: closeTerm, toggle: toggleTerm, isOpen: isOpen, setLog: setLog };
+})();

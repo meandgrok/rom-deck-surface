@@ -186,8 +186,8 @@
     var lines = ta.value.split("\n"), st = { c: false }, h = "", g = "";
     lines.forEach(function (ln, i) {
       var bad = errLines[i + 1];
-      h += '<span class="r' + (bad ? " is-err" : "") + '"' + (bad ? ' title="' + esc(bad) + '"' : "") + ">" + (hlLine(ln, st) || "\u200b") + "</span>";
-      g += '<div' + (bad ? ' class="is-err" title="' + esc(bad) + '"' : "") + ">" + (i + 1) + "</div>";
+      h += '<span class="r' + (bad ? " is-err" : "") + '"' + (bad ? ' data-tip="' + esc(bad) + '"' : "") + ">" + (hlLine(ln, st) || "\u200b") + "</span>";
+      g += '<div' + (bad ? ' class="is-err" data-tip="' + esc(bad) + '"' : "") + ">" + (i + 1) + "</div>";
     });
     hl.innerHTML = h; gut.innerHTML = g; syncScroll();
   }
@@ -219,6 +219,7 @@
       d ? "Unsaved changes \u2014 previewing live. Save keeps them for this mindset." : (saved.text && Object.keys(saved.tokens).length ? "Saved." : "Using the skin. Set a token to start."));
     btnSave.disabled = !canEdit || !d; btnRevert.disabled = !d;
     btnReset.disabled = !canEdit || !Object.keys(saved.tokens).length;
+    btnSave.hidden = btnSave.disabled; btnRevert.hidden = btnRevert.disabled; btnReset.hidden = btnReset.disabled;
   }
   function check() {
     clearTimeout(checkT);
@@ -289,16 +290,17 @@
   }
   function row(t) {
     var r = el("div", "srf-ds-row"), lab = el("label", "", t.label), c = { row: r, kind: t.kind };
-    lab.title = t.name; r.appendChild(lab);
-    var clr = el("button", "srf-ds-clr", "\u00d7"); clr.type = "button"; clr.title = "Clear (use the skin)";
+    lab.dataset.tip = t.name; r.appendChild(lab);
+    var clr = el("button", "srf-ds-clr", "\u00d7"); clr.type = "button"; clr.dataset.tip = "Clear (use the skin)";
     clr.addEventListener("click", function () { if (canEdit) setDecl(t.name, null); });
     if (t.kind === "color") {
       var pick = document.createElement("button"); pick.type = "button"; pick.className = "srf-ds-swatch";
-      pick.title = "Pick a color"; pick.setAttribute("aria-label", t.label + " color");
+      pick.dataset.tip = "Pick a color"; pick.setAttribute("aria-label", t.label + " color");
       pick.setAttribute("aria-haspopup", "dialog");
       var txt = document.createElement("input"); txt.type = "text"; txt.spellcheck = false; txt.placeholder = "skin";
       pick.addEventListener("click", function () {
         if (!canEdit || !window.ColorPick) return;
+        if (pick.getAttribute("aria-expanded") === "true") { ColorPick.closeAll(); return; }
         ColorPick.openPopover(pick, {
           value: txt.value || probe(t.name) || "#888888",
           onInput: function (col) { txt.value = col.hex; setDecl(t.name, col.hex); },
@@ -371,10 +373,10 @@
     win = el("section", "srf-ds"); win.setAttribute("role", "dialog"); win.setAttribute("aria-label", "Edit desk style");
     var bar = el("div", "srf-ds-bar");
     titleLab = el("span", "srf-ds-title", "Desk style");
-    btnRevert = el("button", "", "Revert"); btnRevert.type = "button"; btnRevert.title = "Back to the last saved style";
-    btnReset = el("button", "", "Reset to skin"); btnReset.type = "button"; btnReset.title = "Delete this mindset's desk style; the skin shows again";
-    btnSave = el("button", "is-keep", "Save"); btnSave.type = "button"; btnSave.title = "Save for this mindset (Ctrl+S / Ctrl+Enter)";
-    var x = el("button", "srf-ds-x", "\u00d7"); x.type = "button"; x.title = "Close";
+    btnRevert = el("button", "", "Revert"); btnRevert.type = "button"; btnRevert.dataset.tip = "Back to the last saved style";
+    btnReset = el("button", "", "Reset to skin"); btnReset.type = "button"; btnReset.dataset.tip = "Delete this mindset's desk style; the skin shows again";
+    btnSave = el("button", "is-keep", "Save"); btnSave.type = "button"; btnSave.dataset.tip = "Save for this mindset (Ctrl+S / Ctrl+Enter)";
+    var x = el("button", "srf-ds-x", "\u00d7"); x.type = "button"; x.dataset.tip = "Close";
     [titleLab, btnRevert, btnReset, btnSave, x].forEach(function (b) { bar.appendChild(b); });
     var main = el("div", "srf-ds-main"), left = el("div", "srf-ds-left");
     fileLab = el("div", "srf-ds-file", "data/styles/\u2026");
@@ -401,10 +403,13 @@
     btnSave.addEventListener("click", save);
     btnRevert.addEventListener("click", function () { ta.value = saved.text; showErrors([]); apply(saved.css); syncPanel(saved.tokens); paintNote(); });
     btnReset.addEventListener("click", function () {
-      if (!window.confirm("Reset this mindset to its skin? Its desk style file is removed.")) return;
-      api("/api/deskstyle/reset", {}).then(function (j) {
-        if (!j.ok) { paintNote(j.error || "not reset"); return; }
-        useSaved(j); ta.value = saved.text; showErrors([]); apply({}); syncPanel({}); fileLabel(false); paintNote("Back to the skin.");
+      window.RosewoodModal.confirm({ title: "Reset this mindset to its skin?", message: "Its desk style file is removed.", ok: "Reset", danger: true }).then(function (yes) {
+        if (!yes) return;
+        api("/api/deskstyle/reset", {}).then(function (j) {
+          if (!j.ok) { paintNote(j.error || "not reset"); return; }
+          useSaved(j); ta.value = saved.text; showErrors([]); apply({}); syncPanel({}); fileLabel(false); paintNote("Back to the skin.");
+          if (window.RosewoodLog) window.RosewoodLog.add("Desk style reset to the skin", { source: "Desk style" });
+        });
       });
     });
     x.addEventListener("click", close);
@@ -424,6 +429,7 @@
     if (!canEdit) return;
     api("/api/deskstyle/save", { text: ta.value }).then(function (j) {
       if (!j.ok) { paintNote(j.error || "not saved"); return; }
+      if (window.RosewoodLog) window.RosewoodLog.add("Desk style saved", { source: "Desk style", kind: "success" });
       var dropped = j.errors || [];
       useSaved(j); ta.value = saved.text; apply(j.css); syncPanel(j.tokens); showErrors(dropped, true); fileLabel(!!j.saved);
       paintNote(dropped.length ? "Saved. " + dropped.length + " line" + (dropped.length > 1 ? "s were" : " was") + " ignored (listed above)." : "Saved for this mindset.");
@@ -431,16 +437,22 @@
   }
   function close() {
     if (!win || win.hidden) return;
-    if (dirty() && !window.confirm("Close without saving? The desk goes back to the saved style.")) return;
-    apply(saved.css);
-    win.hidden = true;
+    function shut() { apply(saved.css); win.hidden = true; }
+    if (!dirty()) { shut(); return; }
+    if (close.asking) return;
+    close.asking = true;
+    window.RosewoodModal.confirm({ title: "Close without saving?", message: "The desk goes back to the saved style.", ok: "Close", danger: true }).then(function (yes) {
+      close.asking = false;
+      if (yes) shut();
+    });
   }
   function fileLabel(isSaved) {
     fileLab.textContent = "data/styles/" + profile + ".css" + (isSaved ? "" : "  (not saved yet)") + "  \u00b7  layers: Surface \u2192 skin \u2192 this";
   }
   function open() {
+    if (win && !win.hidden) { close(); return; }
     api("/api/deskstyle").then(function (d) {
-      if (!d.ok) { var w = document.getElementById("whisper"); if (w) w.textContent = d.error || "couldn't open desk style"; return; }
+      if (!d.ok) { if (window.RosewoodToast) window.RosewoodToast.show(d.error || "couldn't open desk style", { kind: "error", source: "Desk style" }); return; }
       schema = d.schema; canEdit = !!d.can_edit; profile = d.profile;
       if (!win) build();
       buildPanel();
@@ -465,6 +477,7 @@
     if (!d || !d.ok) return;
     schema = d.schema; canEdit = !!d.can_edit; profile = d.profile;
     useSaved(d); apply(saved.css);
+    document.dispatchEvent(new CustomEvent("rosewood:style-ready"));
   });
   window.ROM_SURFACE_STYLE = { open: open, apply: apply, canEdit: function () { return canEdit; }, live: function () { return live; } };
 })();

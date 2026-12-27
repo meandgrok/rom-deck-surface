@@ -1003,9 +1003,46 @@ def _os_repo_root() -> Path | None:
     return _DECK
 
 
+def _os_status_entries(root: Path) -> list[tuple[str, str, str]]:
+    """(XY, path, original path) for every tracked change in this checkout."""
+    r = _os_git(root, "status", "--porcelain", "-z", "--untracked-files=no", timeout=10)
+    parts = r.stdout.split("\0")
+    out: list[tuple[str, str, str]] = []
+    i = 0
+    while i < len(parts):
+        rec = parts[i]
+        i += 1
+        if len(rec) < 4:
+            continue
+        xy, path, orig = rec[:2], rec[3:], ""
+        if "R" in xy or "C" in xy:
+            orig = parts[i] if i < len(parts) else ""
+            i += 1
+        out.append((xy, path, orig))
+    return out
+
+
+def _os_is_placeholder(xy: str, path: str, orig: str = "") -> bool:
+    """A missing, deleted or touched .gitkeep placeholder is never a real local edit."""
+    if orig or "U" in xy or xy in ("AA", "DD"):
+        return False
+    return path.rsplit("/", 1)[-1] == ".gitkeep"
+
+
 def _os_dirty_files(root: Path) -> list[str]:
-    r = _os_git(root, "status", "--porcelain", "--untracked-files=no", timeout=10)
-    return [ln for ln in r.stdout.splitlines() if ln.strip()]
+    return [f"{xy} {orig + ' -> ' if orig else ''}{path}" for xy, path, orig in _os_status_entries(root)
+            if not _os_is_placeholder(xy, path, orig)]
+
+
+def _os_restore_placeholders(root: Path) -> None:
+    """Put changed .gitkeep placeholders back to HEAD so a fast-forward pull cannot trip on them."""
+    for xy, path, orig in _os_status_entries(root):
+        if not _os_is_placeholder(xy, path, orig):
+            continue
+        if xy[0] == "A":
+            _os_git(root, "rm", "--cached", "--quiet", "--", path, timeout=10)
+        else:
+            _os_git(root, "checkout", "HEAD", "--", path, timeout=10)
 
 
 def _os_github_api_head() -> tuple[str, str]:
@@ -1136,6 +1173,7 @@ def surface_update_apply() -> tuple[int, dict[str, Any]]:
         prev = str(st.get("current_sha") or "")
         commits = list(st.get("commits") or [])
         try:
+            _os_restore_placeholders(root)
             pr = _os_git(root, "pull", "--ff-only", OS_UPDATE_REMOTE, OS_UPDATE_BRANCH, timeout=60)
         except subprocess.TimeoutExpired:
             return 502, {"ok": False, "status": "error", "error": "The update download timed out. Nothing was changed."}

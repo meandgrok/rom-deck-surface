@@ -18,6 +18,7 @@
 <link rel="stylesheet" href="fragments.css?v=20261024-frag2">
 <link rel="stylesheet" href="profiles.css?v=20261209-polish1">
 <link rel="stylesheet" href="deskstyle.css?v=20261112-dstyle">
+<link rel="stylesheet" href="rosewood-ui.css?v=20261227-oscore">
 <script src="/skins/dsc-load.js?v=10" data-rom="cc.srf" data-pick data-launcher="/skins/"></script>
 </head>
 <body>
@@ -30,55 +31,56 @@
   </div>
   <div class="srf-pins" id="camPins">
     <div id="camPinList"></div>
-    <button type="button" class="srf-pin-add" id="camPinAdd" title="Remember this view">Pin</button>
+    <button type="button" class="srf-pin-add" id="camPinAdd" data-tip="Remember this view">Pin</button>
   </div>
 </main>
 <aside class="srf-cab" id="cabdock" hidden>
   <div class="srf-cab-bar">
     <span class="srf-cab-chip">CAB</span>
-    <span class="srf-cab-title" id="cabTitle" title=""></span>
-    <button type="button" id="cabLeft" title="Dock on the left edge">&#9703;</button>
-    <button type="button" id="cabRight" title="Dock on the right edge">&#9704;</button>
-    <button type="button" id="cabPop" title="Pop the cabinet out into its own window">&#8599; Pop out</button>
-    <button type="button" id="cabHide" title="Minimize to the CAB tab">&#8211;</button>
+    <span class="srf-cab-title" id="cabTitle" data-tip=""></span>
+    <button type="button" id="cabLeft" data-tip="Dock on the left edge">&#9703;</button>
+    <button type="button" id="cabRight" data-tip="Dock on the right edge">&#9704;</button>
+    <button type="button" id="cabPop" data-tip="Pop the cabinet out into its own window">&#8599; Pop out</button>
+    <button type="button" id="cabHide" data-tip="Minimize to the CAB tab">&#8211;</button>
   </div>
-  <iframe title="cc.cab" allow="clipboard-read; clipboard-write"></iframe>
+  <iframe aria-label="cc.cab" allow="clipboard-read; clipboard-write"></iframe>
   <div class="srf-cab-missing" id="cabMissing" role="status" hidden></div>
 </aside>
-<button type="button" class="srf-cab-tab" id="cabtab" title="Open the cabinet writer" hidden>CAB</button>
+<button type="button" class="srf-cab-tab" id="cabtab" data-tip="Open the cabinet writer" hidden>CAB</button>
 <footer class="srf-dock" id="dock">
   <div class="srf-dock-left">
-    <button type="button" class="srf-dock-burger" id="dockBurger" title="Start Menu (Rosewood OS)" aria-label="Start Menu" aria-haspopup="true" aria-expanded="false">
+    <button type="button" class="srf-dock-burger" id="dockBurger" data-tip="Start Menu (Rosewood OS)" aria-label="Start Menu" aria-haspopup="true" aria-expanded="false">
       <img src="assets/surface_64.png" alt="" class="srf-start-ico" width="22" height="22">
       <span class="srf-start-dot" id="dockStartDot" hidden></span>
     </button>
-    <button type="button" class="srf-dock-grok" id="dockGrok" title="Grok" aria-label="Grok"><img id="dockGrokIcon" class="srf-grok-ico" src="assets/icons/grok/grok_dark_64.png" alt="" width="26" height="26" draggable="false"></button>
-    <button type="button" class="srf-dock-grok srf-dock-find" id="dockFind" title="FIND · search everything" aria-label="FIND"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.9"/><polygon points="15.8,8.2 13.6,13.6 8.2,15.8 10.4,10.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></button>
+    <button type="button" class="srf-dock-grok" id="dockGrok" data-tip="Grok" aria-label="Grok"><img id="dockGrokIcon" class="srf-grok-ico" src="assets/icons/grok/grok_dark_64.png" alt="" width="26" height="26" draggable="false"></button>
+    <button type="button" class="srf-dock-grok srf-dock-find" id="dockFind" data-tip="FIND · search everything" aria-label="FIND"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.9"/><polygon points="15.8,8.2 13.6,13.6 8.2,15.8 10.4,10.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></button>
+    <button type="button" class="srf-dock-grok srf-dock-find srf-dock-term" id="dockTerm" data-tip="Mira Terminal (~)" aria-label="Mira Terminal" aria-expanded="false" aria-controls="rwTerm"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 7.5 5 4.5-5 4.5"/><path d="M12.5 17H19"/></svg></button>
     <div class="srf-dock-search-wrap" id="dockSearchWrap">
-      <button type="button" class="srf-dock-iconbtn srf-dock-search-btn" id="dockSearchToggle" title="Find a rom (/)" aria-label="Find a rom" aria-expanded="false">
+      <button type="button" class="srf-dock-iconbtn srf-dock-search-btn" id="dockSearchToggle" data-tip="Find a rom (/)" aria-label="Find a rom" aria-expanded="false">
         <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>
       </button>
       <input type="search" id="dockSearch" class="srf-dock-search-input" placeholder="Find a rom…" spellcheck="false" autocomplete="off" tabindex="-1">
     </div>
     <div class="bm" id="dockMenu" hidden>
       <div class="bm-sys">
-        <button type="button" class="bm-brand" id="bmMindsetBtn" title="Switch mindset" aria-haspopup="true" aria-expanded="false">
+        <button type="button" class="bm-brand" id="bmMindsetBtn" data-tip="Switch mindset" aria-haspopup="true" aria-expanded="false">
           <img src="assets/surface_32.png" alt="" width="16" height="16">
           <span id="bmBrandLabel">Rosewood OS · Studio</span>
           <svg class="bm-brand-chev" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 6.5L8 10l3.5-3.5"/></svg>
         </button>
         <div class="bm-sys-acts">
-          <button type="button" class="bm-sys-btn" data-act="deskstyle" id="bmDeskStyleBtn" title="Customize desk colors, fonts and background">Desk style…</button>
-          <button type="button" class="bm-sys-btn" data-act="about" id="bmAboutBtn" title="About Surface">About</button>
+          <button type="button" class="bm-sys-btn" data-act="deskstyle" id="bmDeskStyleBtn" data-tip="Customize desk colors, fonts and background">Desk style…</button>
+          <button type="button" class="bm-sys-btn" data-act="about" id="bmAboutBtn" data-tip="About Surface">About</button>
         </div>
       </div>
       <label class="bm-search"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg><input type="search" id="bmSearch" placeholder="Find a rom…" spellcheck="false" autocomplete="off"></label>
       <div class="bm-body" id="dockList"></div>
       <div class="bm-foot">
         <button type="button" data-act="store" id="bmStoreBtn" aria-label="Rosewood Store"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 7h12l1 13H5L6 7z"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/></svg><span>Store</span><span class="srf-dock-badge" id="dockStoreBadge" hidden></span></button>
-        <button type="button" data-act="skins" title="Switch or install skins"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a9 9 0 1 0 0 18c1.5 0 2-1 2-2s-1-1.5-1-2.5S14 15 15 15h2a4 4 0 0 0 4-4c0-4.4-4-8-9-8z"/><circle cx="7.5" cy="11" r="1"/><circle cx="11" cy="7" r="1"/><circle cx="15.5" cy="8" r="1"/></svg><span>Skins</span></button>
-        <button type="button" data-act="settings" title="Surface settings &amp; shortcuts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg><span>Settings</span></button>
-        <button type="button" data-act="reload" title="Reload Surface"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg><span>Reload</span></button>
+        <button type="button" data-act="skins" data-tip="Switch or install skins"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a9 9 0 1 0 0 18c1.5 0 2-1 2-2s-1-1.5-1-2.5S14 15 15 15h2a4 4 0 0 0 4-4c0-4.4-4-8-9-8z"/><circle cx="7.5" cy="11" r="1"/><circle cx="11" cy="7" r="1"/><circle cx="15.5" cy="8" r="1"/></svg><span>Skins</span></button>
+        <button type="button" data-act="settings" data-tip="Surface settings &amp; shortcuts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg><span>Settings</span></button>
+        <button type="button" data-act="reload" data-tip="Reload Surface"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg><span>Reload</span></button>
       </div>
     </div>
   </div>
@@ -86,12 +88,12 @@
   <div class="srf-dock-right">
     <div class="srf-dock-controls-wrap" id="dockControlsWrap">
       <div class="srf-dock-controls-tray" id="dockControlsTray" aria-hidden="true">
-        <button type="button" class="srf-dock-zbtn" id="dockZoomOut" title="Zoom out" aria-label="Zoom out">−</button>
-        <input type="range" id="dockZoom" min="0" max="1000" step="1" title="Desk zoom" aria-label="Desk zoom">
-        <button type="button" class="srf-dock-zbtn" id="dockZoomIn" title="Zoom in" aria-label="Zoom in">+</button>
-        <button type="button" class="srf-dock-pct" id="dockPct" title="Desk zoom · click for 100%">100%</button>
+        <button type="button" class="srf-dock-zbtn" id="dockZoomOut" data-tip="Zoom out" aria-label="Zoom out">−</button>
+        <input type="range" id="dockZoom" min="0" max="1000" step="1" data-tip="Desk zoom" aria-label="Desk zoom">
+        <button type="button" class="srf-dock-zbtn" id="dockZoomIn" data-tip="Zoom in" aria-label="Zoom in">+</button>
+        <button type="button" class="srf-dock-pct" id="dockPct" data-tip="Desk zoom · click for 100%">100%</button>
         <span class="srf-dock-sep" aria-hidden="true"></span>
-        <button type="button" class="srf-dock-zbtn" id="dockGather" title="Gather open roms here" aria-label="Gather open roms here">
+        <button type="button" class="srf-dock-zbtn" id="dockGather" data-tip="Gather open roms here" aria-label="Gather open roms here">
           <svg viewBox="0 0 24 24" aria-hidden="true" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
             <rect x="3" y="3" width="7" height="7" rx="1.2"/>
             <rect x="14" y="3" width="7" height="7" rx="1.2"/>
@@ -99,19 +101,19 @@
             <rect x="14" y="14" width="7" height="7" rx="1.2"/>
           </svg>
         </button>
-        <button type="button" class="srf-dock-zbtn srf-dock-fs" id="dockFullscreen" title="Toggle full screen (F11)" aria-label="Toggle full screen" aria-pressed="false">
+        <button type="button" class="srf-dock-zbtn srf-dock-fs" id="dockFullscreen" data-tip="Toggle full screen (F11)" aria-label="Toggle full screen" aria-pressed="false">
           <svg viewBox="0 0 24 24" aria-hidden="true" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
             <path d="M8 3H4v4M16 3h4v4M20 16v4h-4M4 16v4h4"/>
           </svg>
         </button>
-        <button type="button" class="srf-dock-zbtn" id="dockSkinToggle" title="Toggle Orbital Obsidian / Solar Alabaster" aria-label="Toggle Dark / Light skin">
+        <button type="button" class="srf-dock-zbtn" id="dockSkinToggle" data-tip="Toggle Orbital Obsidian / Solar Alabaster" aria-label="Toggle Dark / Light skin">
           <svg viewBox="0 0 24 24" aria-hidden="true" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="4"/>
             <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>
           </svg>
         </button>
       </div>
-      <button type="button" class="srf-dock-iconbtn srf-dock-ctrl-toggle" id="dockControlsToggle" title="Desk controls (zoom, gather, fullscreen, theme)" aria-label="Desk controls" aria-expanded="false">
+      <button type="button" class="srf-dock-iconbtn srf-dock-ctrl-toggle" id="dockControlsToggle" data-tip="Desk controls (zoom, gather, fullscreen, theme)" aria-label="Desk controls" aria-expanded="false">
         <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
           <line x1="3" y1="6.5" x2="7" y2="6.5"/><line x1="12" y1="6.5" x2="21" y2="6.5"/><circle cx="9.5" cy="6.5" r="2.2"/>
           <line x1="3" y1="12" x2="12.5" y2="12"/><line x1="17.5" y1="12" x2="21" y2="12"/><circle cx="15" cy="12" r="2.2"/>
@@ -135,7 +137,7 @@
 </dialog>
 <dialog class="srf-ask srf-settings" id="settings">
   <form method="dialog">
-    <p class="srf-ask-title">Surface</p>
+    <p class="srf-ask-title">Settings</p>
     <label class="srf-set">
       <input type="checkbox" id="setEdge">
       <span><b>Edge scroll</b><small>Dragging a window into the edge pushes the desk.</small></span>
@@ -144,6 +146,9 @@
       <input type="checkbox" id="setPlainGrid">
       <span><b>Plain grid</b><small>Show the plain grid desk under every skin instead of the skin's own desk.</small></span>
     </label>
+    <div class="srf-set srf-set-hint">
+      <span><b>Mira Terminal</b><small>Press <kbd>~</kbd> to open or close the terminal and its live session log.</small></span>
+    </div>
     <div class="srf-set srf-set-hint">
       <span><b>Voice dictation</b><small>Press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd> anywhere to start or stop dictating into the focused window.</small></span>
     </div>
@@ -167,8 +172,8 @@
     <p class="srf-ask-note" id="skinNote"></p>
     <div class="srf-store-install srf-skin-manage" id="skinManage">
       <span class="srf-store-install-label">Manage skins</span>
-      <button type="button" id="skinInstall" title="Install a .dsc skin package"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg><span>Install .dsc…</span></button>
-      <button type="button" id="skinOpenDsc" title="Open miraDSC to edit or write skins"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18c1.5 0 2-1 2-2s-1-1.5-1-2.5S14 15 15 15h2a4 4 0 0 0 4-4c0-4.4-4-8-9-8z"/><circle cx="7.5" cy="11" r="1"/><circle cx="11" cy="7" r="1"/><circle cx="15.5" cy="8" r="1"/></svg><span>Open miraDSC</span></button>
+      <button type="button" id="skinInstall" data-tip="Install a .dsc skin package"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg><span>Install .dsc…</span></button>
+      <button type="button" id="skinOpenDsc" data-tip="Open miraDSC to edit or write skins"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18c1.5 0 2-1 2-2s-1-1.5-1-2.5S14 15 15 15h2a4 4 0 0 0 4-4c0-4.4-4-8-9-8z"/><circle cx="7.5" cy="11" r="1"/><circle cx="11" cy="7" r="1"/><circle cx="15.5" cy="8" r="1"/></svg><span>Open miraDSC</span></button>
     </div>
     <div class="srf-ask-row">
       <button value="cancel" class="srf-keep">Done</button>
@@ -178,7 +183,6 @@
 <script src="win-veil.js?v=20261121-winveil"></script>
 <script src="srf-down.js?v=20261210-sleepfix"></script>
 <dialog class="rw-store" id="romStore" aria-label="Rosewood Store"></dialog>
-<div class="srf-toast" id="srfToast" role="status" aria-live="polite" hidden></div>
 <dialog class="srf-ask srf-uninstall" id="uninstallAsk" aria-labelledby="uninstallTitle">
   <p class="srf-ask-title" id="uninstallTitle">Uninstall</p>
   <p class="srf-uninstall-text" id="uninstallText"></p>
@@ -192,13 +196,14 @@
     <button type="button" class="srf-keep srf-uninstall-go" id="uninstallGo">Uninstall</button>
   </div>
 </dialog>
+<script src="rosewood-ui.js?v=20261227-oscore"></script>
 <script src="cart-art.js?v=20261224-cartart"></script>
-<script src="app.js?v=20261226-rosewood"></script>
-<script src="rosewood-store.js?v=20261227-storev2"></script>
-<script src="fragments.js?v=20261209-ctxmenus"></script>
-<script src="profiles.js?v=20261226-rosewood"></script>
+<script src="app.js?v=20261227-oscore"></script>
+<script src="rosewood-store.js?v=20261227-oscore"></script>
+<script src="fragments.js?v=20261227-oscore"></script>
+<script src="profiles.js?v=20261227-oscore"></script>
 <link rel="stylesheet" href="/mypi/libs/colorpick/colorpick.css">
 <script src="/mypi/libs/colorpick/colorpick.js"></script>
-<script src="deskstyle.js?v=20261122-savekeys"></script>
+<script src="deskstyle.js?v=20261227-oscore"></script>
 </body>
 </html>

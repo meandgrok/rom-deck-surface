@@ -20,7 +20,7 @@
   }
   function btn(cls, label, title) {
     var b = document.createElement("button");
-    b.type = "button"; b.className = "frag-btn " + cls; b.textContent = label; b.title = title;
+    b.type = "button"; b.className = "frag-btn " + cls; b.textContent = label; b.dataset.tip = title;
     return b;
   }
 
@@ -38,7 +38,7 @@
     world.appendChild(el);
 
     var pinned = !!f.pinned;
-    function setPin(on) { pinned = on; el.classList.toggle("is-pinned", on); pin.title = on ? "Unpin" : "Pin to the desk"; }
+    function setPin(on) { pinned = on; el.classList.toggle("is-pinned", on); pin.dataset.tip = on ? "Unpin" : "Pin to the desk"; }
     function setEdit(on) {
       ta.readOnly = !on; el.classList.toggle("is-read", !on);
       if (on) ta.focus();

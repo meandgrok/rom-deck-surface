@@ -22,12 +22,15 @@
     var b = el("button", cls || "srf-ghost", text); b.type = "button";
     b.addEventListener("click", fn); return b;
   }
-  function whisper(msg) { var w = document.getElementById("whisper"); if (w) w.textContent = msg || ""; }
+  function whisper(msg) {
+    if (window.RosewoodToast) { window.RosewoodToast.status(msg || "", { source: "Mindsets" }); return; }
+    var w = document.getElementById("whisper"); if (w) w.textContent = msg || "";
+  }
 
   function label() {
     var base = (cfg && cfg.os_label) || "Rosewood OS";
     chipLabel.textContent = cfg && (cfg.accounts || cfg.mindsets) ? base + " \u00b7 " + (cfg.display || cfg.profile) : base;
-    chip.title = cfg && (cfg.accounts || cfg.mindsets) ? (cfg.role === "owner" ? "mindset: " + (cfg.display || cfg.profile) : "signed in as " + (cfg.account_display || cfg.account)) : "";
+    chip.dataset.tip = cfg && (cfg.accounts || cfg.mindsets) ? (cfg.role === "owner" ? "mindset: " + (cfg.display || cfg.profile) : "signed in as " + (cfg.account_display || cfg.account)) : "";
     chip.classList.add("srf-chip-menu");
   }
 
@@ -383,7 +386,7 @@
         } });
       }));
       var veilBtn = btn("Veil\u2026", "srf-ghost", function () { startVeil(row, p); });
-      veilBtn.title = "The loading-screen color shown while Surface switches to this mindset";
+      veilBtn.dataset.tip = "The loading-screen color shown while Surface switches to this mindset";
       row.appendChild(veilBtn);
       if (!on) row.appendChild(btn("Switch", "srf-ghost", function () { switchTo(p.id); }));
       var del = btn("Delete", "srf-ghost", function () {
@@ -396,11 +399,7 @@
           });
         } });
       });
-      if (on || p.id === "host" || list.length <= 1) {
-        del.disabled = true;
-        del.title = on ? "Switch to another mindset first" : p.id === "host" ? "Studio is the original desk" : "The last mindset can't be deleted";
-      }
-      row.appendChild(del);
+      if (!(on || p.id === "host" || list.length <= 1)) row.appendChild(del);
       body.appendChild(row);
     });
   }
@@ -421,7 +420,7 @@
           editRoms("Roms for " + p.display, "owner", p.id, p.roms, d.roms, "Nothing ticked = every rom (your normal desk).");
         }));
         var veilBtn = btn("Veil\u2026", "srf-ghost", function () { startVeil(row, p); });
-        veilBtn.title = "The loading-screen color shown while Surface switches to this mindset";
+        veilBtn.dataset.tip = "The loading-screen color shown while Surface switches to this mindset";
         row.appendChild(veilBtn);
         if (p.id !== cfg.profile) row.appendChild(btn("Switch", "srf-ghost", function () { switchTo(p.id); }));
         body.appendChild(row);
@@ -441,11 +440,13 @@
             paintDesks();
           });
         });
-        styleBtn.title = "May this guest edit their own desk style?";
+        styleBtn.dataset.tip = "May this guest edit their own desk style?";
         row.appendChild(styleBtn);
         row.appendChild(btn("Remove", "srf-ghost", function () {
-          if (!window.confirm("Remove guest " + g.display + "? Their desk layout file stays.")) return;
-          api("/api/accounts/delete", { name: g.name }).then(function (j) { whisper(j.ok ? "guest removed" : (j.error || "not removed")); paintDesks(); });
+          window.RosewoodModal.confirm({ title: "Remove guest " + g.display + "?", message: "Their desk layout file stays.", ok: "Remove", danger: true }).then(function (yes) {
+            if (!yes) return;
+            api("/api/accounts/delete", { name: g.name }).then(function (j) { whisper(j.ok ? "guest removed" : (j.error || "not removed")); paintDesks(); });
+          });
         }));
         body.appendChild(row);
       });
@@ -485,6 +486,12 @@
     dlg.showModal();
   }
 
-  api("/api/config").then(function (c) { cfg = c || {}; label(); });
+  function syncStyleButtons() {
+    var on = stylingOn();
+    var b = document.getElementById("bmDeskStyleBtn"); if (b) b.hidden = !on;
+    var s = document.getElementById("setDeskStyle"); if (s && s.parentNode) s.parentNode.hidden = !on;
+  }
+  api("/api/config").then(function (c) { cfg = c || {}; label(); syncStyleButtons(); });
+  document.addEventListener("rosewood:style-ready", syncStyleButtons);
   window.ROM_SURFACE_WHO = { config: function () { return cfg; }, switchTo: switchTo };
 })();
