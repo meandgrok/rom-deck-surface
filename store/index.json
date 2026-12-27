@@ -1,6 +1,6 @@
 {
   "index_format": 1,
-  "generated": "2026-12-26T16:25:00Z",
+  "generated": "2026-12-27T04:10:40Z",
   "roms": [
     {
       "id": "cc.tfc",
@@ -10,18 +10,18 @@
       "visibility": "public",
       "producer": "CC",
       "description": "A cabinet of folder connectors. Open a folder, preview a file, pop it onto the desk.",
-      "latest": "0.1.2",
-      "tag": "v0.1.2",
-      "asset": "file-cabinet-tool-v0.1.2.rom",
-      "download_url": "https://github.com/meandgrok/file-cabinet-tool/releases/download/v0.1.2/file-cabinet-tool-v0.1.2.rom",
-      "sha256_url": "https://github.com/meandgrok/file-cabinet-tool/releases/download/v0.1.2/file-cabinet-tool-v0.1.2.rom.sha256",
-      "sha256": "97ba9c3c2aeeae98ecd7e56322355447f68ad9616df54397fb19a10558a6e4cd",
+      "latest": "0.1.3",
+      "tag": "v0.1.3",
+      "asset": "file-cabinet-tool-v0.1.3.rom",
+      "download_url": "https://github.com/meandgrok/file-cabinet-tool/releases/download/v0.1.3/file-cabinet-tool-v0.1.3.rom",
+      "sha256_url": "https://github.com/meandgrok/file-cabinet-tool/releases/download/v0.1.3/file-cabinet-tool-v0.1.3.rom.sha256",
+      "sha256": "50c3003261cf646563940a235bcdd26f8d045455086820f1c3d2149df2fe29f1",
       "header": "https://raw.githubusercontent.com/meandgrok/file-cabinet-tool/main/header.png",
-      "changelog": "Adds the Cabinet Overview homepage with live Folder/Missing and Pinned badges, wires the Help connector to the shared Rosewood OS Help binder (with fileCAB's own connectors booklet), and fixes Markdown preview code chip and VOSS sidebar header contrast.",
+      "changelog": "Option 1 v2 clean canvas redesign (single collapsible left rail, spacious editorial canvas, single primary action CTA and overflow menu), Model 2 My Files + Help + app-data/ places, Linux Copy path forward-slash fix, and deepened VOSS Missing badge contrast.",
       "data_paths": [
         "store/"
       ],
-      "release_url": "https://github.com/meandgrok/file-cabinet-tool/releases/tag/v0.1.2"
+      "release_url": "https://github.com/meandgrok/file-cabinet-tool/releases/tag/v0.1.3"
     },
     {
       "id": "cc.cab",
@@ -255,6 +255,96 @@
         "cache/"
       ],
       "release_url": "https://github.com/meandgrok/ems-voynich-bench/releases/tag/v0.1.0"
+    },
+    {
+      "id": "elle.fc2",
+      "title": "firstCOLONY",
+      "category": "Toys & Games",
+      "repo": "meandgrok/first-colony-v2",
+      "visibility": "public",
+      "producer": "ELLE",
+      "description": "Tiny SimCity on Mars: one top-down landing zone with roads, power, habitats, 6-slot greenhouses, TerraFab and Earth orders.",
+      "latest": "0.1.0",
+      "tag": "v0.1.0",
+      "asset": "first-colony-v2-v0.1.0.rom",
+      "download_url": "https://github.com/meandgrok/first-colony-v2/releases/download/v0.1.0/first-colony-v2-v0.1.0.rom",
+      "sha256_url": "https://github.com/meandgrok/first-colony-v2/releases/download/v0.1.0/first-colony-v2-v0.1.0.rom.sha256",
+      "sha256": "62e64c2aa5f0a68e726ce07822fbd2a9a1b63350c0c1ce0efb2b8bdab4e84ed8",
+      "header": "https://raw.githubusercontent.com/meandgrok/first-colony-v2/main/header.png",
+      "changelog": "First Cartridge release (v0.1.0) of First Colony 2 (elle.fc2). Includes the Pass 5 Voss UI, Mission Control, 1x1 Solo Pod with 2x2 merge, Living TerraFab UV wafer mini-game, and astronaut spawning & top-down building rotation fixes.",
+      "data_paths": [
+        "store/",
+        "data/"
+      ],
+      "release_url": "https://github.com/meandgrok/first-colony-v2/releases/tag/v0.1.0"
+    },
+    {
+      "id": "smh.kd1",
+      "title": "clueSTUDIO",
+      "category": "Studios",
+      "repo": "meandgrok/investigate-studio",
+      "visibility": "public",
+      "producer": "SMH",
+      "description": "Investigate Studio, the point-and-click game engine: a story-deck reader for point-and-click rooms and Phoenix Wright style testimony. Something Mattered Here.",
+      "latest": "0.1.0",
+      "tag": "v0.1.0",
+      "asset": "investigate-studio-v0.1.0.rom",
+      "download_url": "https://github.com/meandgrok/investigate-studio/releases/download/v0.1.0/investigate-studio-v0.1.0.rom",
+      "sha256_url": "https://github.com/meandgrok/investigate-studio/releases/download/v0.1.0/investigate-studio-v0.1.0.rom.sha256",
+      "sha256": "9c0e094fb439b0751f79172002ff705f8b375ee33da61ffa67896483085caab7",
+      "header": "https://raw.githubusercontent.com/meandgrok/investigate-studio/main/header.png",
+      "changelog": "First Cartridge release (v0.1.0). Syncs Objects & Rooms manager v2, Scenes & Cast manager, and clean scene ending returns; seeds the starter Missing Meow deck into prod/decks/ on first run and keeps user decks in store/ and prod/decks/ safe on update.",
+      "data_paths": [
+        "store/",
+        "prod/decks/"
+      ],
+      "release_url": "https://github.com/meandgrok/investigate-studio/releases/tag/v0.1.0"
+    },
+    {
+      "id": "elle.cty",
+      "title": "casinoTYCOON",
+      "category": "Toys & Games",
+      "repo": "meandgrok/casino-tycoon-game",
+      "visibility": "public",
+      "producer": "ELLE",
+      "description": "Run a casino floor: buy, place and rotate cabinets, set RTP and bets, run the day, read the KPIs.",
+      "latest": "0.1.0",
+      "tag": "v0.1.0",
+      "asset": "casino-tycoon-game-v0.1.0.rom",
+      "download_url": "https://github.com/meandgrok/casino-tycoon-game/releases/download/v0.1.0/casino-tycoon-game-v0.1.0.rom",
+      "sha256_url": "https://github.com/meandgrok/casino-tycoon-game/releases/download/v0.1.0/casino-tycoon-game-v0.1.0.rom.sha256",
+      "sha256": "7519d19b69ec96b1bbeb263ed627dd643de424d06dfcba7e111b4a5acca48c80",
+      "header": "https://raw.githubusercontent.com/meandgrok/casino-tycoon-game/main/header.png",
+      "changelog": "First Cartridge release (v0.1.0). Syncs the gold BUILD / Manage Casino button, live carpet previews, On the floor tab, and playtest UX pass 2 scroll retention; keeps saves, exports, and custom art safe on update.",
+      "data_paths": [
+        "prod/cty_sys/saves/",
+        "saves/",
+        "exports/",
+        "custom-art/"
+      ],
+      "release_url": "https://github.com/meandgrok/casino-tycoon-game/releases/tag/v0.1.0"
+    },
+    {
+      "id": "edde.ems",
+      "title": "emsGENESIS",
+      "category": "Research",
+      "repo": "meandgrok/ems-tech-bench",
+      "visibility": "public",
+      "producer": "ELLE",
+      "description": "EM translation bench for Genesis. Their database is read; notes are ours.",
+      "latest": "0.1.0",
+      "tag": "v0.1.0",
+      "asset": "ems-tech-bench-v0.1.0.rom",
+      "download_url": "https://github.com/meandgrok/ems-tech-bench/releases/download/v0.1.0/ems-tech-bench-v0.1.0.rom",
+      "sha256_url": "https://github.com/meandgrok/ems-tech-bench/releases/download/v0.1.0/ems-tech-bench-v0.1.0.rom.sha256",
+      "sha256": "cd3c1d7b9200bbc550ddc486403c16b250afb6f55a053cbeba47551375765c50",
+      "header": "https://raw.githubusercontent.com/meandgrok/ems-tech-bench/main/header.png",
+      "changelog": "First Cartridge release (v0.1.0). Ships the Genesis Hebrew & Strong's read-only reference core cleanly in Cartridge format, adopts Alice Case title (emsGENESIS) and Research shelf, and keeps authored rosedoc notes in store/ safe on update.",
+      "data_paths": [
+        "store/",
+        "paper/"
+      ],
+      "release_url": "https://github.com/meandgrok/ems-tech-bench/releases/tag/v0.1.0"
     }
   ]
 }
