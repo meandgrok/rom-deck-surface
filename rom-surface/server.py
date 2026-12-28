@@ -42,6 +42,7 @@ import updater  # update button + code feed (same folder; update.cfg / update.lo
 import fragments  # frag: right-click desk text blocks (self-contained module)
 import deskstyle  # deskstyle-p1: per-mindset design tokens (self-contained module)
 import tints  # mindset-tint 20261120: per-mindset colorway overrides (data/tints.json)
+import mira_sessions
 import mira_cli  # Mira Terminal sandboxed ROM CLI bridge (same folder)
 import colorpick_favs  # colorpick-s1: read-only CLR CAT favorites for the desk-style picker
 
@@ -2652,6 +2653,9 @@ class Handler(SimpleHTTPRequestHandler):
         if urlparse(self.path).path == "/api/mira/cli/list":
             self._mira_cli("/api/mira/cli/list", listing=True)
             return
+        if urlparse(self.path).path == "/api/mira/sessions" or urlparse(self.path).path.startswith("/api/mira/sessions/"):
+            self._mira_sessions(urlparse(self.path).path, writing=False)
+            return
         path = urlparse(self.path).path
         if dictation.handle_local(self, path):
             return
@@ -2955,12 +2959,44 @@ class Handler(SimpleHTTPRequestHandler):
         code, res = mira_cli.run(data.get("line"), clis, app_data_dir(), lock_dir=DATA)
         self._json(code, res)
 
+    def _mira_sessions(self, path: str, writing: bool = False) -> None:
+        """Disk-persisted Mira Terminal session log history (this computer only)."""
+        if not lan_gate.is_local(self):
+            self._json(403, {"ok": False, "error": "Mira session history is available on this computer only"})
+            return
+        if not mira_cli.origin_ok(self.headers):
+            self._json(403, {"ok": False, "error": "Mira session history answers only the desk's own page"})
+            return
+        if writing:
+            data = self._body()
+            sid = str(data.get("session_id") or "")
+            raw = data.get("entries")
+            if raw is None and data.get("entry") is not None:
+                raw = [data.get("entry")]
+            if not isinstance(raw, list):
+                raw = []
+            code, res = mira_sessions.append_entries(DATA, sid, raw, started_at=data.get("started_at"))
+            self._json(code, res)
+            return
+        if path == "/api/mira/sessions":
+            self._json(200, {"ok": True, "sessions": mira_sessions.list_sessions(DATA)})
+            return
+        sid = path.split("/api/mira/sessions/", 1)[1].strip("/")
+        sess = mira_sessions.read_session(DATA, sid)
+        if not sess:
+            self._json(404, {"ok": False, "error": "session not found"})
+            return
+        self._json(200, {"ok": True, "session": sess})
+
     def do_POST(self) -> None:
         if self._routed() or self._host_only():
             return
         path = urlparse(self.path).path
         if path in ("/api/mira/cli", "/api/mira/cli/list", "/api/mira/lock"):
             self._mira_cli(path)
+            return
+        if path == "/api/mira/sessions/append":
+            self._mira_sessions(path, writing=True)
             return
         if dictation.handle_local(self, path):  # before _body: the clip is WAV, not JSON
             return

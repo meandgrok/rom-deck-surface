@@ -384,11 +384,14 @@
   function findRom(id) { for (var i = 0; i < state.roms.length; i++) if (state.roms[i].id === id) return state.roms[i]; return null; }
 
   function paintDockBadge() {
-    var b = document.getElementById("dockStoreBadge");
-    if (!b) return;
     var n = badgeCount();
-    if (n > 0) { b.textContent = String(n); b.hidden = false; }
-    else { b.textContent = ""; b.hidden = true; }
+    var b = document.getElementById("dockStoreBadge");
+    if (b) {
+      if (n > 0) { b.textContent = String(n); b.hidden = false; b.setAttribute("aria-label", n + (n === 1 ? " update available" : " updates available")); }
+      else { b.textContent = ""; b.hidden = true; b.removeAttribute("aria-label"); }
+    }
+    var dot = document.getElementById("dockStartDot");
+    if (dot) dot.hidden = !(n > 0);
   }
 
   // ---------- shell ----------

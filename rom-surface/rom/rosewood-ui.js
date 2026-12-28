@@ -15,8 +15,9 @@
     busy: '<path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/>',
     rec: '<rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M6 11.5a6 6 0 0 0 12 0M12 17.5v3"/>',
     close: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
-    term: '<path d="m5 7.5 5 4.5-5 4.5"/><path d="M12.5 17H19"/>',
-    log: '<path d="M8 6.5h11M8 12h11M8 17.5h11"/><path d="M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01"/>'
+    term: '<path d="M16.5 4.5v15"/><path d="M7.5 5l9 7-9 7"/>',
+    log: '<path d="M8 6.5h11M8 12h11M8 17.5h11"/><path d="M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01"/>',
+    history: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5l3.2 2"/>'
   };
   function svg(name, cls) {
     return '<svg class="' + (cls || "rw-ic") + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + (ICONS[name] || ICONS.info) + "</svg>";
@@ -44,14 +45,49 @@
     }
   }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ["open"] });
 
-  // ---------- session log ----------
+  // ---------- session log (with disk persistence) ----------
   var entries = [];
   var logOn = true;
   try { logOn = localStorage.getItem("rosewood.sessionLog") !== "off"; } catch (e) {}
+  function pad2(n) { return (n < 10 ? "0" : "") + n; }
   function stamp(t) {
     var d = new Date(t);
-    function p(n) { return (n < 10 ? "0" : "") + n; }
-    return p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds());
+    return pad2(d.getHours()) + ":" + pad2(d.getMinutes()) + ":" + pad2(d.getSeconds());
+  }
+  function stampDate(t) {
+    if (!t) return "";
+    var d = new Date(t);
+    var months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    return months[d.getMonth()] + " " + d.getDate() + " · " + pad2(d.getHours()) + ":" + pad2(d.getMinutes());
+  }
+  var sessionStartedAt = Date.now();
+  var sessionId = (function () {
+    var d = new Date(sessionStartedAt);
+    var hex = Math.floor(Math.random() * 0xffff).toString(16);
+    while (hex.length < 4) hex = "0" + hex;
+    return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()) + "_" +
+      pad2(d.getHours()) + pad2(d.getMinutes()) + pad2(d.getSeconds()) + "_" + hex;
+  })();
+  var pendingPersist = [];
+  var persistInFlight = false;
+  function flushPersist() {
+    if (persistInFlight || !pendingPersist.length) return;
+    persistInFlight = true;
+    var batch = pendingPersist.splice(0, 40);
+    fetch("/api/mira/sessions/append", {
+      method: "POST",
+      credentials: "same-origin",
+      keepalive: true,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ session_id: sessionId, started_at: sessionStartedAt, entries: batch })
+    }).catch(function () {}).finally(function () {
+      persistInFlight = false;
+      if (pendingPersist.length) flushPersist();
+    });
+  }
+  function persistEntry(e) {
+    pendingPersist.push(e);
+    flushPersist();
   }
   function record(message, o) {
     o = o || {};
@@ -65,6 +101,8 @@
     if (entries.length > LOG_MAX) entries.shift();
     if (term && logOn) appendLog(e);
     paintLogToggle();
+    persistEntry(e);
+    if (histOpen && histSelected === sessionId) renderHistDetail({ id: sessionId, started_at: sessionStartedAt, entries: entries });
     return e;
   }
 
@@ -135,7 +173,7 @@
   }
 
   window.RosewoodToast = { show: toast, dismiss: dismiss, status: status, duration: TOAST_MS, errorDuration: TOAST_ERR_MS };
-  window.RosewoodLog = { add: record, entries: function () { return entries.slice(); } };
+  window.RosewoodLog = { add: record, entries: function () { return entries.slice(); }, sessionId: function () { return sessionId; } };
   document.addEventListener("rosewood:toast", function (e) { if (e.detail) toast(e.detail); });
   document.addEventListener("rosewood:log", function (e) { if (e.detail) record(e.detail.message, e.detail); });
   // dsc-load.js notes (skin installs) join the same stack.
@@ -385,6 +423,8 @@
         ["session", "print this session's changelog here"],
         ["session <N>", "only the last N entries, e.g. session 10"],
         ["session on / off", "show or hide the live session log"],
+        ["history", "list saved sessions on disk"],
+        ["history <N>", "print a saved session by number"],
         ["log", "same as session"]
       ]);
       group(b, "ROM CLIs", cliRows(list));
@@ -545,7 +585,7 @@
   function run(raw) {
     var s = String(raw || "").trim();
     if (!s) return;
-    line(">| " + s, "echo");
+    line("ʞ " + s, "echo");
     var low = s.toLowerCase().replace(/\s+/g, " ");
     var H = host();
     if (low === "help" || low === "?") { printHelp(); return; }
@@ -559,6 +599,11 @@
       return;
     }
     if (/^(?:session|log)\s/.test(low)) { line("try: session · session 10 · session on · session off"); return; }
+    if (low === "history" || low.indexOf("history ") === 0) {
+      var hArg = low === "history" ? "" : s.slice(8).trim();
+      runHistoryCmd(hArg);
+      return;
+    }
     if (low === "papers please") { printPapers(H.papers ? H.papers() : ["papers please · desk"]); return; }
     if (low === "dress up list") {
       Promise.resolve(H.skins ? H.skins() : []).then(function (list) {
@@ -601,6 +646,197 @@
       line("that word doesn't live here · try help");
     });
   }
+  var histBtn = null, histPane = null, histListEl = null, histDetailEl = null;
+  var histOpen = false, histSelected = "";
+  var TERM_MIN_W = 360, TERM_MIN_H = 240, TERM_DOCK_H = 68;
+  function raiseTerm() {
+    if (!term) return;
+    var z = (window.RosewoodHost && typeof window.RosewoodHost.nextZ === "function") ? window.RosewoodHost.nextZ() : 20;
+    term.style.zIndex = String(Math.min(8999, Math.max(10, z)));
+  }
+  function saveTermRect() {
+    if (!term || term.hidden) return;
+    var r = term.getBoundingClientRect();
+    if (r.width < 100 || r.height < 100) return;
+    try {
+      sessionStorage.setItem("rosewood.miraTermRect", JSON.stringify({
+        left: Math.round(r.left), top: Math.round(r.top),
+        width: Math.round(r.width), height: Math.round(r.height)
+      }));
+    } catch (e) {}
+  }
+  function clampTermRect(left, top, width, height) {
+    var maxW = Math.max(TERM_MIN_W, innerWidth - 24);
+    var maxH = Math.max(TERM_MIN_H, innerHeight - TERM_DOCK_H - 12);
+    var w = Math.max(TERM_MIN_W, Math.min(maxW, Math.round(width)));
+    var h = Math.max(TERM_MIN_H, Math.min(maxH, Math.round(height)));
+    var l = Math.max(12, Math.min(innerWidth - w - 12, Math.round(left)));
+    var t = Math.max(12, Math.min(innerHeight - h - TERM_DOCK_H, Math.round(top)));
+    return { left: l, top: t, width: w, height: h };
+  }
+  function applyTermRect(rect) {
+    if (!term || !rect) return;
+    var c = clampTermRect(rect.left, rect.top, rect.width, rect.height);
+    term.style.left = c.left + "px";
+    term.style.top = c.top + "px";
+    term.style.right = "auto";
+    term.style.bottom = "auto";
+    term.style.width = c.width + "px";
+    term.style.height = c.height + "px";
+  }
+  function restoreTermRect() {
+    try {
+      var raw = sessionStorage.getItem("rosewood.miraTermRect");
+      if (!raw) return;
+      var r = JSON.parse(raw);
+      if (r && r.width && r.height) applyTermRect(r);
+    } catch (e) {}
+  }
+  function fetchSessions() {
+    return fetch("/api/mira/sessions", { credentials: "same-origin", cache: "no-store" })
+      .then(function (r) { return r.json(); })
+      .then(function (d) { return (d && d.ok && Array.isArray(d.sessions)) ? d.sessions : []; })
+      .catch(function () { return []; });
+  }
+  function fetchSessionDetail(id) {
+    if (id === sessionId) return Promise.resolve({ id: sessionId, started_at: sessionStartedAt, entries: entries.slice() });
+    return fetch("/api/mira/sessions/" + encodeURIComponent(id), { credentials: "same-origin", cache: "no-store" })
+      .then(function (r) { return r.json(); })
+      .then(function (d) { return (d && d.ok && d.session) ? d.session : null; })
+      .catch(function () { return null; });
+  }
+  function runHistoryCmd(arg) {
+    fetchSessions().then(function (list) {
+      if (!arg) {
+        var b = block("rw-term-session");
+        var head = el("div", "rw-term-head");
+        head.appendChild(el("span", "rw-term-head-title", "Saved sessions"));
+        head.appendChild(el("span", "rw-term-head-sub", list.length ? list.length + (list.length === 1 ? " session on disk" : " sessions on disk") : "none saved yet"));
+        b.appendChild(head);
+        if (!list.length) {
+          b.appendChild(el("div", "rw-term-empty", "Actions and toasts are saved automatically as you work."));
+          scrollEnd();
+          return;
+        }
+        list.slice(0, 15).forEach(function (s, idx) {
+          var row = el("div", "rw-term-row is-log");
+          row.appendChild(el("span", "rw-term-tag", "#" + (idx + 1)));
+          row.appendChild(el("span", "rw-term-time", stampDate(s.started_at || s.updated_at)));
+          row.appendChild(el("span", "rw-term-src", s.count + (s.count === 1 ? " entry" : " entries") + (s.id === sessionId ? " · live" : "")));
+          row.appendChild(el("span", "rw-term-msg", s.preview || s.id));
+          b.appendChild(row);
+        });
+        scrollEnd();
+        return;
+      }
+      var target = null;
+      if (/^#?d+$/.test(arg)) {
+        var n = parseInt(arg.replace(/^#/, ""), 10);
+        if (n >= 1 && n <= list.length) target = list[n - 1].id;
+      } else {
+        target = arg;
+      }
+      if (!target) { line("no saved session matching " + arg); return; }
+      fetchSessionDetail(target).then(function (sess) {
+        if (!sess) { line("session not found: " + arg); return; }
+        var b = block("rw-term-session");
+        var head = el("div", "rw-term-head");
+        head.appendChild(el("span", "rw-term-head-title", "Session · " + stampDate(sess.started_at)));
+        head.appendChild(el("span", "rw-term-head-sub", sess.entries.length + (sess.entries.length === 1 ? " entry" : " entries")));
+        b.appendChild(head);
+        sess.entries.forEach(function (e) {
+          var row = el("div", "rw-term-row is-log");
+          row.setAttribute("data-kind", e.kind || "info");
+          row.appendChild(el("span", "rw-term-tag", e.type === "toast" ? "toast" : "desk"));
+          row.appendChild(el("span", "rw-term-time", stamp(e.at)));
+          row.appendChild(el("span", "rw-term-src", e.source || "Rosewood OS"));
+          row.appendChild(el("span", "rw-term-msg", e.message || ""));
+          b.appendChild(row);
+        });
+        scrollEnd();
+      });
+    });
+  }
+  function renderHistDetail(sess) {
+    if (!histDetailEl) return;
+    histDetailEl.textContent = "";
+    if (!sess) {
+      histDetailEl.appendChild(el("div", "rw-term-empty", "Select a session to inspect its log."));
+      return;
+    }
+    var head = el("div", "rw-term-hist-head");
+    var label = (sess.id === sessionId ? "Current session" : stampDate(sess.started_at)) + " · " + sess.entries.length + (sess.entries.length === 1 ? " entry" : " entries");
+    head.appendChild(el("span", "rw-term-hist-title", label));
+    histDetailEl.appendChild(head);
+    if (!sess.entries.length) {
+      histDetailEl.appendChild(el("div", "rw-term-empty", "No entries recorded in this session yet."));
+      return;
+    }
+    sess.entries.forEach(function (e) {
+      var row = el("div", "rw-term-row is-log");
+      row.setAttribute("data-kind", e.kind || "info");
+      row.appendChild(el("span", "rw-term-tag", e.type === "toast" ? "toast" : "desk"));
+      row.appendChild(el("span", "rw-term-time", stamp(e.at)));
+      row.appendChild(el("span", "rw-term-src", e.source || "Rosewood OS"));
+      row.appendChild(el("span", "rw-term-msg", e.message || ""));
+      histDetailEl.appendChild(row);
+    });
+  }
+  function loadHistoryView() {
+    if (!histListEl || !histDetailEl) return Promise.resolve();
+    histListEl.textContent = "";
+    histListEl.appendChild(el("div", "rw-term-empty", "Loading…"));
+    return fetchSessions().then(function (saved) {
+      histListEl.textContent = "";
+      var merged = [];
+      var hasCurrent = false;
+      saved.forEach(function (s) {
+        if (s.id === sessionId) { hasCurrent = true; merged.push(s); }
+        else merged.push(s);
+      });
+      if (!hasCurrent) {
+        merged.unshift({
+          id: sessionId,
+          started_at: sessionStartedAt,
+          updated_at: entries.length ? entries[entries.length - 1].at : sessionStartedAt,
+          count: entries.length,
+          preview: entries.length ? entries[entries.length - 1].message : "Live session"
+        });
+      }
+      if (!histSelected || !merged.some(function (x) { return x.id === histSelected; })) {
+        histSelected = merged.length ? merged[0].id : sessionId;
+      }
+      merged.forEach(function (s) {
+        var btn = el("button", "rw-term-hist-item" + (s.id === histSelected ? " is-active" : ""));
+        btn.type = "button";
+        btn.setAttribute("data-session-id", s.id);
+        var top = el("div", "rw-term-hist-top");
+        top.appendChild(el("span", "rw-term-hist-when", s.id === sessionId ? "Current session" : stampDate(s.started_at || s.updated_at)));
+        top.appendChild(el("span", "rw-term-hist-cnt", String(s.count)));
+        btn.appendChild(top);
+        btn.appendChild(el("div", "rw-term-hist-prev", s.preview || "No entries yet"));
+        btn.addEventListener("click", function () {
+          histSelected = s.id;
+          histListEl.querySelectorAll(".rw-term-hist-item").forEach(function (n) {
+            n.classList.toggle("is-active", n.getAttribute("data-session-id") === s.id);
+          });
+          fetchSessionDetail(s.id).then(renderHistDetail);
+        });
+        histListEl.appendChild(btn);
+      });
+      return fetchSessionDetail(histSelected).then(renderHistDetail);
+    });
+  }
+  function setHistoryOpen(on) {
+    histOpen = !!on;
+    if (histBtn) {
+      histBtn.setAttribute("aria-expanded", histOpen ? "true" : "false");
+      histBtn.setAttribute("aria-pressed", histOpen ? "true" : "false");
+    }
+    if (histPane) histPane.hidden = !histOpen;
+    if (out) out.hidden = histOpen;
+    if (histOpen) loadHistoryView();
+  }
   function buildTerm() {
     term = el("section", "rw-term");
     term.id = "rwTerm";
@@ -612,6 +848,13 @@
     bar.appendChild(mark);
     bar.appendChild(el("span", "rw-term-title", "Mira Terminal"));
     bar.appendChild(el("span", "rw-term-ver", "ver. ʞ"));
+    histBtn = el("button", "rw-term-log rw-term-hist"); histBtn.type = "button";
+    histBtn.setAttribute("aria-expanded", "false");
+    histBtn.setAttribute("aria-pressed", "false");
+    histBtn.setAttribute("data-tip", "Browse saved session history");
+    histBtn.innerHTML = svg("history") + "<span>History</span>";
+    histBtn.addEventListener("click", function () { setHistoryOpen(!histOpen); });
+    bar.appendChild(histBtn);
     logBtn = el("button", "rw-term-log"); logBtn.type = "button";
     logBtn.innerHTML = svg("log") + "<span></span>";
     logBtn.addEventListener("click", function () { setLog(!logOn); input.focus(); });
@@ -621,13 +864,22 @@
     x.addEventListener("click", closeTerm);
     bar.appendChild(x);
     out = el("div", "rw-term-out"); out.setAttribute("role", "log"); out.setAttribute("aria-live", "polite");
+    histPane = el("div", "rw-term-hist-pane"); histPane.hidden = true;
+    histListEl = el("div", "rw-term-hist-list");
+    histDetailEl = el("div", "rw-term-hist-detail");
+    histPane.appendChild(histListEl);
+    histPane.appendChild(histDetailEl);
     var form = el("form", "rw-term-line");
-    form.appendChild(el("span", "rw-term-ps", ">|"));
+    var ps = el("span", "rw-term-ps");
+    ps.setAttribute("aria-hidden", "true");
+    ps.innerHTML = svg("term", "rw-ic rw-term-ps-ic");
+    form.appendChild(ps);
     input = el("input", "rw-term-in"); input.type = "text"; input.autocomplete = "off"; input.spellcheck = false;
     input.setAttribute("aria-label", "Mira Terminal command"); input.placeholder = "help";
     form.appendChild(input);
     form.addEventListener("submit", function (e) {
       e.preventDefault();
+      if (histOpen) setHistoryOpen(false);
       var v = input.value; input.value = "";
       if (v.trim()) { hist.push(v); hi = hist.length; }
       run(v);
@@ -636,29 +888,69 @@
       if (e.key === "ArrowUp" && hist.length) { e.preventDefault(); hi = Math.max(0, hi - 1); input.value = hist[hi]; }
       else if (e.key === "ArrowDown" && hist.length) { e.preventDefault(); hi = Math.min(hist.length, hi + 1); input.value = hist[hi] || ""; }
     });
-    term.appendChild(bar); term.appendChild(out); term.appendChild(form);
+    term.appendChild(bar); term.appendChild(out); term.appendChild(histPane); term.appendChild(form);
+    // Drag-resize handles (edges + corners) with viewport clamping
+    ["n", "s", "e", "w", "ne", "nw", "se", "sw"].forEach(function (dir) {
+      var h = el("div", "rw-term-rz rw-term-rz-" + dir);
+      h.setAttribute("data-rz", dir);
+      h.addEventListener("pointerdown", function (e) {
+        e.preventDefault(); e.stopPropagation();
+        raiseTerm();
+        var r = term.getBoundingClientRect();
+        var sx = e.clientX, sy = e.clientY;
+        var sl = r.left, st = r.top, sw = r.width, sh = r.height;
+        function mv(ev) {
+          var dx = ev.clientX - sx, dy = ev.clientY - sy;
+          var nl = sl, nt = st, nw = sw, nh = sh;
+          if (dir.indexOf("e") >= 0) nw = sw + dx;
+          if (dir.indexOf("s") >= 0) nh = sh + dy;
+          if (dir.indexOf("w") >= 0) {
+            nw = Math.max(TERM_MIN_W, sw - dx);
+            nl = sl + (sw - nw);
+          }
+          if (dir.indexOf("n") >= 0) {
+            nh = Math.max(TERM_MIN_H, sh - dy);
+            nt = st + (sh - nh);
+          }
+          applyTermRect({ left: nl, top: nt, width: nw, height: nh });
+        }
+        function up() {
+          removeEventListener("pointermove", mv);
+          removeEventListener("pointerup", up);
+          saveTermRect();
+        }
+        addEventListener("pointermove", mv);
+        addEventListener("pointerup", up);
+      });
+      term.appendChild(h);
+    });
     term.addEventListener("keydown", function (e) {
-      if (e.key === "Escape") { e.preventDefault(); closeTerm(); }
+      if (e.key === "Escape") { e.preventDefault(); if (histOpen) setHistoryOpen(false); else closeTerm(); }
       e.stopPropagation();
     });
-    term.addEventListener("pointerdown", function (e) { e.stopPropagation(); });
+    term.addEventListener("pointerdown", function (e) { raiseTerm(); e.stopPropagation(); });
     term.addEventListener("wheel", function (e) { e.stopPropagation(); }, { passive: true });
     bar.addEventListener("pointerdown", function (e) {
       if (e.target.closest("button")) return;
+      raiseTerm();
       var r = term.getBoundingClientRect(), ox = e.clientX - r.left, oy = e.clientY - r.top;
       function mv(ev) {
-        term.style.left = Math.max(0, Math.min(innerWidth - 80, ev.clientX - ox)) + "px";
-        term.style.top = Math.max(0, Math.min(innerHeight - 40, ev.clientY - oy)) + "px";
-        term.style.bottom = "auto";
+        applyTermRect({ left: ev.clientX - ox, top: ev.clientY - oy, width: r.width, height: r.height });
       }
-      function up() { removeEventListener("pointermove", mv); removeEventListener("pointerup", up); }
+      function up() { removeEventListener("pointermove", mv); removeEventListener("pointerup", up); saveTermRect(); }
       addEventListener("pointermove", mv); addEventListener("pointerup", up);
+    });
+    window.addEventListener("resize", function () {
+      if (!term || term.hidden || !term.style.left) return;
+      var r = term.getBoundingClientRect();
+      applyTermRect({ left: r.left, top: r.top, width: r.width, height: r.height });
     });
     document.body.appendChild(term);
     line("Mira is listening · say help", "reply");
     out.firstChild.classList.add("is-hello");
     if (logOn) entries.forEach(appendLog);
     paintLogToggle();
+    restoreTermRect();
   }
   function isOpen() { return !!term && !term.hidden; }
   function syncDock() {
@@ -668,8 +960,23 @@
   function openTerm() {
     if (!term) buildTerm();
     term.hidden = false;
-    out.scrollTop = out.scrollHeight;
-    input.focus({ preventScroll: true });
+    raiseTerm();
+    if (term.style.left) {
+      applyTermRect({ left: term.offsetLeft, top: term.offsetTop, width: term.offsetWidth, height: term.offsetHeight });
+    } else {
+      var cab = document.getElementById("cabdock");
+      var cabRight = (cab && !cab.hidden && cab.getBoundingClientRect().left > innerWidth * 0.5) ? cab.getBoundingClientRect().width : 0;
+      if (cabRight > 0) {
+        var tw = term.offsetWidth || 560, th = term.offsetHeight || 380;
+        applyTermRect({ left: innerWidth - cabRight - tw - 18, top: innerHeight - TERM_DOCK_H - th - 4, width: tw, height: th });
+      }
+    }
+    if (!histOpen) {
+      out.scrollTop = out.scrollHeight;
+      input.focus({ preventScroll: true });
+    } else {
+      loadHistoryView();
+    }
     syncDock();
   }
   function closeTerm() {
@@ -697,5 +1004,5 @@
   }, true);
   var dockBtn = document.getElementById("dockTerm");
   if (dockBtn) dockBtn.addEventListener("click", toggleTerm);
-  window.RosewoodTerminal = { open: openTerm, close: closeTerm, toggle: toggleTerm, isOpen: isOpen, setLog: setLog };
+  window.RosewoodTerminal = { open: openTerm, close: closeTerm, toggle: toggleTerm, isOpen: isOpen, setLog: setLog, setHistory: setHistoryOpen, loadHistory: loadHistoryView };
 })();

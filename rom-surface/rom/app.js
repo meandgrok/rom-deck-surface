@@ -10,7 +10,7 @@
   var cabActive = {};       // CAB_FOLLOW 20261120: window id -> last path announced to CAB
   var activeMindset = "";   // DBX_MINDSET 20261120: current Surface profile id, posted to seated roms
   var memory = { view: null, windows: {} };
-  var topZ = 1;
+  var topZ = 10;
   // multi-monitor: ?view=N = this monitor's own pan/zoom (0 = the main one, kept in layout.json)
   var VIEW_N = +((/[?&]view=(\d+)/.exec(location.search) || [])[1] || 0);
   var VIEW_KEY = "cc.srf.view." + VIEW_N;
@@ -1536,10 +1536,31 @@
   }
   window.addEventListener("message", function (e) {
     var d = e.data;
-    if (!d || d.desk !== "cc.srf") return;
+    if (!d || typeof d !== "object") return;
+    var isRwToast = d.type === "rosewood:toast";
+    var isRwLog = d.type === "rosewood:log";
+    if (d.desk !== "cc.srf" && !isRwToast && !isRwLog) return;
     var w = null;
     Object.keys(wins).forEach(function (k) { if (wins[k].frame && wins[k].frame.contentWindow === e.source) w = wins[k]; });
     if (!w || e.origin !== originOf(w.frame.src)) return; // only our own seated frames
+    if (isRwToast) {
+      if (window.RosewoodToast) {
+        var rMsg = String(d.message || d.text || "");
+        var rKind = String(d.kind || (d.bad ? "error" : "info"));
+        var rSrc = String(d.source || winName(w) || d.rom || "ROM");
+        window.RosewoodToast.show(rMsg, { kind: rKind, source: rSrc });
+      }
+      return;
+    }
+    if (isRwLog) {
+      if (window.RosewoodLog) {
+        var lMsg = String(d.message || d.text || "");
+        var lKind = String(d.kind || "info");
+        var lSrc = String(d.source || winName(w) || d.rom || "ROM");
+        window.RosewoodLog.add(lMsg, { kind: lKind, source: lSrc });
+      }
+      return;
+    }
     if (d.t === "mindset-ready") { w._ready = true; if (w._veil) w._veil.onReady(); }
     else if (d.t === "toast") { if (window.RosewoodToast) window.RosewoodToast.show(String(d.message || ""), { kind: String(d.kind || "info"), source: winName(w) }); }
     else if (d.t === "log") { if (window.RosewoodLog) window.RosewoodLog.add(String(d.message || ""), { kind: String(d.kind || "info"), source: winName(w) }); }
@@ -3079,10 +3100,13 @@
   // CAB_HEADER 20261213: the dock's one title bar shows the name of the open file; CAB says it (desk: "cc.cab").
   window.addEventListener("message", function (e) {
     var d = e.data;
-    if (!d || d.desk !== "cc.srf" || !cabFrame || e.source !== cabFrame.contentWindow) return;
+    if (!d || typeof d !== "object" || !cabFrame || e.source !== cabFrame.contentWindow) return;
+    var isCabRwToast = d.type === "rosewood:toast";
+    var isCabRwLog = d.type === "rosewood:log";
+    if (d.desk !== "cc.srf" && !isCabRwToast && !isCabRwLog) return;
     if (e.origin !== originOf(cabFrame.src || cab.url)) return;
-    if (d.t === "toast" && window.RosewoodToast) window.RosewoodToast.show(String(d.message || ""), { kind: String(d.kind || "info"), source: "sideCAB" });
-    else if (d.t === "log" && window.RosewoodLog) window.RosewoodLog.add(String(d.message || ""), { kind: String(d.kind || "info"), source: "sideCAB" });
+    if ((d.t === "toast" || isCabRwToast) && window.RosewoodToast) window.RosewoodToast.show(String(d.message || d.text || ""), { kind: String(d.kind || (d.bad ? "error" : "info")), source: String(d.source || "sideCAB") });
+    else if ((d.t === "log" || isCabRwLog) && window.RosewoodLog) window.RosewoodLog.add(String(d.message || d.text || ""), { kind: String(d.kind || "info"), source: String(d.source || "sideCAB") });
     else if (d.t === "terminal" && window.RosewoodTerminal) window.RosewoodTerminal.toggle();
   });
   window.addEventListener("message", function (e) {
@@ -4750,6 +4774,7 @@
   };
   window.RosewoodHost = {
     openRom: function (id) { if (typeof openRom === "function") openRom(id); },
+    nextZ: function () { topZ = Math.min(8999, topZ + 1); return topZ; },
     refreshTiles: function () {
       if (typeof loadTiles !== "function") return Promise.resolve();
       return loadTiles().then(function () { if (typeof paintDockList === "function") paintDockList(); }, function () {});
@@ -5038,10 +5063,14 @@
     });
   })();
   function updateStoreBadge(count) {
+    var n = Math.max(0, Number(count) || 0);
     var b = $("#dockStoreBadge");
-    if (!b) return;
-    if (count > 0) { b.textContent = String(count); b.hidden = false; }
-    else { b.textContent = ""; b.hidden = true; }
+    if (b) {
+      if (n > 0) { b.textContent = String(n); b.hidden = false; b.setAttribute("aria-label", n + (n === 1 ? " update available" : " updates available")); }
+      else { b.textContent = ""; b.hidden = true; b.removeAttribute("aria-label"); }
+    }
+    var dot = $("#dockStartDot");
+    if (dot) dot.hidden = !(n > 0);
   }
   // Quietly check for ROM updates on boot to light up the Store badge when updates exist
   fetch("/api/store", { cache: "no-store" })

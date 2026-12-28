@@ -30,5 +30,35 @@ class RosewoodUi(unittest.TestCase):
             self.assertIn("--dex-role-toast:", css)
 
 
+    def test_mira_polish_sweep(self) -> None:
+        idx = (ROM / "index.html").read_text(encoding="utf-8")
+        ui_js = (ROM / "rosewood-ui.js").read_text(encoding="utf-8")
+        ui_css = (ROM / "rosewood-ui.css").read_text(encoding="utf-8")
+        app_js = (ROM / "app.js").read_text(encoding="utf-8")
+        app_css = (ROM / "app.css").read_text(encoding="utf-8")
+
+        # Backwards-K SVG sigil in dock button and Mira Terminal JS
+        self.assertIn('M16.5 4.5v15', idx)
+        self.assertIn('M16.5 4.5v15', ui_js)
+        self.assertNotIn('m5 7.5 5 4.5-5 4.5', idx)
+        self.assertNotIn('m5 7.5 5 4.5-5 4.5', ui_js)
+
+        # Host listens for rosewood:toast postMessage from seated ROMs
+        self.assertIn('d.type === "rosewood:toast"', app_js)
+
+        # Mira Terminal default position clear of Start Menu (bottom-right) and normal stacking below dock/Start Menu
+        self.assertIn("right: 22px; left: auto; bottom: 72px; z-index: 2;", ui_css)
+        self.assertIn("z-index: 10000;", app_css)
+        self.assertIn("rw-term-rz-se", ui_css)
+
+        # Persisted Mira session history UI and endpoint wiring
+        self.assertIn("/api/mira/sessions/append", ui_js)
+        self.assertIn("/api/mira/sessions", ui_js)
+
+        # Start Menu Store badge + Start dot synced
+        self.assertIn("dockStoreBadge", app_js)
+        self.assertIn("dockStartDot", app_js)
+
+
 if __name__ == "__main__":
     unittest.main()
