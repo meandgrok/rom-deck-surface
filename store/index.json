@@ -1,6 +1,6 @@
 {
   "index_format": 1,
-  "generated": "2026-12-28T15:48:30Z",
+  "generated": "2026-12-28T17:06:58Z",
   "roms": [
     {
       "id": "cc.tfc",
@@ -44,18 +44,18 @@
       "visibility": "public",
       "producer": "CC",
       "description": "The cabinet for whatever file you are on. Reads and writes through THE FILE CABINET.",
-      "latest": "0.1.1",
-      "tag": "v0.1.1",
-      "asset": "cab-tool-v0.1.1.rom",
-      "download_url": "https://github.com/meandgrok/cab-tool/releases/download/v0.1.1/cab-tool-v0.1.1.rom",
-      "sha256_url": "https://github.com/meandgrok/cab-tool/releases/download/v0.1.1/cab-tool-v0.1.1.rom.sha256",
-      "sha256": "40e6a043e6890ab8ab8180497f37e2c2398b87c4c89fa14f486d65a7b82c54ba",
+      "latest": "0.1.2",
+      "tag": "v0.1.2",
+      "asset": "cab-tool-v0.1.2.rom",
+      "download_url": "https://github.com/meandgrok/cab-tool/releases/download/v0.1.2/cab-tool-v0.1.2.rom",
+      "sha256_url": "https://github.com/meandgrok/cab-tool/releases/download/v0.1.2/cab-tool-v0.1.2.rom.sha256",
+      "sha256": "99656a9b1d0a3330fa9b075da2146273d60cd4d892fbed24997bdd3a4218ec48",
       "header": "https://raw.githubusercontent.com/meandgrok/cab-tool/main/header.png",
-      "changelog": "Full Rosewood HIG polish for docked side-cabinet use, canonical house colors, and quiet borderless icons.",
+      "changelog": "sideCAB v0.1.2 follows the file you select in datBOX, and clears when nothing with a cabinet is selected. If you are in the middle of an edit you have not confirmed, sideCAB keeps your typed text and catches up after you confirm or cancel.",
       "data_paths": [
         "store/"
       ],
-      "release_url": "https://github.com/meandgrok/cab-tool/releases/tag/v0.1.0",
+      "release_url": "https://github.com/meandgrok/cab-tool/releases/tag/v0.1.2",
       "pitch": "Notes and clues that stay beside the file you have open.",
       "about": "sideCAB keeps notes and clues beside the file you have open. It reads and writes through fileCAB, so your notes stay with the right file.",
       "highlights": [
@@ -63,11 +63,13 @@
         "Works hand in hand with fileCAB",
         "Your glossary and helper notes stay safe"
       ],
-      "whats_new_summary": "Full Rosewood HIG polish for docked side-cabinet use, canonical house colors, and quiet borderless icons.",
+      "whats_new_summary": "sideCAB follows your datBOX selection, clears when nothing is selected, and keeps an edit you have not confirmed.",
       "whats_new": [
-        "Consistent five-house cabinet colors tuned for both Orbital Obsidian and Solar Alabaster.",
-        "Quiet borderless icon controls and custom right-click menus with matching SVG icons.",
-        "Title bar keeps sideCAB visible alongside the active cabinet."
+        "Selecting a roseDOC card or a markdown page in datBOX shows that item's cabinet in sideCAB, including when sideCAB is popped out.",
+        "When datBOX has nothing with a cabinet selected, sideCAB returns to its open-a-file prompt.",
+        "While sideCAB is pinned, it stays on the item you pinned. Unpinning lets it follow again.",
+        "If you have typed changes in an edit you have not confirmed, sideCAB keeps your text. After you confirm or cancel, it catches up to the latest selection.",
+        "Your glossary and helper notes are kept when updating."
       ]
     },
     {
@@ -220,18 +222,18 @@
       "visibility": "public",
       "producer": "CC",
       "description": "Decks of rosedocs as bins in columns. Pick a bin, open a card, read or edit it.",
-      "latest": "0.1.1",
-      "tag": "v0.1.1",
-      "asset": "datbox-tool-v0.1.1.rom",
-      "download_url": "https://github.com/meandgrok/datbox-tool/releases/download/v0.1.1/datbox-tool-v0.1.1.rom",
-      "sha256_url": "https://github.com/meandgrok/datbox-tool/releases/download/v0.1.1/datbox-tool-v0.1.1.rom.sha256",
-      "sha256": "1be116246c4a17b602edbbc512841b872a287b86fa67a1ab3729033dc12f8c8f",
+      "latest": "0.1.2",
+      "tag": "v0.1.2",
+      "asset": "datbox-tool-v0.1.2.rom",
+      "download_url": "https://github.com/meandgrok/datbox-tool/releases/download/v0.1.2/datbox-tool-v0.1.2.rom",
+      "sha256_url": "https://github.com/meandgrok/datbox-tool/releases/download/v0.1.2/datbox-tool-v0.1.2.rom.sha256",
+      "sha256": "7595f456361710c7128fe8675f429a88705e33aa815ba7b5f952983e6c181a62",
       "header": "https://raw.githubusercontent.com/meandgrok/datbox-tool/main/header.png",
-      "changelog": "Full Rosewood HIG polish with canonical five-house cabinet colors, custom modals, and cleaner card chrome.",
+      "changelog": "datBOX v0.1.2 keeps sideCAB in step with what you have selected. Opening a roseDOC card or a markdown page shows its cabinet in sideCAB, and clicking a bin, the deck root, or another deck clears sideCAB.",
       "data_paths": [
         "store/"
       ],
-      "release_url": "https://github.com/meandgrok/datbox-tool/releases/tag/v0.1.0",
+      "release_url": "https://github.com/meandgrok/datbox-tool/releases/tag/v0.1.2",
       "pitch": "Notes arranged as bins you can browse like cards.",
       "about": "datBOX arranges your notes as decks of bins in columns. Pick a bin, open a card, and read or edit it.",
       "highlights": [
@@ -239,11 +241,14 @@
         "Open a card to read or edit",
         "Your decks and cards stay safe"
       ],
-      "whats_new_summary": "Full Rosewood HIG polish with canonical five-house cabinet colors, custom modals, and cleaner card chrome.",
+      "whats_new_summary": "sideCAB now follows the roseDOC card or markdown page you select in datBOX, and clears when you leave it.",
       "whats_new": [
-        "Consistent five-house cabinet colors across both Orbital Obsidian and Solar Alabaster.",
-        "Custom Rosewood tooltips, modals, and right-click menus with matching SVG icons.",
-        "Quiet top-bar controls and refined primary CTA styling."
+        "Opening a roseDOC card or a markdown page in datBOX shows that item's cabinet in sideCAB.",
+        "Following a wiki link updates sideCAB to the linked card.",
+        "Clicking a bin, going back to the deck root, or switching to another deck clears sideCAB.",
+        "Back and Forward restore the cabinet for the card you return to.",
+        "Opening datBOX at the deck root does not wipe a cabinet that is already open in sideCAB.",
+        "Your decks and cards are kept when updating."
       ]
     },
     {
