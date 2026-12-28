@@ -1,6 +1,6 @@
 {
   "index_format": 1,
-  "generated": "2026-12-28T17:06:58Z",
+  "generated": "2026-12-28T17:45:36Z",
   "roms": [
     {
       "id": "cc.tfc",
@@ -44,18 +44,18 @@
       "visibility": "public",
       "producer": "CC",
       "description": "The cabinet for whatever file you are on. Reads and writes through THE FILE CABINET.",
-      "latest": "0.1.2",
-      "tag": "v0.1.2",
-      "asset": "cab-tool-v0.1.2.rom",
-      "download_url": "https://github.com/meandgrok/cab-tool/releases/download/v0.1.2/cab-tool-v0.1.2.rom",
-      "sha256_url": "https://github.com/meandgrok/cab-tool/releases/download/v0.1.2/cab-tool-v0.1.2.rom.sha256",
-      "sha256": "99656a9b1d0a3330fa9b075da2146273d60cd4d892fbed24997bdd3a4218ec48",
+      "latest": "0.1.3",
+      "tag": "v0.1.3",
+      "asset": "cab-tool-v0.1.3.rom",
+      "download_url": "https://github.com/meandgrok/cab-tool/releases/download/v0.1.3/cab-tool-v0.1.3.rom",
+      "sha256_url": "https://github.com/meandgrok/cab-tool/releases/download/v0.1.3/cab-tool-v0.1.3.rom.sha256",
+      "sha256": "56fbd295c0f4cd9b33be584ddf2e012a91f9673ef01f717f25e4c1bf496faa6e",
       "header": "https://raw.githubusercontent.com/meandgrok/cab-tool/main/header.png",
-      "changelog": "sideCAB v0.1.2 follows the file you select in datBOX, and clears when nothing with a cabinet is selected. If you are in the middle of an edit you have not confirmed, sideCAB keeps your typed text and catches up after you confirm or cancel.",
+      "changelog": "sideCAB v0.1.3 opens and saves roseDOC cabinets from both roseDOC and datBOX even when no fileCAB connector list covers their folder and fileCAB is closed. It also finds the sibling cc.tfc and fileCAB folders in Rosewood OS's roms folder when it needs to wake fileCAB.",
       "data_paths": [
         "store/"
       ],
-      "release_url": "https://github.com/meandgrok/cab-tool/releases/tag/v0.1.2",
+      "release_url": "https://github.com/meandgrok/cab-tool/releases/tag/v0.1.3",
       "pitch": "Notes and clues that stay beside the file you have open.",
       "about": "sideCAB keeps notes and clues beside the file you have open. It reads and writes through fileCAB, so your notes stay with the right file.",
       "highlights": [
@@ -63,12 +63,10 @@
         "Works hand in hand with fileCAB",
         "Your glossary and helper notes stay safe"
       ],
-      "whats_new_summary": "sideCAB follows your datBOX selection, clears when nothing is selected, and keeps an edit you have not confirmed.",
+      "whats_new_summary": "sideCAB opens roseDOC and datBOX cabinets even when fileCAB is closed and no connector list covers their folder.",
       "whats_new": [
-        "Selecting a roseDOC card or a markdown page in datBOX shows that item's cabinet in sideCAB, including when sideCAB is popped out.",
-        "When datBOX has nothing with a cabinet selected, sideCAB returns to its open-a-file prompt.",
-        "While sideCAB is pinned, it stays on the item you pinned. Unpinning lets it follow again.",
-        "If you have typed changes in an edit you have not confirmed, sideCAB keeps your text. After you confirm or cancel, it catches up to the latest selection.",
+        "sideCAB now opens and saves roseDOC cabinets from both roseDOC and datBOX even when no fileCAB connector list covers their folder and fileCAB is closed.",
+        "When sideCAB needs to wake fileCAB, it now finds the sibling cc.tfc and fileCAB folders in Rosewood OS's roms folder.",
         "Your glossary and helper notes are kept when updating."
       ]
     },
