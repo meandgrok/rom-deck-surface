@@ -153,17 +153,39 @@
       f.appendChild(h);
       if (o.message) f.appendChild(el("p", "rw-dialog-text", o.message));
       var inp = null;
+      var inp2 = null;
       if (o.mode === "prompt") {
-        inp = el("input"); inp.type = "text"; inp.value = o.value || ""; inp.autocomplete = "off";
+        inp = el("input"); inp.type = o.secret ? "password" : "text"; inp.value = o.value || "";
+        inp.autocomplete = o.secret ? "new-password" : "off";
+        if (o.secret) inp.spellcheck = false;
         inp.placeholder = o.placeholder || ""; inp.setAttribute("aria-label", o.message || o.title || "Value");
         f.appendChild(inp);
+        if (o.secret && o.confirm) {
+          inp2 = el("input"); inp2.type = "password"; inp2.autocomplete = "new-password"; inp2.spellcheck = false;
+          inp2.placeholder = o.confirmPlaceholder || "Type it again"; inp2.setAttribute("aria-label", "Confirm passphrase");
+          f.appendChild(inp2);
+        }
+        if (o.secret) {
+          var err = el("p", "rw-dialog-text rw-dialog-err"); err.hidden = true; err.setAttribute("role", "alert");
+          f.appendChild(err);
+          f._err = err;
+        }
       }
       var row = el("div", "srf-ask-row");
       var no = null;
       if (o.mode !== "alert") { no = el("button", "srf-ghost", o.cancel || "Cancel"); no.value = "cancel"; row.appendChild(no); }
       var ok = el("button", "srf-keep", o.ok || "OK"); ok.value = "ok"; row.appendChild(ok);
       f.appendChild(row); d.appendChild(f);
-      if (inp) inp.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); d.close("ok"); } });
+      function tryOk() {
+        if (inp2 && inp.value !== inp2.value) {
+          f._err.textContent = "The two passphrases don't match."; f._err.hidden = false; inp2.focus(); inp2.select();
+          return;
+        }
+        d.close("ok");
+      }
+      if (inp) inp.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); if (inp2 && !inp2.value) { inp2.focus(); return; } tryOk(); } });
+      if (inp2) inp2.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); tryOk(); } });
+      if (o.secret) ok.addEventListener("click", function (e) { if (inp2 && inp.value !== inp2.value) { e.preventDefault(); tryOk(); } });
       d.addEventListener("keydown", function (e) { e.stopPropagation(); });
       d.addEventListener("close", function () {
         var yes = d.returnValue === "ok";
@@ -181,7 +203,8 @@
   window.RosewoodModal = {
     confirm: function (o, m) { return withMode("confirm", o, m); },
     alert: function (o, m) { return withMode("alert", o, m); },
-    prompt: function (o, m) { return withMode("prompt", o, m); }
+    prompt: function (o, m) { return withMode("prompt", o, m); },
+    secret: function (o, m) { o = typeof o === "string" ? { message: o } : Object.assign({}, o || {}); if (m) o.message = m; o.mode = "prompt"; o.secret = true; return modal(o); }
   };
   if (typeof window.DSC_ASK !== "function") {
     window.DSC_ASK = function (title, label) { return window.RosewoodModal.prompt({ title: title, message: label, ok: "Install" }); };
@@ -335,8 +358,17 @@
       return [c.name + " …", c.description + (c.usage ? "  ·  " + c.usage : "")];
     }));
   }
+  function lockStatus() {
+    return fetch("/api/mira/lock", { credentials: "same-origin" }).then(function (r) { return r.json(); })
+      .catch(function () { return { configured: false, locked: false }; });
+  }
+  function lockLabel(st) {
+    if (!st || !st.configured) return "writes open · no passphrase set";
+    return st.locked ? "writes locked" : "writes unlocked for this session";
+  }
   function printHelp() {
-    return fetchClis().then(function (list) {
+    return Promise.all([fetchClis(), lockStatus()]).then(function (both) {
+      var list = both[0], st = both[1];
       var b = block("rw-term-help");
       var head = el("div", "rw-term-head");
       head.appendChild(el("span", "rw-term-head-title", "Mira"));
@@ -357,6 +389,10 @@
       ]);
       group(b, "ROM CLIs", cliRows(list));
       group(b, "Terminal", [
+        ["lock set", "set an optional passphrase for ROM CLI writes  ·  " + lockLabel(st)],
+        ["unlock", "enter the passphrase and allow writes for this session"],
+        ["lock", "lock ROM CLI writes again"],
+        ["lock off", "remove the write passphrase (asks for it first)"],
         ["help", "this list"],
         ["clear", "wipe this terminal"],
         ["quit", "close the terminal"]
@@ -441,12 +477,70 @@
       .then(function (d) {
         if (waitRow && waitRow.parentNode) waitRow.remove();
         if (d && d.blocked) { printBlocked(name, d.error); return; }
+        if (d && d.locked) { printLocked(d.error); return; }
         printCliOutput(name, d || {});
       })
       .catch(function () {
         if (waitRow && waitRow.parentNode) waitRow.remove();
         printCliOutput(name, { ok: false, error: "Mira could not reach the desk to run " + name });
       });
+  }
+  function printLocked(msg) {
+    var b = block("rw-term-locked");
+    var head = el("div", "rw-term-head");
+    head.appendChild(el("span", "rw-term-head-title", "Write lock"));
+    b.appendChild(head);
+    b.appendChild(el("div", "rw-term-note", msg || "Write lock active — run 'unlock' to enter your Mira passphrase."));
+    b.appendChild(table([["unlock", "enter your Mira passphrase"]]));
+    scrollEnd();
+  }
+  function lockPost(action, passphrase, confirm) {
+    var body = { action: action };
+    if (passphrase != null) body.passphrase = passphrase;
+    if (confirm != null) body.confirm = confirm;
+    return fetch("/api/mira/lock", {
+      method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
+    }).then(function (r) { return r.json(); });
+  }
+  function refocus() { try { input.focus({ preventScroll: true }); } catch (e) {} }
+  function runLock(low) {
+    lockStatus().then(function (st) {
+      if (low === "lock status") { line("write lock · " + lockLabel(st)); return; }
+      if (low === "lock set" || low === "lock enable") {
+        if (st.configured) { line("a Mira write passphrase is already set · use lock off to remove it"); return; }
+        return window.RosewoodModal.secret({
+          title: "Set a Mira write passphrase", message: "ROM CLI writes will ask for this passphrase. Reads always work.",
+          placeholder: "New passphrase", confirm: true, ok: "Set & lock", cancel: "Cancel"
+        }).then(function (v) {
+          if (!v) { line("lock set cancelled"); refocus(); return; }
+          return lockPost("set", v, v).then(function (d) { line(d.ok ? d.message : (d.error || "could not set the passphrase")); refocus(); });
+        });
+      }
+      if (low === "unlock") {
+        if (!st.configured) { line("no write passphrase is set · writes are open · run lock set to add one"); return; }
+        if (!st.locked) { line("writes are already unlocked for this session"); return; }
+        return window.RosewoodModal.secret({
+          title: "Unlock Mira writes", message: "Enter your Mira passphrase to allow ROM CLI writes for this session.",
+          placeholder: "Passphrase", ok: "Unlock", cancel: "Cancel"
+        }).then(function (v) {
+          if (!v) { line("unlock cancelled · writes stay locked"); refocus(); return; }
+          return lockPost("unlock", v).then(function (d) { line(d.ok ? d.message : (d.error || "could not unlock")); refocus(); });
+        });
+      }
+      if (low === "lock") {
+        return lockPost("lock").then(function (d) { line(d.ok ? d.message : (d.error || "could not lock")); });
+      }
+      if (low === "lock off") {
+        if (!st.configured) { line("no write passphrase is set"); return; }
+        return window.RosewoodModal.secret({
+          title: "Remove the Mira write passphrase", message: "Enter your current Mira passphrase to turn the write lock off.",
+          placeholder: "Current passphrase", ok: "Turn off", cancel: "Cancel"
+        }).then(function (v) {
+          if (!v) { line("lock off cancelled"); refocus(); return; }
+          return lockPost("off", v).then(function (d) { line(d.ok ? d.message : (d.error || "could not remove the passphrase")); refocus(); });
+        });
+      }
+    }).catch(function () { line("Mira could not reach the desk to check the write lock"); });
   }
   function run(raw) {
     var s = String(raw || "").trim();
@@ -495,6 +589,8 @@
       H.openRom(r.id); line("opening " + r.label); return;
     }
     if (low === "cli list" || low === "clis" || low === "cli") { printCliList(); return; }
+    if (low === "lock" || low === "unlock" || low === "lock set" || low === "lock enable" || low === "lock off" || low === "lock status") { runLock(low); return; }
+    if (/^(lock|unlock)/.test(low)) { line("try: lock set · unlock · lock · lock off"); return; }
     var word = s.split(/\s+/)[0];
     var wlow = word.toLowerCase();
     if (BLOCKED.test(wlow)) { printBlocked(word); return; }

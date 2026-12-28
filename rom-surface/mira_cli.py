@@ -16,7 +16,11 @@ It is NOT a shell and never opens one:
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import json
+import secrets
+import time
 import os
 import re
 import shlex
@@ -35,7 +39,7 @@ MAX_ARGS = 64
 NAME_RE = re.compile(r"^[a-z][a-z0-9_-]{0,31}$")
 # Words Mira itself owns; a ROM cannot claim them.
 RESERVED = {
-    "help", "?", "clear", "quit", "session", "log", "papers", "dress", "open", "cli", "clis",
+    "help", "?", "clear", "quit", "session", "log", "papers", "dress", "open", "cli", "clis", "lock", "unlock",
 }
 # Things people might type expecting a real terminal. Always refused, never spawned.
 SHELL_WORDS = {
@@ -188,7 +192,8 @@ def _clean_output(data: bytes) -> tuple[str, bool]:
 
 
 def run(line: Any, clis: list[dict[str, Any]], app_data: Path | None = None,
-        runner: Callable[..., subprocess.CompletedProcess] | None = None) -> tuple[int, dict[str, Any]]:
+        runner: Callable[..., subprocess.CompletedProcess] | None = None,
+        lock_dir: Path | None = None) -> tuple[int, dict[str, Any]]:
     """Run one typed Mira line against the registered ROM CLIs. Returns (http status, payload)."""
     toks, err = split_line(line)
     if toks is None:
@@ -210,6 +215,8 @@ def run(line: Any, clis: list[dict[str, Any]], app_data: Path | None = None,
     script = _safe_script(cli["root"], os.path.relpath(cli["script"], cli["root"]))
     if script is None or script != cli["script"]:
         return 403, {"ok": False, "blocked": True, "error": f"{name} is not available right now"}
+    if is_write(cli, args) and writes_locked(lock_dir):
+        return 423, {"ok": False, "locked": True, "name": name, "error": LOCKED_MSG}
     env = dict(os.environ)
     env["PYTHONIOENCODING"] = "utf-8"
     env["PYTHONUTF8"] = "1"
@@ -237,6 +244,202 @@ def run(line: Any, clis: list[dict[str, Any]], app_data: Path | None = None,
     out, cut = _clean_output(proc.stdout or b"")
     return 200, {"ok": proc.returncode == 0, "name": name, "code": proc.returncode, "output": out,
                  "truncated": cut, "error": "" if proc.returncode == 0 else f"{name} finished with code {proc.returncode}"}
+
+
+# ---------- optional write lock ----------
+# An optional passphrase that gates *mutating* ROM CLI commands. Reads always run.
+# Only a salted PBKDF2-SHA256 hash is stored, in <data dir>/mira-lock.local (chmod 600).
+# The unlocked state lives in memory only, so a server restart locks writes again.
+
+LOCK_FILE_NAME = "mira-lock.local"
+PBKDF2_ITER = 310_000
+MIN_PASS = 4
+MAX_PASS = 256
+LOCKED_MSG = "Write lock active — run 'unlock' to enter your Mira passphrase."
+
+DBX_READ = {"decks", "ls", "tree", "find", "show", "backlinks", "here", "loose-ends", "list", "bins", "houses",
+            "search", "status", "stats", "help"}
+_GLOBAL_VALUE_FLAGS = {"--deck", "--by"}
+GENERIC_READ = {"list", "ls", "show", "find", "search", "status", "stats", "decks", "bins", "houses", "help",
+                "tree", "here", "backlinks", "get", "read", "info"}
+
+_LOCK = threading.Lock()
+_UNLOCKED = False
+_FAILS: list[float] = []
+
+
+def lock_path(data_dir: Path) -> Path:
+    return Path(data_dir) / LOCK_FILE_NAME
+
+
+def _read_lock(data_dir: Path) -> dict[str, Any] | None:
+    try:
+        rec = json.loads(lock_path(data_dir).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if isinstance(rec, dict) and rec.get("salt") and rec.get("hash"):
+        return rec
+    return None
+
+
+def lock_configured(data_dir: Path) -> bool:
+    return _read_lock(data_dir) is not None
+
+
+def lock_status(data_dir: Path) -> dict[str, Any]:
+    configured = lock_configured(data_dir)
+    with _LOCK:
+        unlocked = _UNLOCKED
+    return {"ok": True, "configured": configured, "locked": configured and not unlocked}
+
+
+def _hash(passphrase: str, salt: bytes, iterations: int) -> str:
+    return hashlib.pbkdf2_hmac("sha256", passphrase.encode("utf-8"), salt, iterations).hex()
+
+
+def _verify(data_dir: Path, passphrase: Any) -> bool:
+    rec = _read_lock(data_dir)
+    if rec is None or not isinstance(passphrase, str):
+        return False
+    try:
+        salt = bytes.fromhex(str(rec["salt"]))
+        iterations = int(rec.get("iterations") or PBKDF2_ITER)
+    except ValueError:
+        return False
+    return hmac.compare_digest(_hash(passphrase, salt, iterations), str(rec["hash"]))
+
+
+def _throttled() -> bool:
+    now = time.time()
+    with _LOCK:
+        _FAILS[:] = [t for t in _FAILS if now - t < 60]
+        return len(_FAILS) >= 8
+
+
+def _note_fail() -> None:
+    with _LOCK:
+        _FAILS.append(time.time())
+
+
+def _check(data_dir: Path, passphrase: Any) -> tuple[int, dict[str, Any]] | None:
+    if _throttled():
+        return 429, {"ok": False, "error": "too many wrong tries · wait a minute and try again"}
+    if not _verify(data_dir, passphrase):
+        _note_fail()
+        return 403, {"ok": False, "wrong": True, "error": "that passphrase did not match"}
+    return None
+
+
+def lock_action(action: Any, passphrase: Any, data_dir: Path, confirm: Any = None) -> tuple[int, dict[str, Any]]:
+    """lock set / unlock / lock / lock off. Never returns or logs the passphrase."""
+    global _UNLOCKED
+    action = str(action or "").strip().lower()
+    configured = lock_configured(data_dir)
+    if action == "status":
+        return 200, lock_status(data_dir)
+    if action == "set":
+        if configured:
+            return 409, {"ok": False, "error": "a Mira write passphrase is already set · use lock off to remove it"}
+        if not isinstance(passphrase, str) or len(passphrase) < MIN_PASS or len(passphrase) > MAX_PASS:
+            return 400, {"ok": False, "error": f"use a passphrase of {MIN_PASS} to {MAX_PASS} characters"}
+        if confirm is not None and confirm != passphrase:
+            return 400, {"ok": False, "error": "the two passphrases did not match"}
+        salt = secrets.token_bytes(16)
+        rec = {"v": 1, "kdf": "pbkdf2-sha256", "iterations": PBKDF2_ITER, "salt": salt.hex(),
+               "hash": _hash(passphrase, salt, PBKDF2_ITER)}
+        path = lock_path(data_dir)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_name(path.name + ".tmp")
+        fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(rec, f)
+        os.replace(tmp, path)
+        try:
+            os.chmod(path, 0o600)
+        except OSError:
+            pass
+        with _LOCK:
+            _UNLOCKED = False
+        return 200, {"ok": True, "configured": True, "locked": True,
+                     "message": "write passphrase set · ROM CLI writes are locked until you run unlock"}
+    if action == "unlock":
+        if not configured:
+            return 200, {"ok": True, "configured": False, "locked": False,
+                         "message": "no write passphrase is set · writes are open · run lock set to add one"}
+        bad = _check(data_dir, passphrase)
+        if bad:
+            return bad
+        with _LOCK:
+            _UNLOCKED = True
+        return 200, {"ok": True, "configured": True, "locked": False,
+                     "message": "unlocked · ROM CLI writes are open for this session"}
+    if action == "lock":
+        with _LOCK:
+            _UNLOCKED = False
+        if not configured:
+            return 200, {"ok": True, "configured": False, "locked": False,
+                         "message": "no write passphrase is set · run lock set to add one"}
+        return 200, {"ok": True, "configured": True, "locked": True, "message": "locked · ROM CLI writes need unlock"}
+    if action == "off":
+        if not configured:
+            return 200, {"ok": True, "configured": False, "locked": False, "message": "no write passphrase is set"}
+        bad = _check(data_dir, passphrase)
+        if bad:
+            return bad
+        try:
+            lock_path(data_dir).unlink()
+        except OSError:
+            return 500, {"ok": False, "error": "could not remove the write passphrase"}
+        with _LOCK:
+            _UNLOCKED = False
+        return 200, {"ok": True, "configured": False, "locked": False,
+                     "message": "write passphrase removed · writes work without unlocking"}
+    return 400, {"ok": False, "error": "try: lock set · unlock · lock · lock off"}
+
+
+def _positionals(args: list[str]) -> list[str]:
+    out: list[str] = []
+    skip = False
+    for a in args:
+        if skip:
+            skip = False
+            continue
+        if a in _GLOBAL_VALUE_FLAGS:
+            skip = True
+            continue
+        if a.startswith("-") and a != "-":
+            continue
+        out.append(a)
+    return out
+
+
+def is_write(cli: dict[str, Any], args: list[str]) -> bool:
+    """True when this ROM CLI invocation may change data. Unknown subcommands count as writes."""
+    if any(a in ("-h", "--help") for a in args):
+        return False
+    pos = _positionals(args)
+    if not pos:
+        return False
+    sub = pos[0].lower()
+    if cli.get("kind") == "datbox":
+        if sub in DBX_READ:
+            return False
+        if sub == "view":
+            return len(pos) > 1 and pos[1].lower() != "show"
+        if sub == "md":
+            return len(pos) > 1 and pos[1].lower() != "show"
+        return True
+    reads = cli.get("reads")
+    if isinstance(reads, (list, tuple, set)):
+        return sub not in {str(x).lower() for x in reads}
+    return sub not in GENERIC_READ
+
+
+def writes_locked(data_dir: Path | None) -> bool:
+    if data_dir is None or not lock_configured(data_dir):
+        return False
+    with _LOCK:
+        return not _UNLOCKED
 
 
 def origin_ok(headers: Any) -> bool:

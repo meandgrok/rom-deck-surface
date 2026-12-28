@@ -2634,6 +2634,9 @@ class Handler(SimpleHTTPRequestHandler):
     def do_GET(self) -> None:
         if self._routed() or self._host_only():
             return
+        if urlparse(self.path).path == "/api/mira/lock":
+            self._mira_cli("/api/mira/lock", listing=True)
+            return
         if urlparse(self.path).path == "/api/mira/cli/list":
             self._mira_cli("/api/mira/cli/list", listing=True)
             return
@@ -2925,18 +2928,26 @@ class Handler(SimpleHTTPRequestHandler):
             clis = mira_cli.discover(_help_roms(), app_data_dir())
         except Exception:  # noqa: BLE001
             clis = []
+        if path == "/api/mira/lock":
+            if listing:  # GET: status only
+                self._json(200, mira_cli.lock_status(DATA))
+                return
+            data = self._body()
+            code, res = mira_cli.lock_action(data.get("action"), data.get("passphrase"), DATA, data.get("confirm"))
+            self._json(code, res)
+            return
         if listing or path == "/api/mira/cli/list":
             self._json(200, {"ok": True, "clis": mira_cli.public_list(clis)})
             return
         data = self._body()
-        code, res = mira_cli.run(data.get("line"), clis, app_data_dir())
+        code, res = mira_cli.run(data.get("line"), clis, app_data_dir(), lock_dir=DATA)
         self._json(code, res)
 
     def do_POST(self) -> None:
         if self._routed() or self._host_only():
             return
         path = urlparse(self.path).path
-        if path in ("/api/mira/cli", "/api/mira/cli/list"):
+        if path in ("/api/mira/cli", "/api/mira/cli/list", "/api/mira/lock"):
             self._mira_cli(path)
             return
         if dictation.handle_local(self, path):  # before _body: the clip is WAV, not JSON

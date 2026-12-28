@@ -342,5 +342,96 @@ class Http(Base):
         self.assertEqual(st, 200, j)
 
 
+class WriteLock(Base):
+    def setUp(self):
+        super().setUp()
+        self.fixture_dbx()
+        self.data = self.tmp / "data"
+        self.data.mkdir()
+        self.clis = self.discover()
+        mira_cli._UNLOCKED = False
+        mira_cli._FAILS.clear()
+
+    def cli(self, line):
+        spy = Spy()
+        code, res = mira_cli.run(line, self.clis, self.app, runner=spy, lock_dir=self.data)
+        return code, res, spy
+
+    def test_no_passphrase_reads_and_writes_open(self):
+        for line in ("dbx decks", "dbx note crate.1 --house io --title T", "dbx trash crate.1 --owner-asked"):
+            code, res, spy = self.cli(line)
+            self.assertEqual(code, 200, (line, res))
+            self.assertEqual(len(spy.calls), 1)
+
+    def test_set_stores_salted_hash_only(self):
+        code, res = mira_cli.lock_action("set", "rose-secret", self.data, "rose-secret")
+        self.assertEqual(code, 200, res)
+        path = mira_cli.lock_path(self.data)
+        raw = path.read_text()
+        self.assertNotIn("rose-secret", raw)
+        rec = json.loads(raw)
+        self.assertEqual(rec["kdf"], "pbkdf2-sha256")
+        self.assertTrue(rec["salt"] and rec["hash"])
+        if os.name != "nt":
+            self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+        self.assertNotIn("rose-secret", json.dumps(res))
+
+    def test_locked_reads_run_writes_blocked(self):
+        mira_cli.lock_action("set", "rose-secret", self.data)
+        for line in ("dbx decks", "dbx ls", "dbx find Ivo", "dbx show x", "dbx tree", "dbx --help", "dbx view show",
+                     "dbx md show AGENTS.md", "dbx --deck D show x", "dbx loose-ends"):
+            code, res, spy = self.cli(line)
+            self.assertEqual(code, 200, (line, res))
+            self.assertEqual(len(spy.calls), 1, line)
+        for line in ("dbx note x --house io --title T", "dbx write x --body b", "dbx trash x --owner-asked", "dbx move x --to b",
+                     "dbx link a b", "dbx stamp x --title t", "dbx new bin --title t", "dbx view goto x", "dbx md write f --body b",
+                     "dbx frobnicate"):
+            code, res, spy = self.cli(line)
+            self.assertEqual(code, 423, (line, res))
+            self.assertTrue(res["locked"])
+            self.assertEqual(res["error"], "Write lock active — run 'unlock' to enter your Mira passphrase.")
+            self.assertEqual(spy.calls, [], line)
+
+    def test_unlock_lock_cycle(self):
+        mira_cli.lock_action("set", "rose-secret", self.data)
+        code, res = mira_cli.lock_action("unlock", "wrong-one", self.data)
+        self.assertEqual(code, 403)
+        self.assertEqual(self.cli("dbx write x --body b")[0], 423)
+        code, res = mira_cli.lock_action("unlock", "rose-secret", self.data)
+        self.assertEqual(code, 200, res)
+        self.assertEqual(self.cli("dbx write x --body b")[0], 200)
+        mira_cli.lock_action("lock", None, self.data)
+        self.assertEqual(self.cli("dbx write x --body b")[0], 423)
+        self.assertEqual(self.cli("dbx decks")[0], 200)
+
+    def test_restart_relocks(self):
+        mira_cli.lock_action("set", "rose-secret", self.data)
+        mira_cli.lock_action("unlock", "rose-secret", self.data)
+        self.assertEqual(self.cli("dbx write x --body b")[0], 200)
+        mira_cli._UNLOCKED = False  # what a fresh server process starts with
+        self.assertEqual(self.cli("dbx write x --body b")[0], 423)
+
+    def test_lock_off_requires_passphrase(self):
+        mira_cli.lock_action("set", "rose-secret", self.data)
+        self.assertEqual(mira_cli.lock_action("off", "nope", self.data)[0], 403)
+        self.assertTrue(mira_cli.lock_path(self.data).exists())
+        code, res = mira_cli.lock_action("off", "rose-secret", self.data)
+        self.assertEqual(code, 200, res)
+        self.assertFalse(mira_cli.lock_path(self.data).exists())
+        self.assertEqual(self.cli("dbx write x --body b")[0], 200)
+
+    def test_security_still_first_when_locked(self):
+        mira_cli.lock_action("set", "rose-secret", self.data)
+        for line in ("rm -rf /", "dbx write x && rm -rf /", "bash"):
+            code, res, spy = self.cli(line)
+            self.assertIn(code, (400, 403), line)
+            self.assertEqual(spy.calls, [])
+
+    def test_short_or_mismatched_passphrase_rejected(self):
+        self.assertEqual(mira_cli.lock_action("set", "ab", self.data)[0], 400)
+        self.assertEqual(mira_cli.lock_action("set", "abcd", self.data, "abce")[0], 400)
+        self.assertFalse(mira_cli.lock_path(self.data).exists())
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

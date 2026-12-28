@@ -114,6 +114,8 @@
   color: var(--dex-role-cta-ink, var(--dex-role-btn-primary-ink));
   border-color: var(--dex-role-cta-border, var(--dex-role-btn-primary-edge));
 }
+.rw-dialog .rw-dialog-err { color: var(--rw-mira-warn, var(--dex-danger)); }
+.rw-dialog input[type="password"] { letter-spacing: .12em; }
 .rw-dialog button:focus-visible { outline: 2px solid var(--dex-role-cta-border, var(--dex-accent)); outline-offset: 2px; }
 
 /* ---------- Mira Terminal ---------- */
@@ -196,6 +198,12 @@
 }
 .rw-term-rule { flex: 1 1 auto; height: 1px; background: linear-gradient(90deg, var(--dex-role-cta-border, var(--dex-role-edge-soft)), transparent); opacity: .7; }
 .rw-term-table { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; align-items: baseline; }
+/* One shared command column for every help / cli list group, so all descriptions line up. */
+.rw-term-help .rw-term-table { grid-template-columns: 168px minmax(0, 1fr); }
+.rw-term-help .rw-term-chip { max-width: 100%; box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; }
+/* help sits quietly in the terminal: no card fill, only hairline section rules */
+.rw-term-block.rw-term-help { background: transparent; border-color: transparent; padding: 4px 2px 6px; margin: 6px 0 8px; }
+.rw-term-locked { border-style: dashed; }
 .rw-term-chip {
   justify-self: start; white-space: nowrap; padding: 1px 8px; border-radius: 6px;
   font: 12px/1.5 var(--dex-font-mono);
