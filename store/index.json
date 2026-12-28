@@ -479,19 +479,19 @@
       "visibility": "public",
       "producer": "SMH",
       "description": "Investigate Studio, the point-and-click game engine: a story-deck reader for point-and-click rooms and Phoenix Wright style testimony. Something Mattered Here.",
-      "latest": "0.1.1",
-      "tag": "v0.1.1",
-      "asset": "investigate-studio-v0.1.1.rom",
-      "download_url": "https://github.com/meandgrok/investigate-studio/releases/download/v0.1.1/investigate-studio-v0.1.1.rom",
-      "sha256_url": "https://github.com/meandgrok/investigate-studio/releases/download/v0.1.1/investigate-studio-v0.1.1.rom.sha256",
-      "sha256": "0fd63af73ff7e82e4a7a8144d28d045b8c0bf788acd55940c9facb7a270c817b",
+      "latest": "0.1.2",
+      "tag": "v0.1.2",
+      "asset": "investigate-studio-v0.1.2.rom",
+      "download_url": "https://github.com/meandgrok/investigate-studio/releases/download/v0.1.2/investigate-studio-v0.1.2.rom",
+      "sha256_url": "https://github.com/meandgrok/investigate-studio/releases/download/v0.1.2/investigate-studio-v0.1.2.rom.sha256",
+      "sha256": "e025784719ee5a7f9dca5832dc444a868c26ad5603b627f95e788edd1202c747",
       "header": "https://raw.githubusercontent.com/meandgrok/investigate-studio/main/header.png",
-      "changelog": "v0.1.1 fixes creating a new case, which failed with \"Couldn't make the case: NameError\" on a fresh install, and lets the starter Missing Meow deck seed into prod/decks/. Existing cases in store/ and prod/decks/ are kept on update.",
+      "changelog": "clueSTUDIO v0.1.2 gives the studio a polished Rosewood look, with a zone inspector that folds into a slim rail and layouts that fit small windows.",
       "data_paths": [
         "store/",
         "prod/decks/"
       ],
-      "release_url": "https://github.com/meandgrok/investigate-studio/releases/tag/v0.1.1",
+      "release_url": "https://github.com/meandgrok/investigate-studio/releases/tag/v0.1.2",
       "pitch": "A studio for point-and-click mysteries and courtroom testimony.",
       "about": "clueSTUDIO is a studio for point-and-click mysteries and courtroom testimony. Read story decks, walk through rooms, and question witnesses.",
       "highlights": [
@@ -499,11 +499,15 @@
         "Courtroom testimony scenes",
         "Story decks you can read and play"
       ],
-      "whats_new_summary": "Creating a new case works again on a fresh install.",
+      "whats_new_summary": "A polished Rosewood studio with a zone inspector that folds into a slim rail.",
       "whats_new": [
-        "Creating a new case works again on a fresh install.",
-        "The starter Missing Meow deck is ready to play.",
-        "Your existing cases are kept when it updates."
+        "The studio now wears the calm Rosewood style, with a title bar that reads clueSTUDIO and shows the open case beside it.",
+        "The zone inspector folds into a slim rail and reopens from the same spot, giving the room more space.",
+        "Small windows fit cleanly: the toolbar and hints wrap neatly, and on narrow windows the inspector slides over the room.",
+        "The selected Action Type uses soft antique brass or bronze instead of bright yellow, and the fields have crisper edges.",
+        "When you open clueSTUDIO on its own, the title bar matches Rosewood. Inside a Rosewood window, the extra bar stays hidden.",
+        "The investigation game itself keeps its own look.",
+        "Your cases are kept when updating."
       ]
     },
     {
