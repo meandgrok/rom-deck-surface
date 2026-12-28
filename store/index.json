@@ -1,6 +1,6 @@
 {
   "index_format": 1,
-  "generated": "2026-12-28T17:45:36Z",
+  "generated": "2026-12-28T18:55:54Z",
   "roms": [
     {
       "id": "cc.tfc",
@@ -10,18 +10,18 @@
       "visibility": "public",
       "producer": "CC",
       "description": "A cabinet of folder connectors. Open a folder, preview a file, pop it onto the desk.",
-      "latest": "0.1.5",
-      "tag": "v0.1.5",
-      "asset": "file-cabinet-tool-v0.1.5.rom",
-      "download_url": "https://github.com/meandgrok/file-cabinet-tool/releases/download/v0.1.5/file-cabinet-tool-v0.1.5.rom",
-      "sha256_url": "https://github.com/meandgrok/file-cabinet-tool/releases/download/v0.1.5/file-cabinet-tool-v0.1.5.rom.sha256",
-      "sha256": "0380a780d1895f59bde1cd32f274a9153bbe8068773c79d97c3ff00d380ea97f",
+      "latest": "0.1.6",
+      "tag": "v0.1.6",
+      "asset": "file-cabinet-tool-v0.1.6.rom",
+      "download_url": "https://github.com/meandgrok/file-cabinet-tool/releases/download/v0.1.6/file-cabinet-tool-v0.1.6.rom",
+      "sha256_url": "https://github.com/meandgrok/file-cabinet-tool/releases/download/v0.1.6/file-cabinet-tool-v0.1.6.rom.sha256",
+      "sha256": "4dad639052953f06466f01451bf48e36c0e34fedcebbfdf0ac9ca1c464c0acf1",
       "header": "https://raw.githubusercontent.com/meandgrok/file-cabinet-tool/main/header.png",
-      "changelog": "Antique-brass primary button styling, cleaner Option 1 top bar, and quieter icon controls.",
+      "changelog": "fileCAB v0.1.6 brings fileCAB's notices onto the Rosewood desktop and keeps the sidebar button in the same spot when the sidebar is folded.",
       "data_paths": [
         "store/"
       ],
-      "release_url": "https://github.com/meandgrok/file-cabinet-tool/releases/tag/v0.1.4",
+      "release_url": "https://github.com/meandgrok/file-cabinet-tool/releases/tag/v0.1.6",
       "pitch": "Your files, letters and books in one quiet cabinet.",
       "about": "fileCAB keeps your files, letters and books in one quiet cabinet. Follow folder connections, preview a file, and pop it onto the desk beside your work.",
       "highlights": [
@@ -29,11 +29,11 @@
         "Quick previews and pop-out reading",
         "A calm place for letters and books"
       ],
-      "whats_new_summary": "Antique-brass primary button styling, cleaner Option 1 top bar, and quieter icon controls.",
+      "whats_new_summary": "Notices appear on the Rosewood desktop, and the sidebar button stays put when the sidebar is folded.",
       "whats_new": [
-        "Refined antique-brass primary CTA button matching Orbital Obsidian and Solar Alabaster.",
-        "Cleaner top chrome with consistent Rosewood SVG action icons and custom tooltips.",
-        "Fixed cabinet house colors and modal styling across both light and dark skins."
+        "When fileCAB is open in a Rosewood window, its notices now appear at the top center of the Rosewood desktop and are recorded in Mira Terminal, instead of staying inside the fileCAB window.",
+        "The sidebar button now sits at the left of the sidebar, in the same spot whether the sidebar is open or folded into its slim strip.",
+        "Your folders, files, and connections are kept when updating."
       ]
     },
     {
@@ -78,19 +78,19 @@
       "visibility": "public",
       "producer": "CC",
       "description": "One search across DEVOPS, every codebay bank and the cabinet bins. AO3-style advanced search. Read-only.",
-      "latest": "0.1.1",
-      "tag": "v0.1.1",
-      "asset": "find-tool-v0.1.1.rom",
-      "download_url": "https://github.com/meandgrok/find-tool/releases/download/v0.1.1/find-tool-v0.1.1.rom",
-      "sha256_url": "https://github.com/meandgrok/find-tool/releases/download/v0.1.1/find-tool-v0.1.1.rom.sha256",
-      "sha256": "3be291953ccfd0279331fe277436827e0d9a29d81f7e5cbf2aec44880b898af1",
+      "latest": "0.1.2",
+      "tag": "v0.1.2",
+      "asset": "find-tool-v0.1.2.rom",
+      "download_url": "https://github.com/meandgrok/find-tool/releases/download/v0.1.2/find-tool-v0.1.2.rom",
+      "sha256_url": "https://github.com/meandgrok/find-tool/releases/download/v0.1.2/find-tool-v0.1.2.rom.sha256",
+      "sha256": "578d4197904ab47bc387ceef34b8e39965e2dae94c79debc37d2fab7e8face3d",
       "header": "https://raw.githubusercontent.com/meandgrok/find-tool/main/header.png",
-      "changelog": "Full Rosewood HIG polish with cleaner search bar, quiet icon controls, and custom Rosewood modals.",
+      "changelog": "fileFIND v0.1.2 brings fileFIND's notices onto the Rosewood desktop.",
       "data_paths": [
         "prod/fnd_sys/data/",
         "data/"
       ],
-      "release_url": "https://github.com/meandgrok/find-tool/releases/tag/v0.1.0",
+      "release_url": "https://github.com/meandgrok/find-tool/releases/tag/v0.1.2",
       "pitch": "One calm search across all your folders and cabinets.",
       "about": "fileFIND is one calm search across your folders, banks and cabinet bins. Narrow things down with advanced search. It only reads, so nothing is changed.",
       "highlights": [
@@ -98,11 +98,10 @@
         "Advanced search for finer results",
         "Read-only, so your files stay as they are"
       ],
-      "whats_new_summary": "Full Rosewood HIG polish with cleaner search bar, quiet icon controls, and custom Rosewood modals.",
+      "whats_new_summary": "Notices from fileFIND now appear on the Rosewood desktop.",
       "whats_new": [
-        "Quiet borderless action icons and custom hover tooltips throughout search results.",
-        "Consistent window title bar and right-click menus with matching SVG icons.",
-        "Refined antique-brass primary actions across Orbital Obsidian and Solar Alabaster."
+        "When fileFIND is open in a Rosewood window, its notices now appear at the top center of the Rosewood desktop and are recorded in Mira Terminal, instead of staying inside the fileFIND window.",
+        "Your search settings are kept when updating."
       ]
     },
     {
@@ -113,18 +112,18 @@
       "visibility": "public",
       "producer": "CC",
       "description": "A word processor for rosedocs. Write on the rendered page.",
-      "latest": "0.1.1",
-      "tag": "v0.1.1",
-      "asset": "rosedoc-med-tool-v0.1.1.rom",
-      "download_url": "https://github.com/meandgrok/rosedoc-med-tool/releases/download/v0.1.1/rosedoc-med-tool-v0.1.1.rom",
-      "sha256_url": "https://github.com/meandgrok/rosedoc-med-tool/releases/download/v0.1.1/rosedoc-med-tool-v0.1.1.rom.sha256",
-      "sha256": "7f454b5d225b06efdadd5e29e5ef800d6c8a1be21ab452158e3a271474236e6c",
+      "latest": "0.1.2",
+      "tag": "v0.1.2",
+      "asset": "rosedoc-med-tool-v0.1.2.rom",
+      "download_url": "https://github.com/meandgrok/rosedoc-med-tool/releases/download/v0.1.2/rosedoc-med-tool-v0.1.2.rom",
+      "sha256_url": "https://github.com/meandgrok/rosedoc-med-tool/releases/download/v0.1.2/rosedoc-med-tool-v0.1.2.rom.sha256",
+      "sha256": "6adcb537022172125880621b082ed5a86cca29ff43d526df431124da76be8155",
       "header": "https://raw.githubusercontent.com/meandgrok/rosedoc-med-tool/main/header.png",
-      "changelog": "Full Rosewood HIG polish with quiet borderless formatting icons, custom tooltips, and refined writing chrome.",
+      "changelog": "roseDOC v0.1.2 brings roseDOC's notices onto the Rosewood desktop, and the pages sidebar now folds into a slim strip that stays visible and reopens from the same spot, even in narrow windows.",
       "data_paths": [
         "store/"
       ],
-      "release_url": "https://github.com/meandgrok/rosedoc-med-tool/releases/tag/v0.1.0",
+      "release_url": "https://github.com/meandgrok/rosedoc-med-tool/releases/tag/v0.1.2",
       "pitch": "A word processor where you write directly on the page.",
       "about": "roseDOC is a word processor where you write directly on the rendered page. What you see is what your document looks like.",
       "highlights": [
@@ -132,11 +131,12 @@
         "Dresses in your Rosewood skin",
         "Your papers stay safe when it updates"
       ],
-      "whats_new_summary": "Full Rosewood HIG polish with quiet borderless formatting icons, custom tooltips, and refined writing chrome.",
+      "whats_new_summary": "Notices appear on the Rosewood desktop, and the pages sidebar folds into a slim strip that stays visible at every window size.",
       "whats_new": [
-        "Quiet borderless SVG toolbar icons with custom Rosewood hover tooltips.",
-        "Consistent window title bar keeping roseDOC visible alongside the open document.",
-        "Refined antique-brass primary actions and custom modals matching both core skins."
+        "When roseDOC is open in a Rosewood window, its notices now appear at the top center of the Rosewood desktop and are recorded in Mira Terminal, instead of staying inside the roseDOC window.",
+        "Folding the pages sidebar now leaves a slim strip with the sidebar button, and the button stays in the same spot when you open the sidebar again.",
+        "In narrow windows, the pages sidebar now folds into that same visible strip instead of sliding off the screen, and opens as a panel over the page.",
+        "Your papers and shelf are kept when updating."
       ]
     },
     {
@@ -147,18 +147,18 @@
       "visibility": "public",
       "producer": "CC",
       "description": "A small local spreadsheet. Plain CSV in the file cabinet with notes beside it.",
-      "latest": "0.1.2",
-      "tag": "v0.1.2",
-      "asset": "sheet-tool-v0.1.2.rom",
-      "download_url": "https://github.com/meandgrok/sheet-tool/releases/download/v0.1.2/sheet-tool-v0.1.2.rom",
-      "sha256_url": "https://github.com/meandgrok/sheet-tool/releases/download/v0.1.2/sheet-tool-v0.1.2.rom.sha256",
-      "sha256": "3e53d935f471f6c93c8b95872e8a74b28916b413631ff19e38fcff96eb705d12",
+      "latest": "0.1.3",
+      "tag": "v0.1.3",
+      "asset": "sheet-tool-v0.1.3.rom",
+      "download_url": "https://github.com/meandgrok/sheet-tool/releases/download/v0.1.3/sheet-tool-v0.1.3.rom",
+      "sha256_url": "https://github.com/meandgrok/sheet-tool/releases/download/v0.1.3/sheet-tool-v0.1.3.rom.sha256",
+      "sha256": "9df97b9d20eaca55d88ab384c9c834e5c5b049058aa10d308f684ba65dda539c",
       "header": "https://raw.githubusercontent.com/meandgrok/sheet-tool/main/header.png",
-      "changelog": "roseCELL v0.1.2 gives your spreadsheet a calmer, more polished Rosewood feel, with a tidy sheets sidebar and layouts that fit small windows.",
+      "changelog": "roseCELL v0.1.3 brings roseCELL's notices onto the Rosewood desktop, and notices that offer Undo keep their Undo button.",
       "data_paths": [
         "store/"
       ],
-      "release_url": "https://github.com/meandgrok/sheet-tool/releases/tag/v0.1.2",
+      "release_url": "https://github.com/meandgrok/sheet-tool/releases/tag/v0.1.3",
       "pitch": "A small, tidy spreadsheet that keeps your notes beside your tables.",
       "about": "roseCELL is a small, tidy spreadsheet. Your sheets are plain CSV files in the file cabinet, with notes kept beside your tables.",
       "highlights": [
@@ -166,15 +166,10 @@
         "Notes beside your tables",
         "Your sheets stay safe when it updates"
       ],
-      "whats_new_summary": "A calmer, more polished Rosewood feel, with a tidy sheets sidebar and layouts that fit small windows.",
+      "whats_new_summary": "Notices appear on the Rosewood desktop, and Undo stays within reach.",
       "whats_new": [
-        "Inside a Rosewood window, roseCELL now shows a single title bar instead of two.",
-        "Notices from roseCELL appear at the top center of the Rosewood desktop, and problems are marked as problems.",
-        "The sheets sidebar folds into a slim rail and reopens from the same spot.",
-        "In small windows, Tint, Align, and Sort stay within easy reach, and the full sheet title stays visible.",
-        "In narrow windows, Sheet Notes starts folded away and slides over the grid when you open it, so your sheet keeps its room.",
-        "Right-clicking in a text field, such as the formula bar or a cell you are editing, brings back the browser's spelling suggestions.",
-        "The More menu's hover tip keeps working after you close the menu, and Clear sort only appears when a sort is active.",
+        "When roseCELL is open in a Rosewood window, its notices now appear at the top center of the Rosewood desktop and are recorded in Mira Terminal, without a second copy inside the roseCELL window.",
+        "A notice that offers Undo keeps its Undo button, so you can still undo the change.",
         "Your sheets and settings are kept when updating."
       ]
     },
@@ -186,18 +181,18 @@
       "visibility": "public",
       "producer": "CC",
       "description": "A pocket sketchbook. One good pen with pressure and smoothing, themed paper and ink, SVG and PNG export. This computer only.",
-      "latest": "0.1.1",
-      "tag": "v0.1.1",
-      "asset": "sketchbook-studio-v0.1.1.rom",
-      "download_url": "https://github.com/meandgrok/sketchbook-studio/releases/download/v0.1.1/sketchbook-studio-v0.1.1.rom",
-      "sha256_url": "https://github.com/meandgrok/sketchbook-studio/releases/download/v0.1.1/sketchbook-studio-v0.1.1.rom.sha256",
-      "sha256": "d73b39464cbeba2cef1f30d858831f5875d8810ce04a5bf7404bf651698934c9",
+      "latest": "0.1.2",
+      "tag": "v0.1.2",
+      "asset": "sketchbook-studio-v0.1.2.rom",
+      "download_url": "https://github.com/meandgrok/sketchbook-studio/releases/download/v0.1.2/sketchbook-studio-v0.1.2.rom",
+      "sha256_url": "https://github.com/meandgrok/sketchbook-studio/releases/download/v0.1.2/sketchbook-studio-v0.1.2.rom.sha256",
+      "sha256": "731e07d209525f47feaf42cfce3d227e242a116b8cb861e287f475e3dd169039",
       "header": "https://raw.githubusercontent.com/meandgrok/sketchbook-studio/main/header.png",
-      "changelog": "Full Rosewood HIG polish with compact brush bar that fits cleanly at default window size.",
+      "changelog": "roseIMG v0.1.2 brings roseIMG's notices onto the Rosewood desktop.",
       "data_paths": [
         "data/"
       ],
-      "release_url": "https://github.com/meandgrok/sketchbook-studio/releases/tag/v0.1.0",
+      "release_url": "https://github.com/meandgrok/sketchbook-studio/releases/tag/v0.1.2",
       "pitch": "A pocket sketchbook with one good pen and lovely paper.",
       "about": "roseIMG is a pocket sketchbook with one good pen, pressure and smoothing, and themed paper and ink. Export your sketches as SVG or PNG.",
       "highlights": [
@@ -205,11 +200,10 @@
         "Themed paper and ink",
         "SVG and PNG export"
       ],
-      "whats_new_summary": "Full Rosewood HIG polish with compact brush bar that fits cleanly at default window size.",
+      "whats_new_summary": "Notices from roseIMG now appear on the Rosewood desktop.",
       "whats_new": [
-        "Compact brush bar fits cleanly with zero overflow at default window size.",
-        "Quiet borderless SVG icons, custom tooltips, and Rosewood modals.",
-        "Title bar keeps roseIMG visible alongside the open canvas."
+        "When roseIMG is open in a Rosewood window, its notices now appear at the top center of the Rosewood desktop and are recorded in Mira Terminal, instead of staying inside the roseIMG window.",
+        "Your sketches and exports are kept when updating."
       ]
     },
     {
@@ -220,18 +214,18 @@
       "visibility": "public",
       "producer": "CC",
       "description": "Decks of rosedocs as bins in columns. Pick a bin, open a card, read or edit it.",
-      "latest": "0.1.2",
-      "tag": "v0.1.2",
-      "asset": "datbox-tool-v0.1.2.rom",
-      "download_url": "https://github.com/meandgrok/datbox-tool/releases/download/v0.1.2/datbox-tool-v0.1.2.rom",
-      "sha256_url": "https://github.com/meandgrok/datbox-tool/releases/download/v0.1.2/datbox-tool-v0.1.2.rom.sha256",
-      "sha256": "7595f456361710c7128fe8675f429a88705e33aa815ba7b5f952983e6c181a62",
+      "latest": "0.1.3",
+      "tag": "v0.1.3",
+      "asset": "datbox-tool-v0.1.3.rom",
+      "download_url": "https://github.com/meandgrok/datbox-tool/releases/download/v0.1.3/datbox-tool-v0.1.3.rom",
+      "sha256_url": "https://github.com/meandgrok/datbox-tool/releases/download/v0.1.3/datbox-tool-v0.1.3.rom.sha256",
+      "sha256": "a8173e75430d2293480031bc6b6e7eec42749c69cfa2a66be1bb5b8f00ff3914",
       "header": "https://raw.githubusercontent.com/meandgrok/datbox-tool/main/header.png",
-      "changelog": "datBOX v0.1.2 keeps sideCAB in step with what you have selected. Opening a roseDOC card or a markdown page shows its cabinet in sideCAB, and clicking a bin, the deck root, or another deck clears sideCAB.",
+      "changelog": "datBOX v0.1.3 brings datBOX's notices onto the Rosewood desktop.",
       "data_paths": [
         "store/"
       ],
-      "release_url": "https://github.com/meandgrok/datbox-tool/releases/tag/v0.1.2",
+      "release_url": "https://github.com/meandgrok/datbox-tool/releases/tag/v0.1.3",
       "pitch": "Notes arranged as bins you can browse like cards.",
       "about": "datBOX arranges your notes as decks of bins in columns. Pick a bin, open a card, and read or edit it.",
       "highlights": [
@@ -239,13 +233,9 @@
         "Open a card to read or edit",
         "Your decks and cards stay safe"
       ],
-      "whats_new_summary": "sideCAB now follows the roseDOC card or markdown page you select in datBOX, and clears when you leave it.",
+      "whats_new_summary": "Notices from datBOX now appear on the Rosewood desktop.",
       "whats_new": [
-        "Opening a roseDOC card or a markdown page in datBOX shows that item's cabinet in sideCAB.",
-        "Following a wiki link updates sideCAB to the linked card.",
-        "Clicking a bin, going back to the deck root, or switching to another deck clears sideCAB.",
-        "Back and Forward restore the cabinet for the card you return to.",
-        "Opening datBOX at the deck root does not wipe a cabinet that is already open in sideCAB.",
+        "When datBOX is open in a Rosewood window, its notices now appear at the top center of the Rosewood desktop and are recorded in Mira Terminal, instead of staying inside the datBOX window.",
         "Your decks and cards are kept when updating."
       ]
     },
@@ -372,18 +362,18 @@
       "visibility": "public",
       "producer": "CC",
       "description": "A pocket Spotify remote. Now playing, skip, volume, and a device picker. This computer only.",
-      "latest": "0.2.2",
-      "tag": "v0.2.2",
-      "asset": "spot-tool-v0.2.2.rom",
-      "download_url": "https://github.com/meandgrok/spot-tool/releases/download/v0.2.2/spot-tool-v0.2.2.rom",
-      "sha256_url": "https://github.com/meandgrok/spot-tool/releases/download/v0.2.2/spot-tool-v0.2.2.rom.sha256",
-      "sha256": "d7f3b82c364161f1f4c559ceb76bf48ac1bafc68c854fe1fdd84570d851a3468",
+      "latest": "0.2.3",
+      "tag": "v0.2.3",
+      "asset": "spot-tool-v0.2.3.rom",
+      "download_url": "https://github.com/meandgrok/spot-tool/releases/download/v0.2.3/spot-tool-v0.2.3.rom",
+      "sha256_url": "https://github.com/meandgrok/spot-tool/releases/download/v0.2.3/spot-tool-v0.2.3.rom.sha256",
+      "sha256": "efaa6bffb2d039c12fcd36fba4b5f7bb32d0d2313126c7be8b88b6f1d3a4f0df",
       "header": "https://raw.githubusercontent.com/meandgrok/spot-tool/main/header.png",
-      "changelog": "callSPOT v0.2.2 gives the player a calmer, more polished Rosewood look and adds a simple way to make a new playlist. The player now carries its full name, callSPOT, primary buttons use the soft antique brass and bronze finish, and text is easier to read in both Rosewood skins.",
+      "changelog": "callSPOT v0.2.3 brings callSPOT's notices onto the Rosewood desktop.",
       "data_paths": [
         "data/"
       ],
-      "release_url": "https://github.com/meandgrok/spot-tool/releases/tag/v0.2.2",
+      "release_url": "https://github.com/meandgrok/spot-tool/releases/tag/v0.2.3",
       "pitch": "A pocket hi-fi player with synced lyrics for your desk.",
       "about": "SPOT is a small, jewel-like music player that lives on your Rosewood desk. Keep it pocket-sized beside your work, or widen it and it opens into a calm two-column library with your playlists and search.",
       "highlights": [
@@ -391,13 +381,9 @@
         "Playlists, liked songs and search in one quiet drawer",
         "Choose which speaker plays from a single icon"
       ],
-      "whats_new_summary": "A polished Rosewood look, a new playlist button, and easier-to-read text in both skins.",
+      "whats_new_summary": "Notices from callSPOT now appear on the Rosewood desktop.",
       "whats_new": [
-        "The player now carries its full name, callSPOT, and the title shows the open playlist.",
-        "A new + New Playlist button creates a private playlist from a quiet Rosewood dialog.",
-        "Primary buttons use the soft antique brass finish in Orbital Obsidian and antique bronze in Solar Alabaster.",
-        "Quieter text, links, and icons are easier to read in Solar Alabaster, and earlier lyric lines are easier to read in Orbital Obsidian.",
-        "Notices from callSPOT now join the Rosewood desktop notices at the top center of the screen.",
+        "When callSPOT is open in a Rosewood window, its notices now appear at the top center of the Rosewood desktop and are recorded in Mira Terminal, instead of staying inside the callSPOT window.",
         "Your settings, login, and lyrics cache are kept when updating."
       ],
       "display_name": "SPOT"
