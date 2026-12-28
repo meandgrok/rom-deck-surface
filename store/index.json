@@ -1,6 +1,6 @@
 {
   "index_format": 1,
-  "generated": "2026-12-27T19:11:47Z",
+  "generated": "2026-12-28T02:42:09Z",
   "roms": [
     {
       "id": "cc.tfc",
@@ -549,6 +549,70 @@
       "whats_new": [
         "The first release of emsGENESIS.",
         "Your notes stay safe when it updates."
+      ]
+    },
+    {
+      "id": "cc.web",
+      "title": "roseWEB",
+      "category": "Core OS",
+      "repo": "meandgrok/roseweb-tool",
+      "visibility": "public",
+      "producer": "CC",
+      "description": "A quiet, skin-matched web window for Rosewood OS, starting at alicebox.io.",
+      "latest": "0.1.1",
+      "tag": "v0.1.1",
+      "asset": "roseweb-tool-v0.1.1.rom",
+      "download_url": "https://github.com/meandgrok/roseweb-tool/releases/download/v0.1.1/roseweb-tool-v0.1.1.rom",
+      "sha256_url": "https://github.com/meandgrok/roseweb-tool/releases/download/v0.1.1/roseweb-tool-v0.1.1.rom.sha256",
+      "sha256": "79134b8744fc57db2f0df6c2b349dda8af1f7160e5ed9c560b0163d8a8414996",
+      "header": "https://raw.githubusercontent.com/meandgrok/roseweb-tool/main/header.png",
+      "changelog": "First Rosewood Store release with clean address bar, per-window zoom, and custom Rosewood shortcuts.",
+      "data_paths": [],
+      "release_url": "https://github.com/meandgrok/roseweb-tool/releases/tag/v0.1.1",
+      "pitch": "Browse the web right on your Rosewood desk.",
+      "about": "roseWEB puts a calm, skin-matched web window directly on your Rosewood OS desk. Start at alicebox.io, jump anywhere, keep your zoom level per window, and dock it beside your notes.",
+      "highlights": [
+        "Starts at alicebox.io and remembers where you were",
+        "Per-window zoom and clean Rosewood keyboard shortcuts",
+        "Matches Orbital Obsidian and Solar Alabaster automatically"
+      ],
+      "whats_new_summary": "First Rosewood Store release with clean address bar, per-window zoom, and custom Rosewood shortcuts.",
+      "whats_new": [
+        "Native web window with persistent URL and zoom state inside the Rosewood desktop shell.",
+        "Borderless Rosewood SVG toolbar icons, custom tooltips, and right-click menu on the address bar.",
+        "Strict URL validation and clean browser fallback when opened outside the desktop shell."
+      ]
+    },
+    {
+      "id": "cc.grk",
+      "title": "grokCHAT",
+      "category": "Core OS",
+      "repo": "meandgrok/grokchat-tool",
+      "visibility": "public",
+      "producer": "CC",
+      "description": "Grok right on your Rosewood desk, with persistent login and per-window zoom.",
+      "latest": "0.1.1",
+      "tag": "v0.1.1",
+      "asset": "grokchat-tool-v0.1.1.rom",
+      "download_url": "https://github.com/meandgrok/grokchat-tool/releases/download/v0.1.1/grokchat-tool-v0.1.1.rom",
+      "sha256_url": "https://github.com/meandgrok/grokchat-tool/releases/download/v0.1.1/grokchat-tool-v0.1.1.rom.sha256",
+      "sha256": "5eb448ff655ecdafb74170daff0f1603ea3f6d50b2f52f621c5f1cdcaf330356",
+      "header": "https://raw.githubusercontent.com/meandgrok/grokchat-tool/main/header.png",
+      "changelog": "First Rosewood Store release for Grok on your desk with persistent sign-in, zoom, and shortcuts.",
+      "data_paths": [],
+      "release_url": "https://github.com/meandgrok/grokchat-tool/releases/tag/v0.1.1",
+      "pitch": "Keep Grok open beside every ROM on your desk.",
+      "about": "grokCHAT gives Grok its own dedicated Rosewood OS window. Stay signed in across sessions, adjust zoom independently from the desk, and keep Grok right next to your writing or research.",
+      "highlights": [
+        "Dedicated Grok window that remembers your sign-in",
+        "Independent zoom and clean Rosewood keyboard shortcuts",
+        "Matches Orbital Obsidian and Solar Alabaster automatically"
+      ],
+      "whats_new_summary": "First Rosewood Store release for Grok on your desk with persistent sign-in, zoom, and shortcuts.",
+      "whats_new": [
+        "Dedicated grok.com window with persistent login and per-window zoom in the Rosewood desktop shell.",
+        "High-contrast borderless Rosewood SVG toolbar icons and centered keyboard-shortcuts modal.",
+        "Clean one-click new-tab fallback when opened outside the desktop shell."
       ]
     }
   ]
