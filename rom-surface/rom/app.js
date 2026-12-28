@@ -3102,7 +3102,7 @@
   }
   function cabSend(path) {
     path = String(path || "");
-    if (!path) return;
+    // SIDECAB_SELECT 20261228: an empty path is a ROM saying "nothing selected"; pass it on so sideCAB clears.
     var msg = { desk: "cc.srf", t: "active", path: path };
     if (cabFrame && cab.url && frameCanReceive(cabFrame)) { try { cabFrame.contentWindow.postMessage(msg, originOf(cab.url)); } catch (e) {} }
     var pw = wins[CAB_POP];
@@ -3113,15 +3113,15 @@
     if (w && cabIsWin(w)) return;
     if (w && w.spec && w.spec.id) {
       if (path) cabActive[w.spec.id] = path;
-      else delete cabActive[w.spec.id];
+      else if (w.spec.id in cabActive) cabActive[w.spec.id] = ""; // SIDECAB_SELECT: remember the clear for cabFollow
       if (!w.el || !w.el.classList.contains("is-front")) return;
     }
     cabSend(path);
   }
   function cabFollow(w) {
     if (!w || cabIsWin(w)) return;
-    var path = w.spec && cabActive[w.spec.id];
-    if (path) cabSend(path);
+    if (!w.spec || !(w.spec.id in cabActive)) return;
+    cabSend(cabActive[w.spec.id]); // may be "" (cleared)
   }
   if (cabEl) {
     $("#cabLeft").addEventListener("click", function () { cabSet("side", "left"); });
