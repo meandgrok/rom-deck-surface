@@ -1970,6 +1970,18 @@ def _normalize(doc: dict[str, Any]) -> dict[str, Any]:
             wz = 1.0
         row["wz"] = round(min(4.0, max(0.25, wz)), 3)
         row["open"] = bool(v.get("open"))
+        # roseWEB (cc.web) / grokCHAT (cc.grk): remember the last page and the interior page zoom
+        if "url" in v:
+            u = str(v.get("url") or "").strip()
+            if re.match(r"^https?://", u, re.I) and len(u) <= 2048 and "\\" not in u:
+                row["url"] = u
+        if "pageZoom" in v:
+            try:
+                row["pageZoom"] = round(min(5.0, max(0.25, float(v.get("pageZoom") or 1))), 3)
+            except (TypeError, ValueError):
+                row["pageZoom"] = 1.0
+        if "min" in v:
+            row["min"] = bool(v.get("min"))
         layer = str(v.get("layer") or "")
         if layer in ("pin", "bg"):
             row["layer"] = layer

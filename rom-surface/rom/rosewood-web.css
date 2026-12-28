@@ -1,0 +1,117 @@
+/* Rosewood Electron shell · canvas helper styles.
+   Everything reads Mira DSC --dex-role-* tokens, so Orbital Obsidian, Solar Alabaster and
+   community .dsc packs dress these windows like every other Rosewood window. */
+
+.rws-win { color: var(--dex-role-ink, var(--dex-role-bar-ink, #EFECE4)); }
+.rws-win .rw-cart-btn { cursor: default; }
+.rws-win .rw-cart-btn:hover { background: transparent; border-color: transparent; }
+.rws-cart-glyph {
+  width: 24px; height: 24px; border-radius: 5px;
+  display: grid; place-items: center;
+  color: var(--dex-role-bar-ink, #EFECE4);
+  background: var(--dex-role-select, rgba(223,180,96,0.13));
+}
+.rws-cart-glyph svg { width: 16px !important; height: 16px !important; }
+
+/* Browser toolbar: one quiet row inside the window, under the single host top bar. */
+.rws-toolbar {
+  flex: 0 0 auto;
+  display: flex; align-items: center; gap: 2px;
+  height: 40px; padding: 0 8px;
+  background: var(--dex-role-bar, #13161D);
+  border-bottom: var(--dex-role-edge-w, 1px) solid var(--dex-role-bar-edge, rgba(255,255,255,0.07));
+  box-sizing: border-box;
+}
+.rws-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 30px; height: 30px; padding: 0;
+  border: 0; border-radius: var(--dex-role-radius-ctrl, 9px);
+  background: transparent; box-shadow: none;
+  color: var(--dex-role-bar-ink, #EFECE4);
+  opacity: 0.82; cursor: pointer; flex: 0 0 auto;
+  transition: background 110ms ease, opacity 110ms ease;
+}
+.rws-btn:hover, .rws-btn:focus-visible { opacity: 1; background: var(--dex-role-hover, var(--dex-role-btn-hover, rgba(255,255,255,0.08))); outline: none; }
+.rws-btn:focus-visible { box-shadow: inset 0 0 0 1px var(--dex-role-field-focus, var(--dex-accent, #DFB460)); }
+.rws-btn[hidden] { display: none; }
+.rws-btn svg { width: 17px; height: 17px; display: block; pointer-events: none; }
+.rws-sep { width: 1px; height: 18px; margin: 0 5px; background: var(--dex-role-edge-soft, rgba(255,255,255,0.07)); flex: 0 0 auto; }
+
+.rws-url {
+  flex: 1 1 auto; min-width: 60px;
+  height: 28px; margin: 0 4px; padding: 0 12px;
+  border: 1px solid var(--dex-role-field-edge, rgba(255,255,255,0.09));
+  border-radius: 999px;
+  background: var(--dex-role-field, #0B0D13);
+  color: var(--dex-role-ink, var(--dex-role-bar-ink, #EFECE4));
+  font: 12.5px var(--dex-role-font, system-ui, sans-serif);
+  outline: none;
+}
+.rws-url:focus { border-color: var(--dex-role-field-focus, var(--dex-accent, #DFB460)); }
+.rws-url::placeholder { color: var(--dex-role-muted, var(--dex-mute, #9A958A)); opacity: 1; }
+
+.rws-zoom {
+  min-width: 46px; height: 30px; padding: 0 6px;
+  border: 0; border-radius: var(--dex-role-radius-ctrl, 9px);
+  background: transparent; color: var(--dex-role-bar-ink, #EFECE4);
+  font: 12px var(--dex-role-font, system-ui, sans-serif);
+  font-variant-numeric: tabular-nums; opacity: 0.82; cursor: pointer; flex: 0 0 auto;
+}
+.rws-zoom:hover, .rws-zoom:focus-visible { opacity: 1; background: var(--dex-role-hover, var(--dex-role-btn-hover, rgba(255,255,255,0.08))); outline: none; }
+
+/* Page area */
+.rws-page { position: relative; flex: 1 1 auto; min-height: 0; display: flex; background: #fff; }
+.rws-page webview { flex: 1 1 auto; width: 100%; height: 100%; display: flex; border: 0; }
+.rws-loading::after {
+  content: ""; position: absolute; left: 0; top: 0; height: 2px; width: 40%;
+  background: var(--dex-role-win-beam, linear-gradient(90deg, #2B8F96, #DFB460));
+  animation: rws-load 1.1s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes rws-load { 0% { transform: translateX(-100%); } 100% { transform: translateX(260%); } }
+
+.rws-error {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 10px; padding: 24px; text-align: center;
+  background: var(--dex-role-app, #0E1015); color: var(--dex-role-ink, #EFECE4);
+  font: 13px var(--dex-role-font, system-ui, sans-serif);
+}
+.rws-error[hidden] { display: none; }
+.rws-error small { opacity: 0.75; }
+
+/* While ANY desk window is dragged/resized (body.is-busy) or this window is being dragged,
+   webviews stop receiving pointer events so they can never swallow the gesture. */
+body.is-busy .rws-page webview,
+body.rws-dragging .rws-page webview,
+.rws-win.is-dragging .rws-page webview { pointer-events: none !important; }
+
+.rws-win.is-min { display: none !important; }
+.rws-win .srf-win-grip { z-index: 4; }
+
+/* Dock button for roseWEB, matching the quiet dock icons. */
+.srf-dock-grok.rws-dock-web.is-on { color: var(--dex-accent); opacity: 1; }
+
+/* Native desk windows: roseWEB / grokCHAT sit in the desk registry like ROM windows. */
+.srf-win.rws-win { display: flex; flex-direction: column; }
+.srf-win.rws-win[hidden] { display: none; }
+.rws-win .rw-cart-btn { cursor: pointer; }
+.rws-page webview, .rws-page iframe { flex: 1 1 auto; width: 100%; height: 100%; border: 0; }
+body.is-busy .rws-page webview { pointer-events: none !important; }
+
+.rws-fallback {
+  flex: 1 1 auto; display: flex; align-items: center; justify-content: center; padding: 28px;
+  background: var(--dex-role-app, #0E1015); color: var(--dex-role-ink, var(--dex-role-bar-ink, #EFECE4));
+}
+.rws-fallback-card { max-width: 420px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.rws-fallback-name { font: 600 20px var(--dex-role-font, system-ui, sans-serif); }
+.rws-fallback-note { margin: 0; font: 13px/1.5 var(--dex-role-font, system-ui, sans-serif); color: var(--dex-role-muted, var(--dex-role-bar-ink, #EFECE4)); opacity: 0.85; }
+.rws-fallback-url { font: 12px var(--dex-role-font, ui-monospace, monospace); opacity: 0.8; word-break: break-all; }
+.rws-fallback-open {
+  margin-top: 4px; padding: 7px 16px; border-radius: var(--dex-role-radius-ctrl, 9px);
+  background: var(--dex-role-cta-bg, linear-gradient(180deg, rgba(201,165,102,0.34), rgba(164,130,74,0.22)));
+  color: var(--dex-role-cta-ink, #F5E6C8);
+  border: 1px solid var(--dex-role-cta-border, rgba(220,184,118,0.56));
+  box-shadow: var(--dex-role-cta-inset, none);
+  font: 600 13px var(--dex-role-font, system-ui, sans-serif); cursor: pointer;
+}
+.rws-fallback-open:hover { background: var(--dex-role-cta-bg-hover, var(--dex-role-cta-bg)); }

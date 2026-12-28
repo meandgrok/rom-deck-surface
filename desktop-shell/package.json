@@ -1,0 +1,15 @@
+{
+  "name": "rosewood-electron-shell",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Prototype Electron shell for Rosewood OS: real Chromium <webview> panes (roseWEB browser + grokCHAT) on the Rosewood canvas.",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "start:linux-container": "electron . --no-sandbox --disable-gpu",
+    "verify": "node verify/verify.js"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2"
+  }
+}

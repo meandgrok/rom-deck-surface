@@ -44,3 +44,7 @@ roms/*
 # Portable Model 2 user storage beside roms/ and help/
 /my-files/
 /app-data/
+
+# Electron desktop shell runtime
+desktop-shell/node_modules/
+desktop-shell/.rosewood-shell-profile/

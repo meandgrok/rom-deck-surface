@@ -490,6 +490,13 @@
           return;
         }
         memory.windows[id] = { x: r.x, y: r.y, w: r.w, h: r.h, z: w.z, wz: w.wz, open: true };
+        if (w.spec && w.spec.web) {
+          // roseWEB / grokCHAT: last page, interior page zoom, minimized
+          memory.windows[id].wz = (w.max && w.max.wz) || w.wz;
+          memory.windows[id].url = w.pageUrl || "";
+          memory.windows[id].pageZoom = w.pageZoom || 1;
+          memory.windows[id].min = !!w.el.hidden;
+        }
       });
       if (locksReady) { try { localStorage.setItem("cc.srf.locked", JSON.stringify(locked)); } catch (e) {} }
       memory.dock = pins.slice();
@@ -1283,7 +1290,11 @@
     drawDock();
     // the desk server stops the rom's server if it started it, once no window of that rom
     // (main or pop-out, same origin) is left on the desk
-    if (w.frame && !(w.spec && w.spec.native)) {
+    if (w.spec && w.spec.web) {
+      var wr = w.max || w;
+      memory.windows[id] = Object.assign({}, memory.windows[id] || {}, { x: wr.x, y: wr.y, w: wr.w, h: wr.h, wz: (w.max && w.max.wz) || w.wz },
+        { open: false, min: false, url: w.pageUrl || "", pageZoom: w.pageZoom || 1 });
+    } else if (w.frame && !(w.spec && w.spec.native)) {
       var org = scopeOf(w.frame.src), owner = w.spec.child ? w.spec.parent : id;
       var still = Object.keys(wins).some(function (k) { return wins[k].frame && scopeOf(wins[k].frame.src) === org; });
       if (!still && owner) api("/api/release", { id: owner });
@@ -1791,6 +1802,11 @@
     try { localStorage.setItem("cc.srf.recent", JSON.stringify(r.slice(0, 8))); } catch (e) {}
   }
   function openRom(id) {
+    if (isWebWinId(id)) { // roseWEB / grokCHAT live on the desk itself (rosewood-web.js)
+      noteRecent(id);
+      if (window.RosewoodWeb) window.RosewoodWeb.open(id);
+      return Promise.resolve();
+    }
     noteRecent(id);
     say("opening " + id + "\u2026");
     return api("/api/open", { id: id }).then(function (j) {
@@ -2350,9 +2366,15 @@
     var c = String((t && (t.chip_code || t.label)) || "");
     return (c.indexOf(".") >= 0 ? c.split(".").pop() : c).slice(0, 4).toLowerCase();
   }
+  function isWebWinId(id) { return id === "cc.web" || id === "cc.grk" || /^cc\.web~[a-z0-9-]+$/.test(String(id || "")); }
+  var WEB_TILES = [
+    { id: "cc.web", name: "roseWEB", chip_code: "cc.web", category: "Catalogs, Media & Skins", launchable: true, web: true },
+    { id: "cc.grk", name: "grokCHAT", chip_code: "cc.grk", category: "Catalogs, Media & Skins", launchable: true, web: true }
+  ];
   function loadTiles() {
     return api("/api/tiles").then(function (j) {
       tiles = (j.tiles || []).filter(function (t) { return t.launchable; });
+      WEB_TILES.forEach(function (t) { if (!tiles.some(function (x) { return x.id === t.id; })) tiles.push(Object.assign({}, t)); });
       tileById = {}; tiles.forEach(function (t) { tileById[t.id] = t; });
       drawDock();
     });
@@ -2650,6 +2672,8 @@
     "mira.ide": { shelf: "Catalogs, Media & Skins", alice: "miraIDE", order: 5, role: "code" },
     "pocket-internet-surface": { shelf: "Catalogs, Media & Skins", alice: "miraNET", order: 6, role: "web" },
     "mira.net": { shelf: "Catalogs, Media & Skins", alice: "miraNET", order: 6, role: "web" },
+    "cc.web": { shelf: "Catalogs, Media & Skins", alice: "roseWEB", order: 7, role: "browser" },
+    "cc.grk": { shelf: "Catalogs, Media & Skins", alice: "grokCHAT", order: 8, role: "grok" },
     // 5. Studios
     "smh.kd1": { shelf: "Studios", alice: "clueSTUDIO", order: 1, role: "detective" },
     "build-a-book": { shelf: "Studios", alice: "bookSTUDIO", order: 2, role: "books" },
@@ -5125,4 +5149,18 @@
   var storeRefreshBtn = $("#storeRefresh");
   if (storeRefreshBtn) storeRefreshBtn.addEventListener("click", function () { paintStore(true); });
 
+
+  // ---------- desk bridge for roseWEB / grokCHAT (rosewood-web.js) ----------
+  window.RosewoodDesk = {
+    wins: wins, groups: groups, get view() { return view; }, vp: vp, world: world, viewCenter: viewCenter,
+    isWebWinId: isWebWinId,
+    memoryRow: function (id) { return memory.windows[id] || null; },
+    layoutReady: function () { return layoutDone; },
+    remember: remember, place: place, front: front, closeWin: closeWin, minimize: minimize, restore: restore,
+    toggleMax: toggleMax, fitMax: fitMax, placeNew: placeNew, drawDock: drawDock, busy: busy, shieldOthers: shieldOthers,
+    loosen: loosen, settle: settle, dragger: dragger, wireRwWinBar: wireRwWinBar, queueWinZoom: queueWinZoom,
+    zoomLog: zoomLog, wheelDelta: wheelDelta, pinchK: PINCH_K, paint: paint, viewScale: function () { return view.z; },
+    tileById: function () { return tileById; }, openRom: openRom
+  };
+  try { document.dispatchEvent(new CustomEvent("rosewood:desk-ready")); } catch (e) {}
 })();

@@ -410,7 +410,28 @@
 #romStore .rom-card:hover { border-color: var(--accent-edge); }
 #romStore .rom-card:focus-visible, #romStore button:focus-visible, #romStore .pill:focus-visible { outline: 2px solid var(--accent-edge); outline-offset: 2px; }
 #romStore .rw-canvas { overflow: hidden; }
-#romStore .view { overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; padding-right: 2px; }
+/* Store scroll panes (Updates, Discover, Installed, product pages): the slim scrollbar lives in its own
+   gutter beside the content, never against the Update all button or the card edges. */
+#romStore .rw-canvas { padding-right: 8px; }
+#romStore .view {
+  overflow-y: auto; overflow-x: hidden;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--accent, #DFB460) 42%, transparent) transparent;
+  padding-right: 12px;
+}
+#romStore .view::-webkit-scrollbar { width: 12px; height: 12px; }
+#romStore .view::-webkit-scrollbar-track,
+#romStore .view::-webkit-scrollbar-track:vertical { background: transparent; border: 0; }
+#romStore .view::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--accent, #DFB460) 40%, transparent);
+  border: 4px solid transparent; border-radius: 999px; background-clip: padding-box;
+}
+#romStore .view::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--accent, #DFB460) 68%, transparent);
+  border: 4px solid transparent; background-clip: padding-box;
+}
+#romStore .view::-webkit-scrollbar-corner { background: transparent; }
 #romStore .view-product { overflow-y: auto; }
 #romStore .crumb button { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-soft); font-weight: 500; }
 #romStore .crumb button:hover { color: var(--ink); }
