@@ -1,6 +1,6 @@
 {
   "index_format": 1,
-  "generated": "2026-12-28T03:13:00Z",
+  "generated": "2026-12-28T03:18:21Z",
   "roms": [
     {
       "id": "cc.tfc",
@@ -392,19 +392,19 @@
       "visibility": "public",
       "producer": "",
       "description": "EMS Voynich bench. Yale MS 408 folios and the ZL EVA transcription are read; notes and vellum drawings are ours.",
-      "latest": "0.1.0",
-      "tag": "v0.1.0",
-      "asset": "ems-voynich-bench-v0.1.0.rom",
-      "download_url": "https://github.com/meandgrok/ems-voynich-bench/releases/download/v0.1.0/ems-voynich-bench-v0.1.0.rom",
-      "sha256_url": "https://github.com/meandgrok/ems-voynich-bench/releases/download/v0.1.0/ems-voynich-bench-v0.1.0.rom.sha256",
-      "sha256": "02fd753f5db68bbc09cd72373d3d511e95273abbc7e72d3319a0cb56ce9bd748",
+      "latest": "0.1.1",
+      "tag": "v0.1.1",
+      "asset": "ems-voynich-bench-v0.1.1.rom",
+      "download_url": "https://github.com/meandgrok/ems-voynich-bench/releases/download/v0.1.1/ems-voynich-bench-v0.1.1.rom",
+      "sha256_url": "https://github.com/meandgrok/ems-voynich-bench/releases/download/v0.1.1/ems-voynich-bench-v0.1.1.rom.sha256",
+      "sha256": "005b58a886bd3af074dec74ddcf0b96fba3a9c565e6e83557d4426c30a01ea94",
       "header": "https://raw.githubusercontent.com/meandgrok/ems-voynich-bench/main/header.png",
-      "changelog": "First Cartridge release (v0.1.0). Fixes shared Surface skin lookup for flat Cartridge ROM installs so skins render cleanly outside Maker_CC/ROM_DECK.",
+      "changelog": "emsVOYNICH v0.1.1 gives the research bench a calmer, more spacious Rosewood look, with a folio rail that folds away, simple icons, and layouts that fit small windows.",
       "data_paths": [
         "store/",
         "cache/"
       ],
-      "release_url": "https://github.com/meandgrok/ems-voynich-bench/releases/tag/v0.1.0",
+      "release_url": "https://github.com/meandgrok/ems-voynich-bench/releases/tag/v0.1.1",
       "pitch": "A reading bench for the Voynich manuscript and your notes.",
       "about": "emsVOYNICH is a reading bench for the Voynich manuscript. Browse the Yale MS 408 folios and the EVA transcription, and keep your notes and vellum drawings beside them.",
       "highlights": [
@@ -412,10 +412,16 @@
         "The EVA transcription beside each page",
         "Your notes and vellum drawings stay yours"
       ],
-      "whats_new_summary": "The first release of emsVOYNICH for Rosewood OS.",
+      "whats_new_summary": "A spacious Rosewood research-bench look, a folding folio rail, and layouts that fit small windows.",
       "whats_new": [
-        "The first release of emsVOYNICH.",
-        "It dresses in your Rosewood skin wherever it is installed."
+        "The research bench has a calmer, more spacious Rosewood look, with simple icons in place of crowded buttons.",
+        "Every research tool is still here: folios, search, zoom, flip and rotate, contrast and invert, drawing on vellum, Glyphs, EVA and Interlinear, word notes, and the concordance.",
+        "The folio browser folds into a slim rail and reopens from the same spot.",
+        "The Shortcuts and Sources & credits sheets now close with Esc, a click outside, or the ? key.",
+        "Concordance lines are easy to read in Orbital Obsidian.",
+        "Small windows now fit cleanly, with the folio stacked above the transcription.",
+        "The title bar shows emsVOYNICH followed by the open folio.",
+        "Your notes and vellum drawings are kept when updating."
       ]
     },
     {
@@ -533,19 +539,19 @@
       "visibility": "public",
       "producer": "ELLE",
       "description": "EM translation bench for Genesis. Their database is read; notes are ours.",
-      "latest": "0.1.0",
-      "tag": "v0.1.0",
-      "asset": "ems-tech-bench-v0.1.0.rom",
-      "download_url": "https://github.com/meandgrok/ems-tech-bench/releases/download/v0.1.0/ems-tech-bench-v0.1.0.rom",
-      "sha256_url": "https://github.com/meandgrok/ems-tech-bench/releases/download/v0.1.0/ems-tech-bench-v0.1.0.rom.sha256",
-      "sha256": "cd3c1d7b9200bbc550ddc486403c16b250afb6f55a053cbeba47551375765c50",
+      "latest": "0.1.1",
+      "tag": "v0.1.1",
+      "asset": "ems-tech-bench-v0.1.1.rom",
+      "download_url": "https://github.com/meandgrok/ems-tech-bench/releases/download/v0.1.1/ems-tech-bench-v0.1.1.rom",
+      "sha256_url": "https://github.com/meandgrok/ems-tech-bench/releases/download/v0.1.1/ems-tech-bench-v0.1.1.rom.sha256",
+      "sha256": "21f355f485926c304bb6b605e31e890079bf226362f1c704465636c768fc37ce",
       "header": "https://raw.githubusercontent.com/meandgrok/ems-tech-bench/main/header.png",
-      "changelog": "First Cartridge release (v0.1.0). Ships the Genesis Hebrew & Strong's read-only reference core cleanly in Cartridge format, adopts Alice Case title (emsGENESIS) and Research shelf, and keeps authored rosedoc notes in store/ safe on update.",
+      "changelog": "emsGENESIS v0.1.1 gives the research bench a calmer, more spacious Rosewood look, with simple icons, a title that follows the chapter in front, and layouts that fit small windows.",
       "data_paths": [
         "store/",
         "paper/"
       ],
-      "release_url": "https://github.com/meandgrok/ems-tech-bench/releases/tag/v0.1.0",
+      "release_url": "https://github.com/meandgrok/ems-tech-bench/releases/tag/v0.1.1",
       "pitch": "A translation bench for Genesis, with your notes beside the text.",
       "about": "emsGENESIS is a translation bench for Genesis. Read the Hebrew and Strong's references, and keep your notes beside the text.",
       "highlights": [
@@ -553,10 +559,14 @@
         "Strong's references to read",
         "Your notes stay beside the text"
       ],
-      "whats_new_summary": "The first release of emsGENESIS for Rosewood OS.",
+      "whats_new_summary": "A spacious Rosewood research-bench look, a title that follows the chapter in front, and layouts that fit small windows.",
       "whats_new": [
-        "The first release of emsGENESIS.",
-        "Your notes stay safe when it updates."
+        "The research bench has a calmer, more spacious Rosewood look, with simple icons in place of crowded buttons.",
+        "Every research tool is still here: Open Genesis, the Strong's book, the Weak's book, the Journal, and the Hebrew keyboard.",
+        "The title bar and heading now follow the chapter in front, so Genesis 2 shows as emsGENESIS \u00b7 Genesis 2.",
+        "Small windows now fit cleanly, and the heading no longer runs into the book buttons.",
+        "Placeholder text is easier to read in both Rosewood skins.",
+        "Your notes are kept when updating."
       ]
     },
     {
