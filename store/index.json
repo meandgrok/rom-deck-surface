@@ -1,6 +1,6 @@
 {
   "index_format": 1,
-  "generated": "2026-12-28T03:38:50Z",
+  "generated": "2026-12-28T08:20:00Z",
   "roms": [
     {
       "id": "cc.tfc",
@@ -147,18 +147,18 @@
       "visibility": "public",
       "producer": "CC",
       "description": "A small local spreadsheet. Plain CSV in the file cabinet with notes beside it.",
-      "latest": "0.1.1",
-      "tag": "v0.1.1",
-      "asset": "sheet-tool-v0.1.1.rom",
-      "download_url": "https://github.com/meandgrok/sheet-tool/releases/download/v0.1.1/sheet-tool-v0.1.1.rom",
-      "sha256_url": "https://github.com/meandgrok/sheet-tool/releases/download/v0.1.1/sheet-tool-v0.1.1.rom.sha256",
-      "sha256": "1cae80d4459c8f63f7865d1f2ff29972fb9081ec33a465c156a80cb9245ba486",
+      "latest": "0.1.2",
+      "tag": "v0.1.2",
+      "asset": "sheet-tool-v0.1.2.rom",
+      "download_url": "https://github.com/meandgrok/sheet-tool/releases/download/v0.1.2/sheet-tool-v0.1.2.rom",
+      "sha256_url": "https://github.com/meandgrok/sheet-tool/releases/download/v0.1.2/sheet-tool-v0.1.2.rom.sha256",
+      "sha256": "3e53d935f471f6c93c8b95872e8a74b28916b413631ff19e38fcff96eb705d12",
       "header": "https://raw.githubusercontent.com/meandgrok/sheet-tool/main/header.png",
-      "changelog": "Full Rosewood HIG polish with quiet borderless toolbar icons, custom modals, and refined spreadsheet chrome.",
+      "changelog": "roseCELL v0.1.2 gives your spreadsheet a calmer, more polished Rosewood feel, with a tidy sheets sidebar and layouts that fit small windows.",
       "data_paths": [
         "store/"
       ],
-      "release_url": "https://github.com/meandgrok/sheet-tool/releases/tag/v0.1.0",
+      "release_url": "https://github.com/meandgrok/sheet-tool/releases/tag/v0.1.2",
       "pitch": "A small, tidy spreadsheet that keeps your notes beside your tables.",
       "about": "roseCELL is a small, tidy spreadsheet. Your sheets are plain CSV files in the file cabinet, with notes kept beside your tables.",
       "highlights": [
@@ -166,11 +166,16 @@
         "Notes beside your tables",
         "Your sheets stay safe when it updates"
       ],
-      "whats_new_summary": "Full Rosewood HIG polish with quiet borderless toolbar icons, custom modals, and refined spreadsheet chrome.",
+      "whats_new_summary": "A calmer, more polished Rosewood feel, with a tidy sheets sidebar and layouts that fit small windows.",
       "whats_new": [
-        "Quiet borderless SVG toolbar controls and custom Rosewood hover tooltips.",
-        "Title bar keeps roseCELL visible alongside the open workbook.",
-        "Consistent antique-brass primary actions across dark and light skins."
+        "Inside a Rosewood window, roseCELL now shows a single title bar instead of two.",
+        "Notices from roseCELL appear at the top center of the Rosewood desktop, and problems are marked as problems.",
+        "The sheets sidebar folds into a slim rail and reopens from the same spot.",
+        "In small windows, Tint, Align, and Sort stay within easy reach, and the full sheet title stays visible.",
+        "In narrow windows, Sheet Notes starts folded away and slides over the grid when you open it, so your sheet keeps its room.",
+        "Right-clicking in a text field, such as the formula bar or a cell you are editing, brings back the browser's spelling suggestions.",
+        "The More menu's hover tip keeps working after you close the menu, and Clear sort only appears when a sort is active.",
+        "Your sheets and settings are kept when updating."
       ]
     },
     {
