@@ -42,6 +42,7 @@ import updater  # update button + code feed (same folder; update.cfg / update.lo
 import fragments  # frag: right-click desk text blocks (self-contained module)
 import deskstyle  # deskstyle-p1: per-mindset design tokens (self-contained module)
 import tints  # mindset-tint 20261120: per-mindset colorway overrides (data/tints.json)
+import mira_cli  # Mira Terminal sandboxed ROM CLI bridge (same folder)
 import colorpick_favs  # colorpick-s1: read-only CLR CAT favorites for the desk-style picker
 
 # acct-p1: shared accounts helper (.mypi/libs/accounts)
@@ -2633,6 +2634,9 @@ class Handler(SimpleHTTPRequestHandler):
     def do_GET(self) -> None:
         if self._routed() or self._host_only():
             return
+        if urlparse(self.path).path == "/api/mira/cli/list":
+            self._mira_cli("/api/mira/cli/list", listing=True)
+            return
         path = urlparse(self.path).path
         if dictation.handle_local(self, path):
             return
@@ -2909,10 +2913,32 @@ class Handler(SimpleHTTPRequestHandler):
             return True
         return False
 
+    def _mira_cli(self, path: str, listing: bool = False) -> None:
+        """Mira Terminal ROM CLI bridge: registered ROM CLIs only, never a shell. This computer only."""
+        if not lan_gate.is_local(self):
+            self._json(403, {"ok": False, "blocked": True, "error": "Mira ROM CLIs run on this computer only"})
+            return
+        if not mira_cli.origin_ok(self.headers):
+            self._json(403, {"ok": False, "blocked": True, "error": "Mira ROM CLIs answer only the desk's own page"})
+            return
+        try:
+            clis = mira_cli.discover(_help_roms(), app_data_dir())
+        except Exception:  # noqa: BLE001
+            clis = []
+        if listing or path == "/api/mira/cli/list":
+            self._json(200, {"ok": True, "clis": mira_cli.public_list(clis)})
+            return
+        data = self._body()
+        code, res = mira_cli.run(data.get("line"), clis, app_data_dir())
+        self._json(code, res)
+
     def do_POST(self) -> None:
         if self._routed() or self._host_only():
             return
         path = urlparse(self.path).path
+        if path in ("/api/mira/cli", "/api/mira/cli/list"):
+            self._mira_cli(path)
+            return
         if dictation.handle_local(self, path):  # before _body: the clip is WAV, not JSON
             return
         data = self._body()

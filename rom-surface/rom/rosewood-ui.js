@@ -266,8 +266,8 @@
     });
     out.scrollTop = out.scrollHeight;
   }
-  function logRow(e) {
-    var r = el("div", "rw-term-row is-log");
+  function logRow(e, snap) {
+    var r = el("div", "rw-term-row is-log" + (snap ? " is-snap" : " is-live"));
     r.setAttribute("data-kind", e.kind);
     r.appendChild(el("span", "rw-term-tag", "session"));
     r.appendChild(el("time", "rw-term-time", stamp(e.at)));
@@ -290,16 +290,163 @@
     logOn = !!on;
     try { localStorage.setItem("rosewood.sessionLog", logOn ? "on" : "off"); } catch (e) {}
     if (out) {
-      Array.prototype.forEach.call(out.querySelectorAll(".is-log"), function (r) { r.remove(); });
+      Array.prototype.forEach.call(out.querySelectorAll(".is-log.is-live"), function (r) { r.remove(); });
       if (logOn) {
-        var frag = document.createDocumentFragment();
-        entries.forEach(function (e) { frag.appendChild(logRow(e)); });
-        var hello = out.querySelector(".is-hello");
-        out.insertBefore(frag, hello ? hello.nextSibling : out.firstChild);
+        entries.forEach(function (e) { out.appendChild(logRow(e)); });
         out.scrollTop = out.scrollHeight;
       }
     }
     paintLogToggle();
+  }
+  // ---------- posh readouts ----------
+  function block(cls) {
+    var b = el("div", "rw-term-block" + (cls ? " " + cls : ""));
+    out.appendChild(b);
+    return b;
+  }
+  function scrollEnd() { out.scrollTop = out.scrollHeight; }
+  function chip(text) { return el("span", "rw-term-chip", text); }
+  function table(rows) {
+    var g = el("div", "rw-term-table");
+    rows.forEach(function (r) {
+      var c = chip(r[0]);
+      if (r[2]) c.classList.add("is-quiet");
+      g.appendChild(c);
+      g.appendChild(el("span", "rw-term-desc", r[1]));
+    });
+    return g;
+  }
+  function group(parent, title, rows) {
+    var h = el("div", "rw-term-group");
+    h.appendChild(el("span", "rw-term-group-name", title));
+    h.appendChild(el("span", "rw-term-rule"));
+    parent.appendChild(h);
+    parent.appendChild(table(rows));
+  }
+  var CLIS = null;
+  function fetchClis() {
+    return fetch("/api/mira/cli/list", { credentials: "same-origin" }).then(function (r) { return r.json(); })
+      .then(function (d) { CLIS = (d && d.clis) || []; return CLIS; })
+      .catch(function () { CLIS = CLIS || []; return CLIS; });
+  }
+  function cliRows(list) {
+    if (!list.length) return [["cli list", "no ROM CLIs are installed on this desk yet", true]];
+    return [["cli list", "ROM command lines installed on this desk"]].concat(list.map(function (c) {
+      return [c.name + " …", c.description + (c.usage ? "  ·  " + c.usage : "")];
+    }));
+  }
+  function printHelp() {
+    return fetchClis().then(function (list) {
+      var b = block("rw-term-help");
+      var head = el("div", "rw-term-head");
+      head.appendChild(el("span", "rw-term-head-title", "Mira"));
+      head.appendChild(el("span", "rw-term-head-sub", "words that live here"));
+      b.appendChild(head);
+      group(b, "Desk", [
+        ["papers please", "what is in hand on the desk"],
+        ["dress up list", "skins on this desk"],
+        ["dress up <name>", "wear that skin"],
+        ["open rom list", "ROMs on this desk"],
+        ["open rom <name>", "open that ROM"]
+      ]);
+      group(b, "Session", [
+        ["session", "print this session's changelog here"],
+        ["session <N>", "only the last N entries, e.g. session 10"],
+        ["session on / off", "show or hide the live session log"],
+        ["log", "same as session"]
+      ]);
+      group(b, "ROM CLIs", cliRows(list));
+      group(b, "Terminal", [
+        ["help", "this list"],
+        ["clear", "wipe this terminal"],
+        ["quit", "close the terminal"]
+      ]);
+      scrollEnd();
+    });
+  }
+  function printPapers(lines) {
+    lines = lines && lines.length ? lines : ["papers please · desk"];
+    var b = block("rw-term-papers");
+    var first = String(lines[0]);
+    var head = el("div", "rw-term-papers-head");
+    var dot = first.indexOf("·");
+    head.appendChild(el("span", "rw-term-stamp", dot >= 0 ? first.slice(0, dot).trim() : first));
+    if (dot >= 0) head.appendChild(el("span", "rw-term-papers-where", first.slice(dot + 1).trim()));
+    b.appendChild(head);
+    var g = el("div", "rw-term-papers-grid");
+    lines.slice(1).forEach(function (ln) {
+      var m = /^\s*(\S+)\s+(.*)$/.exec(String(ln));
+      if (m) { g.appendChild(el("span", "rw-term-papers-key", m[1])); g.appendChild(el("span", "rw-term-papers-val", m[2])); }
+      else g.appendChild(el("span", "rw-term-papers-val is-wide", String(ln).trim()));
+    });
+    if (g.childNodes.length) b.appendChild(g);
+    scrollEnd();
+  }
+  function printSession(n) {
+    var b = block("rw-term-session");
+    var list = n ? entries.slice(-n) : entries.slice();
+    var head = el("div", "rw-term-head");
+    head.appendChild(el("span", "rw-term-head-title", "Session log"));
+    var sub = !entries.length ? "nothing yet" : (n && list.length < entries.length ? "last " + list.length + " of " + entries.length : entries.length + (entries.length === 1 ? " entry" : " entries"));
+    head.appendChild(el("span", "rw-term-head-sub", sub + " · live log " + (logOn ? "on" : "off")));
+    b.appendChild(head);
+    if (!list.length) b.appendChild(el("div", "rw-term-note", "nothing has happened this session yet"));
+    list.forEach(function (e) { b.appendChild(logRow(e, true)); });
+    scrollEnd();
+  }
+  function printCliList() {
+    return fetchClis().then(function (list) {
+      var b = block("rw-term-help");
+      var head = el("div", "rw-term-head");
+      head.appendChild(el("span", "rw-term-head-title", "ROM CLIs"));
+      head.appendChild(el("span", "rw-term-head-sub", list.length ? "registered on this desk · sandboxed, never a shell" : "none installed yet"));
+      b.appendChild(head);
+      b.appendChild(table(cliRows(list)));
+      if (list.length) b.appendChild(el("div", "rw-term-note", "type a name and its words, e.g. " + list[0].name + " --help"));
+      scrollEnd();
+    });
+  }
+  var BLOCKED = /^(rm|del|erase|rmdir|rd|bash|sh|zsh|fish|cmd|cmd\.exe|powershell|powershell\.exe|pwsh|python|python3|py|node|perl|ruby|curl|wget|sudo|su|chmod|chown|mv|cp|kill|taskkill|format|mkfs|dd|exec|eval|ssh|nc|git|pip|npm)$/;
+  function printBlocked(word, why) {
+    var b = block("rw-term-blocked");
+    var head = el("div", "rw-term-head");
+    head.appendChild(el("span", "rw-term-head-title is-warn", "Not allowed"));
+    head.appendChild(chip(word));
+    b.appendChild(head);
+    b.appendChild(el("div", "rw-term-note", why || (word + " is not something Mira runs. Mira only runs registered ROM CLIs, never your system shell.")));
+    b.appendChild(table([["cli list", "see the ROM CLIs Mira can run"]]));
+    scrollEnd();
+  }
+  function printCliOutput(name, d) {
+    var b = block("rw-term-cli" + (d && d.ok ? "" : " is-bad"));
+    var head = el("div", "rw-term-head");
+    head.appendChild(el("span", "rw-term-head-title" + (d && d.ok ? "" : " is-warn"), name));
+    var status = d && d.ok ? "done" : d && d.timedOut ? "stopped" : d && d.code != null ? "exit " + d.code : "could not run";
+    head.appendChild(el("span", "rw-term-head-sub", status));
+    b.appendChild(head);
+    var text = d && d.output ? String(d.output) : "";
+    if (text) b.appendChild(el("pre", "rw-term-pre", text));
+    if (d && d.error) b.appendChild(el("div", "rw-term-note is-warn", d.error));
+    if (!text && !(d && d.error)) b.appendChild(el("div", "rw-term-note", "(no output)"));
+    if (d && d.truncated) b.appendChild(el("div", "rw-term-note", "output trimmed at 64 KB"));
+    scrollEnd();
+  }
+  function runCli(s, name) {
+    line("running " + name + " …", "reply");
+    var waitRow = out.lastChild;
+    return fetch("/api/mira/cli", {
+      method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ line: s })
+    }).then(function (r) { return r.json().then(function (d) { d._status = r.status; return d; }); })
+      .then(function (d) {
+        if (waitRow && waitRow.parentNode) waitRow.remove();
+        if (d && d.blocked) { printBlocked(name, d.error); return; }
+        printCliOutput(name, d || {});
+      })
+      .catch(function () {
+        if (waitRow && waitRow.parentNode) waitRow.remove();
+        printCliOutput(name, { ok: false, error: "Mira could not reach the desk to run " + name });
+      });
   }
   function run(raw) {
     var s = String(raw || "").trim();
@@ -307,28 +454,18 @@
     line(">| " + s, "echo");
     var low = s.toLowerCase().replace(/\s+/g, " ");
     var H = host();
-    if (low === "help" || low === "?") {
-      line(["words that live here:",
-        "  papers please        what is in hand on the desk",
-        "  session              this session's changelog",
-        "  session on / off     show or hide the live session log",
-        "  dress up list        skins on this desk",
-        "  dress up <name>      wear that skin",
-        "  open rom list        ROMs on this desk",
-        "  open rom <name>      open that ROM",
-        "  clear                wipe this terminal",
-        "  quit                 close the terminal"].join("\n"));
-      return;
-    }
+    if (low === "help" || low === "?") { printHelp(); return; }
     if (low === "clear") { out.textContent = ""; return; }
     if (low === "quit") { closeTerm(); return; }
     if (low === "session on" || low === "session off") { setLog(low === "session on"); line("session log " + (logOn ? "on" : "off")); return; }
-    if (low === "session") {
-      if (!entries.length) { line("nothing has happened this session yet"); return; }
-      if (logOn) { setLog(true); return; }
-      entries.forEach(appendLog); out.scrollTop = out.scrollHeight; return;
+    var sm = /^(?:session|log)(?:\s+(\d+|on|off|all))?$/.exec(low);
+    if (sm) {
+      if (sm[1] === "on" || sm[1] === "off") { setLog(sm[1] === "on"); line("session log " + (logOn ? "on" : "off")); return; }
+      printSession(sm[1] && sm[1] !== "all" ? Math.max(1, parseInt(sm[1], 10)) : 0);
+      return;
     }
-    if (low === "papers please") { line((H.papers ? H.papers() : ["papers please · desk"]).join("\n")); return; }
+    if (/^(?:session|log)\s/.test(low)) { line("try: session · session 10 · session on · session off"); return; }
+    if (low === "papers please") { printPapers(H.papers ? H.papers() : ["papers please · desk"]); return; }
     if (low === "dress up list") {
       Promise.resolve(H.skins ? H.skins() : []).then(function (list) {
         line(list.length ? list.map(function (k) { return (k.on ? "✓ " : "  ") + k.label; }).join("\n") : "no skins found");
@@ -357,7 +494,16 @@
       if (!r) { line("no ROM called " + q); return; }
       H.openRom(r.id); line("opening " + r.label); return;
     }
-    line("that word doesn't live here · try help");
+    if (low === "cli list" || low === "clis" || low === "cli") { printCliList(); return; }
+    var word = s.split(/\s+/)[0];
+    var wlow = word.toLowerCase();
+    if (BLOCKED.test(wlow)) { printBlocked(word); return; }
+    var shellish = /[;|`<>]|&&|\$\(|\$\{/.test(s);
+    if (shellish) { printBlocked(word, "Mira does not use a shell, so ; | & ` $ > < are not allowed here. Mira only runs registered ROM CLIs."); return; }
+    fetchClis().then(function (list) {
+      if (list.some(function (c) { return c.name === wlow; })) { runCli(s, wlow); return; }
+      line("that word doesn't live here · try help");
+    });
   }
   function buildTerm() {
     term = el("section", "rw-term");
