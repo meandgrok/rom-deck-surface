@@ -649,6 +649,14 @@
   var histBtn = null, histPane = null, histListEl = null, histDetailEl = null;
   var histOpen = false, histSelected = "";
   var TERM_MIN_W = 360, TERM_MIN_H = 240, TERM_DOCK_H = 68;
+  function beginTermGesture(node, pid, cls) {
+    document.body.classList.add(cls);
+    try { node.setPointerCapture(pid); } catch (err) {}
+  }
+  function endTermGesture() {
+    document.body.classList.remove("rw-term-resizing");
+    document.body.classList.remove("rw-term-dragging");
+  }
   function raiseTerm() {
     if (!term) return;
     var z = (window.RosewoodHost && typeof window.RosewoodHost.nextZ === "function") ? window.RosewoodHost.nextZ() : 20;
@@ -894,12 +902,15 @@
       var h = el("div", "rw-term-rz rw-term-rz-" + dir);
       h.setAttribute("data-rz", dir);
       h.addEventListener("pointerdown", function (e) {
+        if (e.button != null && e.button !== 0) return;
         e.preventDefault(); e.stopPropagation();
         raiseTerm();
         var r = term.getBoundingClientRect();
         var sx = e.clientX, sy = e.clientY;
         var sl = r.left, st = r.top, sw = r.width, sh = r.height;
+        var pid = e.pointerId;
         function mv(ev) {
+          if (ev.pointerId !== pid) return;
           var dx = ev.clientX - sx, dy = ev.clientY - sy;
           var nl = sl, nt = st, nw = sw, nh = sh;
           if (dir.indexOf("e") >= 0) nw = sw + dx;
@@ -914,13 +925,27 @@
           }
           applyTermRect({ left: nl, top: nt, width: nw, height: nh });
         }
-        function up() {
-          removeEventListener("pointermove", mv);
-          removeEventListener("pointerup", up);
+        function done() {
+          h.removeEventListener("pointermove", mv);
+          h.removeEventListener("pointerup", done);
+          h.removeEventListener("pointercancel", done);
+          h.removeEventListener("lostpointercapture", done);
+          removeEventListener("pointerup", done);
+          removeEventListener("pointercancel", done);
+          removeEventListener("blur", done);
+          try { if (h.hasPointerCapture && h.hasPointerCapture(pid)) h.releasePointerCapture(pid); } catch (err) {}
+          endTermGesture();
           saveTermRect();
         }
-        addEventListener("pointermove", mv);
-        addEventListener("pointerup", up);
+        beginTermGesture(h, pid, "rw-term-resizing");
+        // Listen on the captured handle so moves keep arriving over seated ROM iframes.
+        h.addEventListener("pointermove", mv);
+        h.addEventListener("pointerup", done);
+        h.addEventListener("pointercancel", done);
+        h.addEventListener("lostpointercapture", done);
+        addEventListener("pointerup", done);
+        addEventListener("pointercancel", done);
+        addEventListener("blur", done);
       });
       term.appendChild(h);
     });
@@ -934,11 +959,31 @@
       if (e.target.closest("button")) return;
       raiseTerm();
       var r = term.getBoundingClientRect(), ox = e.clientX - r.left, oy = e.clientY - r.top;
+      var pid = e.pointerId;
       function mv(ev) {
+        if (ev.pointerId !== pid) return;
         applyTermRect({ left: ev.clientX - ox, top: ev.clientY - oy, width: r.width, height: r.height });
       }
-      function up() { removeEventListener("pointermove", mv); removeEventListener("pointerup", up); saveTermRect(); }
-      addEventListener("pointermove", mv); addEventListener("pointerup", up);
+      function up() {
+        bar.removeEventListener("pointermove", mv);
+        bar.removeEventListener("pointerup", up);
+        bar.removeEventListener("pointercancel", up);
+        bar.removeEventListener("lostpointercapture", up);
+        removeEventListener("pointerup", up);
+        removeEventListener("pointercancel", up);
+        removeEventListener("blur", up);
+        try { if (bar.hasPointerCapture && bar.hasPointerCapture(pid)) bar.releasePointerCapture(pid); } catch (err) {}
+        endTermGesture();
+        saveTermRect();
+      }
+      beginTermGesture(bar, pid, "rw-term-dragging");
+      bar.addEventListener("pointermove", mv);
+      bar.addEventListener("pointerup", up);
+      bar.addEventListener("pointercancel", up);
+      bar.addEventListener("lostpointercapture", up);
+      addEventListener("pointerup", up);
+      addEventListener("pointercancel", up);
+      addEventListener("blur", up);
     });
     window.addEventListener("resize", function () {
       if (!term || term.hidden || !term.style.left) return;
