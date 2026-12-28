@@ -1,6 +1,6 @@
 {
   "index_format": 1,
-  "generated": "2026-12-28T03:22:37Z",
+  "generated": "2026-12-28T03:38:50Z",
   "roms": [
     {
       "id": "cc.tfc",
@@ -442,19 +442,19 @@
       "visibility": "public",
       "producer": "ELLE",
       "description": "Tiny SimCity on Mars: one top-down landing zone with roads, power, habitats, 6-slot greenhouses, TerraFab and Earth orders.",
-      "latest": "0.1.0",
-      "tag": "v0.1.0",
-      "asset": "first-colony-v2-v0.1.0.rom",
-      "download_url": "https://github.com/meandgrok/first-colony-v2/releases/download/v0.1.0/first-colony-v2-v0.1.0.rom",
-      "sha256_url": "https://github.com/meandgrok/first-colony-v2/releases/download/v0.1.0/first-colony-v2-v0.1.0.rom.sha256",
-      "sha256": "62e64c2aa5f0a68e726ce07822fbd2a9a1b63350c0c1ce0efb2b8bdab4e84ed8",
+      "latest": "0.1.1",
+      "tag": "v0.1.1",
+      "asset": "first-colony-v2-v0.1.1.rom",
+      "download_url": "https://github.com/meandgrok/first-colony-v2/releases/download/v0.1.1/first-colony-v2-v0.1.1.rom",
+      "sha256_url": "https://github.com/meandgrok/first-colony-v2/releases/download/v0.1.1/first-colony-v2-v0.1.1.rom.sha256",
+      "sha256": "a6a41f858924e05581f4e0d1e4f5054168a353d174c8c7a8c5d74415372f2984",
       "header": "https://raw.githubusercontent.com/meandgrok/first-colony-v2/main/header.png",
-      "changelog": "First Cartridge release (v0.1.0) of First Colony 2 (elle.fc2). Includes the Pass 5 Voss UI, Mission Control, 1x1 Solo Pod with 2x2 merge, Living TerraFab UV wafer mini-game, and astronaut spawning & top-down building rotation fixes.",
+      "changelog": "firstCOLONY v0.1.1 gives the colony a polished Rosewood look around the game, while the colony itself plays exactly as before.",
       "data_paths": [
         "store/",
         "data/"
       ],
-      "release_url": "https://github.com/meandgrok/first-colony-v2/releases/tag/v0.1.0",
+      "release_url": "https://github.com/meandgrok/first-colony-v2/releases/tag/v0.1.1",
       "pitch": "Build a tiny colony on Mars, one greenhouse at a time.",
       "about": "firstCOLONY is a tiny city builder on Mars: one top-down landing zone with roads, power, habitats, greenhouses and orders from Earth.",
       "highlights": [
@@ -462,11 +462,13 @@
         "Greenhouses and Earth orders",
         "A small TerraFab mini-game"
       ],
-      "whats_new_summary": "The first release of firstCOLONY for Rosewood OS.",
+      "whats_new_summary": "A polished Rosewood title bar when firstCOLONY is opened on its own.",
       "whats_new": [
-        "The first release of firstCOLONY.",
-        "The Mission Control view.",
-        "Smoother astronaut spawning and building rotation."
+        "When you open firstCOLONY on its own, it now has a calm Rosewood title bar with its cartridge icon and the name firstCOLONY.",
+        "Inside a Rosewood window, that extra bar stays hidden, so you see just one title bar.",
+        "Hover tips on the new title bar match the Rosewood style.",
+        "The game screens, controls, and play are unchanged.",
+        "Your colony saves are kept when updating."
       ]
     },
     {
@@ -512,21 +514,21 @@
       "visibility": "public",
       "producer": "ELLE",
       "description": "Run a casino floor: buy, place and rotate cabinets, set RTP and bets, run the day, read the KPIs.",
-      "latest": "0.1.0",
-      "tag": "v0.1.0",
-      "asset": "casino-tycoon-game-v0.1.0.rom",
-      "download_url": "https://github.com/meandgrok/casino-tycoon-game/releases/download/v0.1.0/casino-tycoon-game-v0.1.0.rom",
-      "sha256_url": "https://github.com/meandgrok/casino-tycoon-game/releases/download/v0.1.0/casino-tycoon-game-v0.1.0.rom.sha256",
-      "sha256": "7519d19b69ec96b1bbeb263ed627dd643de424d06dfcba7e111b4a5acca48c80",
+      "latest": "0.1.1",
+      "tag": "v0.1.1",
+      "asset": "casino-tycoon-game-v0.1.1.rom",
+      "download_url": "https://github.com/meandgrok/casino-tycoon-game/releases/download/v0.1.1/casino-tycoon-game-v0.1.1.rom",
+      "sha256_url": "https://github.com/meandgrok/casino-tycoon-game/releases/download/v0.1.1/casino-tycoon-game-v0.1.1.rom.sha256",
+      "sha256": "624b4df987d419ed8cfcb12099529748128509b7997b65f184f49e0964333696",
       "header": "https://raw.githubusercontent.com/meandgrok/casino-tycoon-game/main/header.png",
-      "changelog": "First Cartridge release (v0.1.0). Syncs the gold BUILD / Manage Casino button, live carpet previews, On the floor tab, and playtest UX pass 2 scroll retention; keeps saves, exports, and custom art safe on update.",
+      "changelog": "casinoTYCOON v0.1.1 gives the casino a polished Rosewood look around the game, while the casino itself plays exactly as before.",
       "data_paths": [
         "prod/cty_sys/saves/",
         "saves/",
         "exports/",
         "custom-art/"
       ],
-      "release_url": "https://github.com/meandgrok/casino-tycoon-game/releases/tag/v0.1.0",
+      "release_url": "https://github.com/meandgrok/casino-tycoon-game/releases/tag/v0.1.1",
       "pitch": "Run your own casino floor, from placing cabinets to reading the day.",
       "about": "casinoTYCOON lets you run your own casino floor: buy, place and rotate cabinets, set the odds and bets, run the day, and read how it went.",
       "highlights": [
@@ -534,11 +536,13 @@
         "Set odds and bets",
         "Run the day and read the results"
       ],
-      "whats_new_summary": "The first release of casinoTYCOON for Rosewood OS.",
+      "whats_new_summary": "A polished Rosewood title bar when casinoTYCOON is opened on its own.",
       "whats_new": [
-        "The first release of casinoTYCOON.",
-        "Live carpet previews and an On the floor tab.",
-        "Your saves, exports and custom art stay safe when it updates."
+        "When you open casinoTYCOON on its own, its title bar now has the calm Rosewood style, with its cartridge icon and the name casinoTYCOON.",
+        "Inside a Rosewood window, that extra bar stays hidden, so you see just one title bar.",
+        "Hover tips on the title bar match the Rosewood style.",
+        "The casino floor, menus, and play are unchanged.",
+        "Your saves, exports, and custom art are kept when updating."
       ]
     },
     {
