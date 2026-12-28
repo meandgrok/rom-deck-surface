@@ -1,6 +1,6 @@
 {
   "index_format": 1,
-  "generated": "2026-12-28T03:03:25Z",
+  "generated": "2026-12-28T03:13:00Z",
   "roms": [
     {
       "id": "cc.tfc",
@@ -249,18 +249,18 @@
       "visibility": "public",
       "producer": "Big Box",
       "description": "Going To Do, Get Things Done, Got It Done. Bins of index cards. Extract the to-dos and mark the next step.",
-      "latest": "0.1.0",
-      "tag": "v0.1.0",
-      "asset": "gtd-tool-v0.1.0.rom",
-      "download_url": "https://github.com/meandgrok/gtd-tool/releases/download/v0.1.0/gtd-tool-v0.1.0.rom",
-      "sha256_url": "https://github.com/meandgrok/gtd-tool/releases/download/v0.1.0/gtd-tool-v0.1.0.rom.sha256",
-      "sha256": "b05d4cda6ceef3b8938a807ecda17ff410ec395aac68418d472c3936678c7008",
+      "latest": "0.1.1",
+      "tag": "v0.1.1",
+      "asset": "gtd-tool-v0.1.1.rom",
+      "download_url": "https://github.com/meandgrok/gtd-tool/releases/download/v0.1.1/gtd-tool-v0.1.1.rom",
+      "sha256_url": "https://github.com/meandgrok/gtd-tool/releases/download/v0.1.1/gtd-tool-v0.1.1.rom.sha256",
+      "sha256": "dac2cea1cdab6c536fbf48abb0ded2e59ac258e413221d372e37c48e5fe33d2f",
       "header": "https://raw.githubusercontent.com/meandgrok/gtd-tool/main/header.png",
-      "changelog": "First Cartridge release (v0.1.0). Adds flat-install parent skins/ lookup fallback and preserves user bins, cards, and profiles in store/ on update.",
+      "changelog": "planBIN v0.1.1 gives your bins a calmer, more polished Rosewood look, with a new bins sidebar, a quieter toolbar, and layouts that fit small windows.",
       "data_paths": [
         "store/"
       ],
-      "release_url": "https://github.com/meandgrok/gtd-tool/releases/tag/v0.1.0",
+      "release_url": "https://github.com/meandgrok/gtd-tool/releases/tag/v0.1.1",
       "pitch": "Index cards for what you mean to do, and the next step.",
       "about": "planBIN keeps what you mean to do on index cards in bins. Pull out the to-dos and mark the next step.",
       "highlights": [
@@ -268,10 +268,16 @@
         "Pull out your to-dos",
         "Mark the next step"
       ],
-      "whats_new_summary": "The first release of planBIN for Rosewood OS.",
+      "whats_new_summary": "A polished Rosewood look, a new bins sidebar, and layouts that fit small windows.",
       "whats_new": [
-        "The first release of planBIN.",
-        "Your bins, cards and profiles stay safe when it updates."
+        "A new bins sidebar lists the Dashboard and every bin, with search and a + New Bin button. It folds into a slim rail and reopens from the same spot.",
+        "The toolbar inside a bin is quieter, with simple icons and one main Capture button.",
+        "Small windows now fit cleanly, and opening the sidebar no longer hides your work.",
+        "Dialogs, menus, and hover tips now match the Rosewood style, and right-click menus show icons beside each action.",
+        "New keyboard shortcuts, including Ctrl B to show or hide the bins and ? for the shortcut list.",
+        "Notices from planBIN now appear at the top center of the Rosewood desktop.",
+        "planBIN now carries its own name everywhere instead of the old GTD label.",
+        "Your bins, cards, and profiles are kept when updating."
       ]
     },
     {
