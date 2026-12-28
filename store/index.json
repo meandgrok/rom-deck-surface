@@ -10,14 +10,14 @@
       "visibility": "public",
       "producer": "CC",
       "description": "A cabinet of folder connectors. Open a folder, preview a file, pop it onto the desk.",
-      "latest": "0.1.4",
-      "tag": "v0.1.4",
-      "asset": "file-cabinet-tool-v0.1.4.rom",
-      "download_url": "https://github.com/meandgrok/file-cabinet-tool/releases/download/v0.1.4/file-cabinet-tool-v0.1.4.rom",
-      "sha256_url": "https://github.com/meandgrok/file-cabinet-tool/releases/download/v0.1.4/file-cabinet-tool-v0.1.4.rom.sha256",
-      "sha256": "0790838ba0bf5102fb29665757b179b2ddbce5b056cf4273fc87e2bd91975a36",
+      "latest": "0.1.5",
+      "tag": "v0.1.5",
+      "asset": "file-cabinet-tool-v0.1.5.rom",
+      "download_url": "https://github.com/meandgrok/file-cabinet-tool/releases/download/v0.1.5/file-cabinet-tool-v0.1.5.rom",
+      "sha256_url": "https://github.com/meandgrok/file-cabinet-tool/releases/download/v0.1.5/file-cabinet-tool-v0.1.5.rom.sha256",
+      "sha256": "0380a780d1895f59bde1cd32f274a9153bbe8068773c79d97c3ff00d380ea97f",
       "header": "https://raw.githubusercontent.com/meandgrok/file-cabinet-tool/main/header.png",
-      "changelog": "Rosewood OS Option 1 v2 layout, Voss SVG action icons, Rosewood tooltips and modals, posh connector seals, compact right-click menus, popped markdown reading mode, My Files, Manage connections, and fixed dark-mode connector color swatches.",
+      "changelog": "Antique-brass primary button styling, cleaner Option 1 top bar, and quieter icon controls.",
       "data_paths": [
         "store/"
       ],
@@ -29,12 +29,11 @@
         "Quick previews and pop-out reading",
         "A calm place for letters and books"
       ],
-      "whats_new_summary": "A calmer layout, quiet icon buttons, and a reading mode for popped-out notes.",
+      "whats_new_summary": "Antique-brass primary button styling, cleaner Option 1 top bar, and quieter icon controls.",
       "whats_new": [
-        "A calmer layout that is easier to read.",
-        "Quiet icon buttons for everyday actions.",
-        "A reading mode for popped-out notes.",
-        "Connector color swatches look right in dark mode."
+        "Refined antique-brass primary CTA button matching Orbital Obsidian and Solar Alabaster.",
+        "Cleaner top chrome with consistent Rosewood SVG action icons and custom tooltips.",
+        "Fixed cabinet house colors and modal styling across both light and dark skins."
       ]
     },
     {
@@ -45,14 +44,14 @@
       "visibility": "public",
       "producer": "CC",
       "description": "The cabinet for whatever file you are on. Reads and writes through THE FILE CABINET.",
-      "latest": "0.1.0",
-      "tag": "v0.1.0",
-      "asset": "cab-tool-v0.1.0.rom",
-      "download_url": "https://github.com/meandgrok/cab-tool/releases/download/v0.1.0/cab-tool-v0.1.0.rom",
-      "sha256_url": "https://github.com/meandgrok/cab-tool/releases/download/v0.1.0/cab-tool-v0.1.0.rom.sha256",
-      "sha256": "6f2baa34ec3844302e377f9f8c88c173021908fef6507c37e2989e855a4014fa",
+      "latest": "0.1.1",
+      "tag": "v0.1.1",
+      "asset": "cab-tool-v0.1.1.rom",
+      "download_url": "https://github.com/meandgrok/cab-tool/releases/download/v0.1.1/cab-tool-v0.1.1.rom",
+      "sha256_url": "https://github.com/meandgrok/cab-tool/releases/download/v0.1.1/cab-tool-v0.1.1.rom.sha256",
+      "sha256": "40e6a043e6890ab8ab8180497f37e2c2398b87c4c89fa14f486d65a7b82c54ba",
       "header": "https://raw.githubusercontent.com/meandgrok/cab-tool/main/header.png",
-      "changelog": "First Cartridge release (v0.1.0). Clean .rom package for CAB cabinet writer that preserves local glossary and helper notes in store/ on update.",
+      "changelog": "Full Rosewood HIG polish for docked side-cabinet use, canonical house colors, and quiet borderless icons.",
       "data_paths": [
         "store/"
       ],
@@ -64,10 +63,11 @@
         "Works hand in hand with fileCAB",
         "Your glossary and helper notes stay safe"
       ],
-      "whats_new_summary": "The first release of sideCAB for Rosewood OS.",
+      "whats_new_summary": "Full Rosewood HIG polish for docked side-cabinet use, canonical house colors, and quiet borderless icons.",
       "whats_new": [
-        "The first release of sideCAB.",
-        "Your glossary and helper notes are kept safe when it updates."
+        "Consistent five-house cabinet colors tuned for both Orbital Obsidian and Solar Alabaster.",
+        "Quiet borderless icon controls and custom right-click menus with matching SVG icons.",
+        "Title bar keeps sideCAB visible alongside the active cabinet."
       ]
     },
     {
@@ -78,14 +78,14 @@
       "visibility": "public",
       "producer": "CC",
       "description": "One search across DEVOPS, every codebay bank and the cabinet bins. AO3-style advanced search. Read-only.",
-      "latest": "0.1.0",
-      "tag": "v0.1.0",
-      "asset": "find-tool-v0.1.0.rom",
-      "download_url": "https://github.com/meandgrok/find-tool/releases/download/v0.1.0/find-tool-v0.1.0.rom",
-      "sha256_url": "https://github.com/meandgrok/find-tool/releases/download/v0.1.0/find-tool-v0.1.0.rom.sha256",
-      "sha256": "79ccb253f54d182f0e704ba22ea154053d616397f1f073eebab842d5e11c4c61",
+      "latest": "0.1.1",
+      "tag": "v0.1.1",
+      "asset": "find-tool-v0.1.1.rom",
+      "download_url": "https://github.com/meandgrok/find-tool/releases/download/v0.1.1/find-tool-v0.1.1.rom",
+      "sha256_url": "https://github.com/meandgrok/find-tool/releases/download/v0.1.1/find-tool-v0.1.1.rom.sha256",
+      "sha256": "3be291953ccfd0279331fe277436827e0d9a29d81f7e5cbf2aec44880b898af1",
       "header": "https://raw.githubusercontent.com/meandgrok/find-tool/main/header.png",
-      "changelog": "First Cartridge release (v0.1.0). Adds flat-install Surface skin lookup (DECK_BUILTIN_SKINS + parent skins/) and preserves source toggles in prod/fnd_sys/data/ on update.",
+      "changelog": "Full Rosewood HIG polish with cleaner search bar, quiet icon controls, and custom Rosewood modals.",
       "data_paths": [
         "prod/fnd_sys/data/",
         "data/"
@@ -98,11 +98,11 @@
         "Advanced search for finer results",
         "Read-only, so your files stay as they are"
       ],
-      "whats_new_summary": "The first release of fileFIND for Rosewood OS.",
+      "whats_new_summary": "Full Rosewood HIG polish with cleaner search bar, quiet icon controls, and custom Rosewood modals.",
       "whats_new": [
-        "The first release of fileFIND.",
-        "It dresses in your Rosewood skin wherever it is installed.",
-        "Your search choices are remembered after updates."
+        "Quiet borderless action icons and custom hover tooltips throughout search results.",
+        "Consistent window title bar and right-click menus with matching SVG icons.",
+        "Refined antique-brass primary actions across Orbital Obsidian and Solar Alabaster."
       ]
     },
     {
@@ -113,14 +113,14 @@
       "visibility": "public",
       "producer": "CC",
       "description": "A word processor for rosedocs. Write on the rendered page.",
-      "latest": "0.1.0",
-      "tag": "v0.1.0",
-      "asset": "rosedoc-med-tool-v0.1.0.rom",
-      "download_url": "https://github.com/meandgrok/rosedoc-med-tool/releases/download/v0.1.0/rosedoc-med-tool-v0.1.0.rom",
-      "sha256_url": "https://github.com/meandgrok/rosedoc-med-tool/releases/download/v0.1.0/rosedoc-med-tool-v0.1.0.rom.sha256",
-      "sha256": "96b7358fa5bf99dfd4756769679e231a5090c698c5b9b33f741fe713193818e9",
+      "latest": "0.1.1",
+      "tag": "v0.1.1",
+      "asset": "rosedoc-med-tool-v0.1.1.rom",
+      "download_url": "https://github.com/meandgrok/rosedoc-med-tool/releases/download/v0.1.1/rosedoc-med-tool-v0.1.1.rom",
+      "sha256_url": "https://github.com/meandgrok/rosedoc-med-tool/releases/download/v0.1.1/rosedoc-med-tool-v0.1.1.rom.sha256",
+      "sha256": "7f454b5d225b06efdadd5e29e5ef800d6c8a1be21ab452158e3a271474236e6c",
       "header": "https://raw.githubusercontent.com/meandgrok/rosedoc-med-tool/main/header.png",
-      "changelog": "First Cartridge release (v0.1.0). Adopts Alice Case title (roseDOC) and Rose Suite shelf, adds /skins/spell/ serving and Mira DSC skin polish, and keeps user papers and shelf data safe in store/ on update.",
+      "changelog": "Full Rosewood HIG polish with quiet borderless formatting icons, custom tooltips, and refined writing chrome.",
       "data_paths": [
         "store/"
       ],
@@ -132,11 +132,11 @@
         "Dresses in your Rosewood skin",
         "Your papers stay safe when it updates"
       ],
-      "whats_new_summary": "The first release of roseDOC for Rosewood OS.",
+      "whats_new_summary": "Full Rosewood HIG polish with quiet borderless formatting icons, custom tooltips, and refined writing chrome.",
       "whats_new": [
-        "The first release of roseDOC.",
-        "Polished Rosewood skin support.",
-        "Your papers and shelf stay safe when it updates."
+        "Quiet borderless SVG toolbar icons with custom Rosewood hover tooltips.",
+        "Consistent window title bar keeping roseDOC visible alongside the open document.",
+        "Refined antique-brass primary actions and custom modals matching both core skins."
       ]
     },
     {
@@ -147,14 +147,14 @@
       "visibility": "public",
       "producer": "CC",
       "description": "A small local spreadsheet. Plain CSV in the file cabinet with notes beside it.",
-      "latest": "0.1.0",
-      "tag": "v0.1.0",
-      "asset": "sheet-tool-v0.1.0.rom",
-      "download_url": "https://github.com/meandgrok/sheet-tool/releases/download/v0.1.0/sheet-tool-v0.1.0.rom",
-      "sha256_url": "https://github.com/meandgrok/sheet-tool/releases/download/v0.1.0/sheet-tool-v0.1.0.rom.sha256",
-      "sha256": "3556a5208bf093ab9b1f894ef17f18e130972af62b124e62cf430e122c2162d8",
+      "latest": "0.1.1",
+      "tag": "v0.1.1",
+      "asset": "sheet-tool-v0.1.1.rom",
+      "download_url": "https://github.com/meandgrok/sheet-tool/releases/download/v0.1.1/sheet-tool-v0.1.1.rom",
+      "sha256_url": "https://github.com/meandgrok/sheet-tool/releases/download/v0.1.1/sheet-tool-v0.1.1.rom.sha256",
+      "sha256": "1cae80d4459c8f63f7865d1f2ff29972fb9081ec33a465c156a80cb9245ba486",
       "header": "https://raw.githubusercontent.com/meandgrok/sheet-tool/main/header.png",
-      "changelog": "First Cartridge release (v0.1.0). Adopts Alice Case title (roseCELL, dropping working name) and Rose Suite shelf, includes the Voss Pocket Ledger redesign and Mira DSC skin follow, and keeps user sheets and settings safe in store/ on update.",
+      "changelog": "Full Rosewood HIG polish with quiet borderless toolbar icons, custom modals, and refined spreadsheet chrome.",
       "data_paths": [
         "store/"
       ],
@@ -166,11 +166,11 @@
         "Notes beside your tables",
         "Your sheets stay safe when it updates"
       ],
-      "whats_new_summary": "The first release of roseCELL for Rosewood OS.",
+      "whats_new_summary": "Full Rosewood HIG polish with quiet borderless toolbar icons, custom modals, and refined spreadsheet chrome.",
       "whats_new": [
-        "The first release of roseCELL.",
-        "The Pocket Ledger redesign.",
-        "Your sheets and settings stay safe when it updates."
+        "Quiet borderless SVG toolbar controls and custom Rosewood hover tooltips.",
+        "Title bar keeps roseCELL visible alongside the open workbook.",
+        "Consistent antique-brass primary actions across dark and light skins."
       ]
     },
     {
@@ -181,14 +181,14 @@
       "visibility": "public",
       "producer": "CC",
       "description": "A pocket sketchbook. One good pen with pressure and smoothing, themed paper and ink, SVG and PNG export. This computer only.",
-      "latest": "0.1.0",
-      "tag": "v0.1.0",
-      "asset": "sketchbook-studio-v0.1.0.rom",
-      "download_url": "https://github.com/meandgrok/sketchbook-studio/releases/download/v0.1.0/sketchbook-studio-v0.1.0.rom",
-      "sha256_url": "https://github.com/meandgrok/sketchbook-studio/releases/download/v0.1.0/sketchbook-studio-v0.1.0.rom.sha256",
-      "sha256": "fa1075292e3e6ce714e56282bdcf7208f0311f4f7f1b6209556b0f6e720e55b6",
+      "latest": "0.1.1",
+      "tag": "v0.1.1",
+      "asset": "sketchbook-studio-v0.1.1.rom",
+      "download_url": "https://github.com/meandgrok/sketchbook-studio/releases/download/v0.1.1/sketchbook-studio-v0.1.1.rom",
+      "sha256_url": "https://github.com/meandgrok/sketchbook-studio/releases/download/v0.1.1/sketchbook-studio-v0.1.1.rom.sha256",
+      "sha256": "d73b39464cbeba2cef1f30d858831f5875d8810ce04a5bf7404bf651698934c9",
       "header": "https://raw.githubusercontent.com/meandgrok/sketchbook-studio/main/header.png",
-      "changelog": "First Cartridge release (v0.1.0). Clean .rom package that preserves user sketches and exports in data/ on update.",
+      "changelog": "Full Rosewood HIG polish with compact brush bar that fits cleanly at default window size.",
       "data_paths": [
         "data/"
       ],
@@ -200,10 +200,11 @@
         "Themed paper and ink",
         "SVG and PNG export"
       ],
-      "whats_new_summary": "The first release of roseIMG for Rosewood OS.",
+      "whats_new_summary": "Full Rosewood HIG polish with compact brush bar that fits cleanly at default window size.",
       "whats_new": [
-        "The first release of roseIMG.",
-        "Your sketches and exports are kept safe when it updates."
+        "Compact brush bar fits cleanly with zero overflow at default window size.",
+        "Quiet borderless SVG icons, custom tooltips, and Rosewood modals.",
+        "Title bar keeps roseIMG visible alongside the open canvas."
       ]
     },
     {
@@ -214,14 +215,14 @@
       "visibility": "public",
       "producer": "CC",
       "description": "Decks of rosedocs as bins in columns. Pick a bin, open a card, read or edit it.",
-      "latest": "0.1.0",
-      "tag": "v0.1.0",
-      "asset": "datbox-tool-v0.1.0.rom",
-      "download_url": "https://github.com/meandgrok/datbox-tool/releases/download/v0.1.0/datbox-tool-v0.1.0.rom",
-      "sha256_url": "https://github.com/meandgrok/datbox-tool/releases/download/v0.1.0/datbox-tool-v0.1.0.rom.sha256",
-      "sha256": "9e93c1bebdc78b1c81ac29cd14e0a7911ad28d2cec41c828b62c481a620761b2",
+      "latest": "0.1.1",
+      "tag": "v0.1.1",
+      "asset": "datbox-tool-v0.1.1.rom",
+      "download_url": "https://github.com/meandgrok/datbox-tool/releases/download/v0.1.1/datbox-tool-v0.1.1.rom",
+      "sha256_url": "https://github.com/meandgrok/datbox-tool/releases/download/v0.1.1/datbox-tool-v0.1.1.rom.sha256",
+      "sha256": "1be116246c4a17b602edbbc512841b872a287b86fa67a1ab3729033dc12f8c8f",
       "header": "https://raw.githubusercontent.com/meandgrok/datbox-tool/main/header.png",
-      "changelog": "First Cartridge release (v0.1.0). Adopts Alice Case title (datBOX) and Planning & Vaults shelf, includes narrow header wrap, inline favicon, and Mira DSC skin polish, and keeps user decks and cards safe in store/ on update.",
+      "changelog": "Full Rosewood HIG polish with canonical five-house cabinet colors, custom modals, and cleaner card chrome.",
       "data_paths": [
         "store/"
       ],
@@ -233,11 +234,11 @@
         "Open a card to read or edit",
         "Your decks and cards stay safe"
       ],
-      "whats_new_summary": "The first release of datBOX for Rosewood OS.",
+      "whats_new_summary": "Full Rosewood HIG polish with canonical five-house cabinet colors, custom modals, and cleaner card chrome.",
       "whats_new": [
-        "The first release of datBOX.",
-        "A narrow header that wraps neatly.",
-        "Your decks and cards stay safe when it updates."
+        "Consistent five-house cabinet colors across both Orbital Obsidian and Solar Alabaster.",
+        "Custom Rosewood tooltips, modals, and right-click menus with matching SVG icons.",
+        "Quiet top-bar controls and refined primary CTA styling."
       ]
     },
     {
