@@ -1,6 +1,6 @@
 {
   "index_format": 1,
-  "generated": "2026-12-28T02:42:09Z",
+  "generated": "2026-12-28T03:03:25Z",
   "roms": [
     {
       "id": "cc.tfc",
@@ -348,18 +348,18 @@
       "visibility": "public",
       "producer": "CC",
       "description": "A pocket Spotify remote. Now playing, skip, volume, and a device picker. This computer only.",
-      "latest": "0.2.1",
-      "tag": "v0.2.1",
-      "asset": "spot-tool-v0.2.1.rom",
-      "download_url": "https://github.com/meandgrok/spot-tool/releases/download/v0.2.1/spot-tool-v0.2.1.rom",
-      "sha256_url": "https://github.com/meandgrok/spot-tool/releases/download/v0.2.1/spot-tool-v0.2.1.rom.sha256",
-      "sha256": "c199f8ee2243ae09a92f2081b5255543c324c88130cfedc77fdb080e7575f78d",
+      "latest": "0.2.2",
+      "tag": "v0.2.2",
+      "asset": "spot-tool-v0.2.2.rom",
+      "download_url": "https://github.com/meandgrok/spot-tool/releases/download/v0.2.2/spot-tool-v0.2.2.rom",
+      "sha256_url": "https://github.com/meandgrok/spot-tool/releases/download/v0.2.2/spot-tool-v0.2.2.rom.sha256",
+      "sha256": "d7f3b82c364161f1f4c559ceb76bf48ac1bafc68c854fe1fdd84570d851a3468",
       "header": "https://raw.githubusercontent.com/meandgrok/spot-tool/main/header.png",
-      "changelog": "callSPOT v0.2.1: fixes wide-mode double lyrics and album art collision, handles Sonos and restricted devices with a dismissible toast and dimmed controls, fixes six queue issues, and adds a scrolling playlist browser with a playlist detail view and single-click play.",
+      "changelog": "callSPOT v0.2.2 gives the player a calmer, more polished Rosewood look and adds a simple way to make a new playlist. The player now carries its full name, callSPOT, primary buttons use the soft antique brass and bronze finish, and text is easier to read in both Rosewood skins.",
       "data_paths": [
         "data/"
       ],
-      "release_url": "https://github.com/meandgrok/spot-tool/releases/tag/v0.2.1",
+      "release_url": "https://github.com/meandgrok/spot-tool/releases/tag/v0.2.2",
       "pitch": "A pocket hi-fi player with synced lyrics for your desk.",
       "about": "SPOT is a small, jewel-like music player that lives on your Rosewood desk. Keep it pocket-sized beside your work, or widen it and it opens into a calm two-column library with your playlists and search.",
       "highlights": [
@@ -367,12 +367,14 @@
         "Playlists, liked songs and search in one quiet drawer",
         "Choose which speaker plays from a single icon"
       ],
-      "whats_new_summary": "Tidier wide-window lyrics, a playlist browser, and a more reliable queue.",
+      "whats_new_summary": "A polished Rosewood look, a new playlist button, and easier-to-read text in both skins.",
       "whats_new": [
-        "Wide windows now show one tidy set of lyrics and album art.",
-        "Browse your playlists, open one, and play a track with a single click.",
-        "Adding songs to the queue is more reliable.",
-        "Speakers that can't be controlled are handled gently, with a quiet note."
+        "The player now carries its full name, callSPOT, and the title shows the open playlist.",
+        "A new + New Playlist button creates a private playlist from a quiet Rosewood dialog.",
+        "Primary buttons use the soft antique brass finish in Orbital Obsidian and antique bronze in Solar Alabaster.",
+        "Quieter text, links, and icons are easier to read in Solar Alabaster, and earlier lyric lines are easier to read in Orbital Obsidian.",
+        "Notices from callSPOT now join the Rosewood desktop notices at the top center of the screen.",
+        "Your settings, login, and lyrics cache are kept when updating."
       ],
       "display_name": "SPOT"
     },
