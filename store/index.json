@@ -1,6 +1,6 @@
 {
   "index_format": 1,
-  "generated": "2026-12-28T03:18:21Z",
+  "generated": "2026-12-28T03:22:37Z",
   "roms": [
     {
       "id": "cc.tfc",
@@ -288,18 +288,18 @@
       "visibility": "public",
       "producer": "Big Box",
       "description": "A production board. Titles, phases, gates, and people. The board starts empty.",
-      "latest": "0.1.0",
-      "tag": "v0.1.0",
-      "asset": "great-road-mapper-tool-v0.1.0.rom",
-      "download_url": "https://github.com/meandgrok/great-road-mapper-tool/releases/download/v0.1.0/great-road-mapper-tool-v0.1.0.rom",
-      "sha256_url": "https://github.com/meandgrok/great-road-mapper-tool/releases/download/v0.1.0/great-road-mapper-tool-v0.1.0.rom.sha256",
-      "sha256": "98aed11b375a8fb8b8403cc9aa3dce73fdd1ee798c5c1a9e3e3308f74c245b20",
+      "latest": "0.1.1",
+      "tag": "v0.1.1",
+      "asset": "great-road-mapper-tool-v0.1.1.rom",
+      "download_url": "https://github.com/meandgrok/great-road-mapper-tool/releases/download/v0.1.1/great-road-mapper-tool-v0.1.1.rom",
+      "sha256_url": "https://github.com/meandgrok/great-road-mapper-tool/releases/download/v0.1.1/great-road-mapper-tool-v0.1.1.rom.sha256",
+      "sha256": "da4012654b252099c58596ae33f7b2c7acac6eaec0f96f9de31ef2c8eed614f4",
       "header": "https://raw.githubusercontent.com/meandgrok/great-road-mapper-tool/main/header.png",
-      "changelog": "First Cartridge release (v0.1.0). Clean .rom package for Great Road Mapper production boards that preserves roadmaps in store/ on update.",
+      "changelog": "roadMAP v0.1.1 gives the production board a calmer, more polished Rosewood look, with a fresh board that starts ready for your first title and layouts that fit small windows.",
       "data_paths": [
         "store/"
       ],
-      "release_url": "https://github.com/meandgrok/great-road-mapper-tool/releases/tag/v0.1.0",
+      "release_url": "https://github.com/meandgrok/great-road-mapper-tool/releases/tag/v0.1.1",
       "pitch": "A calm production board for titles, phases and the people on them.",
       "about": "roadMAP is a calm production board for titles, phases, gates and the people on them. The board starts empty, ready for your plan.",
       "highlights": [
@@ -307,10 +307,15 @@
         "See who is on each piece",
         "Your roadmaps stay safe"
       ],
-      "whats_new_summary": "The first release of roadMAP for Rosewood OS.",
+      "whats_new_summary": "A polished Rosewood look, a fresh board ready for your first title, and tabs that fit small windows.",
       "whats_new": [
-        "The first release of roadMAP.",
-        "Your roadmaps stay safe when it updates."
+        "A polished Rosewood look, with simple icons and one soft brass or bronze main button.",
+        "A fresh board starts empty with + Title ready, and your first title is added to the board right away.",
+        "On small windows, the board tabs wrap neatly so every view stays easy to reach.",
+        "Dialogs, menus, and hover tips now match the Rosewood style.",
+        "Notices from roadMAP now appear at the top center of the Rosewood desktop.",
+        "roadMAP now carries its own name in the title bar.",
+        "Your roadmaps are kept when updating."
       ]
     },
     {
@@ -321,18 +326,18 @@
       "visibility": "public",
       "producer": "",
       "description": "Common core catalogs: the catalog of rom makers and their roms.",
-      "latest": "0.1.0",
-      "tag": "v0.1.0",
-      "asset": "rom-cat-tool-v0.1.0.rom",
-      "download_url": "https://github.com/meandgrok/rom-cat-tool/releases/download/v0.1.0/rom-cat-tool-v0.1.0.rom",
-      "sha256_url": "https://github.com/meandgrok/rom-cat-tool/releases/download/v0.1.0/rom-cat-tool-v0.1.0.rom.sha256",
-      "sha256": "69802197a744953bcdc232e8692bc99f6fe48eea47fe9e8ae2f848f04b6a65f9",
+      "latest": "0.1.1",
+      "tag": "v0.1.1",
+      "asset": "rom-cat-tool-v0.1.1.rom",
+      "download_url": "https://github.com/meandgrok/rom-cat-tool/releases/download/v0.1.1/rom-cat-tool-v0.1.1.rom",
+      "sha256_url": "https://github.com/meandgrok/rom-cat-tool/releases/download/v0.1.1/rom-cat-tool-v0.1.1.rom.sha256",
+      "sha256": "ce286742f99245b1e059596c1d9a13d589ed989dd11671789dd8df1400825a21",
       "header": "https://raw.githubusercontent.com/meandgrok/rom-cat-tool/main/header.png",
-      "changelog": "First Cartridge release (v0.1.0). Clean .rom package for ROM CAT that preserves local catalog data in prod/romcat_sys/data/ on update.",
+      "changelog": "romCAT v0.1.1 gives the catalog a calmer, more polished Rosewood look, with a live summary of your producers and ROMs and easier-to-read text.",
       "data_paths": [
         "prod/romcat_sys/data/"
       ],
-      "release_url": "https://github.com/meandgrok/rom-cat-tool/releases/tag/v0.1.0",
+      "release_url": "https://github.com/meandgrok/rom-cat-tool/releases/tag/v0.1.1",
       "pitch": "A catalog of ROM makers and the ROMs they make.",
       "about": "romCAT is a catalog of ROM makers and the ROMs they make, so you can see who made what.",
       "highlights": [
@@ -340,10 +345,15 @@
         "See the ROMs each maker makes",
         "Your catalog stays safe"
       ],
-      "whats_new_summary": "The first release of romCAT for Rosewood OS.",
+      "whats_new_summary": "A polished Rosewood look, a live summary of your producers and ROMs, and easier-to-read text.",
       "whats_new": [
-        "The first release of romCAT.",
-        "Your catalog stays safe when it updates."
+        "A polished Rosewood look, with simple icons and soft brass or bronze main buttons.",
+        "The summary line now shows how many producers and ROMs you have, and says \"empty drawer\" only when the catalog is empty.",
+        "The summary line and the Dismiss button on notices are easier to read in both Rosewood skins.",
+        "Dialogs, menus, and hover tips now match the Rosewood style.",
+        "Notices from romCAT now appear at the top center of the Rosewood desktop.",
+        "The footer now uses the romCAT name.",
+        "Your catalog is kept when updating."
       ]
     },
     {
