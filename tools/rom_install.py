@@ -346,12 +346,58 @@ def _pids_listening_on_port(port: int) -> list[int]:
     return sorted(pids)
 
 
-def stop_rom_server(port: int, rom_dir: Path | None = None, timeout: float = 5.0) -> list[int]:
-    """Cleanly stop a ROM server listening on port."""
+def _pid_cwd(pid: int) -> Path | None:
+    """Working folder of a process, or None when it cannot be read."""
+    try:
+        if os.name == "nt":
+            return None
+        return Path(os.readlink(f"/proc/{pid}/cwd")).resolve()
+    except OSError:
+        return None
+
+
+def _pid_belongs_to_library(pid: int, library_dir: Path | None, rom_dir: Path | None = None) -> bool:
+    """True only when the process runs from inside this Rosewood's own roms folder.
+
+    Another Rosewood on the same computer can use the same ROM port; its process must be left alone.
+    When the owner cannot be told (no library given, or the folder cannot be read), answer False.
+    """
+    cwd = _pid_cwd(pid)
+    if cwd is None:
+        return False
+    roots = []
+    if library_dir is not None:
+        roots.append(Path(library_dir))
+    if rom_dir is not None:
+        # a dev-folder link lives outside roms/; its own folder still belongs to this Rosewood
+        roots.append(Path(rom_dir))
+    for root in roots:
+        try:
+            root = root.resolve()
+        except OSError:
+            continue
+        if cwd == root or root in cwd.parents:
+            return True
+    return False
+
+
+def stop_rom_server(port: int, rom_dir: Path | None = None, timeout: float = 5.0,
+                    library_dir: Path | None = None, left_running: list[int] | None = None) -> list[int]:
+    """Cleanly stop this Rosewood's own ROM server listening on port.
+
+    rom_dir is the ROM's folder; library_dir is this Rosewood's roms folder (defaults to the
+    ROM folder's parent). A process whose working folder is outside that roms folder belongs to
+    another Rosewood or program: it is left running and its PID is added to left_running.
+    """
     if not port or not _port_open(port):
         return []
     stopped: list[int] = []
-    pids = _pids_listening_on_port(port)
+    pids = []
+    for pid in _pids_listening_on_port(port):
+        if _pid_belongs_to_library(pid, library_dir, rom_dir):
+            pids.append(pid)
+        elif left_running is not None and pid not in left_running:
+            left_running.append(pid)
     for pid in pids:
         try:
             if os.name == "nt":
@@ -371,6 +417,10 @@ def stop_rom_server(port: int, rom_dir: Path | None = None, timeout: float = 5.0
         time.sleep(0.1)
     if _port_open(port) and os.name != "nt":
         for pid in _pids_listening_on_port(port):
+            if not _pid_belongs_to_library(pid, library_dir, rom_dir):
+                if left_running is not None and pid not in left_running:
+                    left_running.append(pid)
+                continue
             try:
                 os.kill(pid, signal.SIGKILL)
                 if pid not in stopped:
@@ -740,8 +790,9 @@ def install_rom(
         )
 
     stopped_pids: list[int] = []
+    left_running: list[int] = []
     for p in sorted({p for p in (existing_port, new_port) if p > 0}):
-        stopped_pids.extend(stop_rom_server(p, target_dir))
+        stopped_pids.extend(stop_rom_server(p, target_dir, library_dir=library_dir, left_running=left_running))
     was_running = bool(stopped_pids)
 
     old_code_files = _collect_existing_code_files(target_dir, old_installed, protected) if existed_before else []
@@ -819,7 +870,7 @@ def install_rom(
             timeout=restart_timeout,
         )
 
-    return {
+    result = {
         "ok": True,
         "action": "update" if existed_before else "install",
         "id": rom_id,
@@ -831,12 +882,20 @@ def install_rom(
         "files_written": len(written_files),
         "stale_files_removed": removed_stale,
         "stopped_pids": stopped_pids,
+        "left_running_pids": left_running,
         "restarted": restarted,
         "restarted_pid": restarted_pid,
         "restart_error": restart_error,
         "package_sha256": rom_sha256,
         "changelog": meta.get("changelog", ""),
     }
+    if left_running:
+        result["note"] = (
+            f"Port {kept_port} is in use by a program that does not belong to this Rosewood "
+            f"(process {', '.join(str(x) for x in left_running)}), so it was left running. "
+            f"The files were installed, but this ROM was not restarted on that port."
+        )
+    return result
 
 
 def main(argv: list[str] | None = None) -> int:

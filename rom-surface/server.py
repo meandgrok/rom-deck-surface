@@ -1345,7 +1345,7 @@ def _stop_rom_for_uninstall(rid: str, folder: Path | None) -> dict[str, Any]:
         for p in sorted(ports):
             if p == DESK_PORT:
                 continue
-            stopped += _rom_install.stop_rom_server(p, folder)
+            stopped += _rom_install.stop_rom_server(p, folder, library_dir=_store_library())
     return {"ports": sorted(ports), "stopped_pids": stopped}
 
 
