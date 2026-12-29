@@ -804,12 +804,12 @@ def folder_registry_path() -> Path:
 
 def _legacy_filecab_candidates() -> list[Path]:
     cands: list[Path] = []
-    lib = L.library_dir()
+    lib = _store_library()
     if lib.is_dir():
         for child in sorted(lib.iterdir(), key=lambda p: p.name.casefold()):
             if not child.is_dir():
                 continue
-            man = L.read_manifest(child)
+            man = L._manifest_in(child)
             rid = L.slugify(str(man.get("id") or man.get("sku") or child.name))
             if rid == L.slugify("cc.tfc") or "file-cabinet" in child.name.lower() or "filecab" in child.name.lower():
                 cands.append(child / "store" / "connectors.yaml")
@@ -827,8 +827,8 @@ def _legacy_filecab_candidates() -> list[Path]:
 
 def _installed_rom_specs() -> list[dict[str, Any]]:
     specs: list[dict[str, Any]] = []
-    for title, root in _desk_rom_roots():
-        man = L.read_manifest(root)
+    for title, root in _help_roms():  # every seated or dev-linked ROM on this desk
+        man = L._manifest_in(root)
         spec = dict(man) if isinstance(man, dict) else {}
         spec.setdefault("title", title)
         specs.append(spec)
@@ -838,7 +838,7 @@ def _installed_rom_specs() -> list[dict[str, Any]]:
 def sync_folder_registry() -> dict[str, Any]:
     """Seed/migrate .mypi/connectors.yaml and register installed/dev-linked ROM folders."""
     try:
-        return _folder_registry.sync_registry(
+        res = _folder_registry.sync_registry(
             mypi_root=_MYPI,
             my_files=my_files_dir(),
             help_dir=help_binder_dir(),
@@ -847,8 +847,24 @@ def sync_folder_registry() -> dict[str, Any]:
             legacy_candidates=_legacy_filecab_candidates(),
         )
     except Exception as exc:
-        _log(f"folders: sync failed: {exc}")
+        import traceback
+        _log(f"folders: registry sync failed: {type(exc).__name__}: {exc}")
+        for line in traceback.format_exc().strip().splitlines()[-4:]:
+            _log(f"folders:   {line.strip()}")
+        try:
+            sys.stderr.write(f"folders: registry sync failed: {type(exc).__name__}: {exc}\n")
+        except Exception:  # noqa: BLE001
+            pass
         return {"ok": False, "error": str(exc)}
+    for problem in (res.get("problems") or []) if isinstance(res, dict) else []:
+        _log(f"folders: {problem}")
+    if isinstance(res, dict) and res.get("migrated_from"):
+        _log(f"folders: migrated folder list from {res.get('migrated_from')}")
+    if isinstance(res, dict) and res.get("legacy_restored"):
+        _log("folders: restored removal records and metadata dropped by an older app")
+    if isinstance(res, dict) and res.get("recovered_tmp"):
+        _log("folders: recovered an interrupted registry write")
+    return res
 
 
 def help_binder_dir() -> Path:
@@ -2760,6 +2776,10 @@ class Handler(SimpleHTTPRequestHandler):
         if self._style("GET", path, {}):
             return
         if path == "/api/folders":
+            try:
+                _folder_registry.protect_registry(folder_registry_path())
+            except OSError as exc:
+                _log(f"folders: registry protection failed: {exc}")
             rows, removed, _, _ = _folder_registry.read_registry(folder_registry_path())
             self._json(200, {"ok": True, "path": str(folder_registry_path()), "connectors": rows, "removed": removed})
             return
@@ -3562,6 +3582,7 @@ def main() -> int:
     _sync_help_quietly()  # ARS-238: shared Help binder matches the ROMs on this desk
     os.environ["ROSEWOOD_FOLDERS_FILE"] = str(folder_registry_path())
     sync_folder_registry()
+    _folder_registry.watch_registry(folder_registry_path(), log=_log)
     # surface-fix: on Windows SO_REUSEADDR lets a second desk bind the same port silently
     ThreadingHTTPServer.allow_reuse_address = sys.platform != "win32"
     httpd = ThreadingHTTPServer((BIND, port), Handler)
