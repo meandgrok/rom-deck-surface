@@ -110,18 +110,18 @@
       "visibility": "public",
       "producer": "CC",
       "description": "A word processor for rosedocs. Write on the rendered page.",
-      "latest": "0.1.2",
-      "tag": "v0.1.2",
-      "asset": "rosedoc-med-tool-v0.1.2.rom",
-      "download_url": "https://github.com/meandgrok/rosedoc-med-tool/releases/download/v0.1.2/rosedoc-med-tool-v0.1.2.rom",
-      "sha256_url": "https://github.com/meandgrok/rosedoc-med-tool/releases/download/v0.1.2/rosedoc-med-tool-v0.1.2.rom.sha256",
-      "sha256": "6adcb537022172125880621b082ed5a86cca29ff43d526df431124da76be8155",
+      "latest": "0.1.3",
+      "tag": "v0.1.3",
+      "asset": "rosedoc-med-tool-v0.1.3.rom",
+      "download_url": "https://github.com/meandgrok/rosedoc-med-tool/releases/download/v0.1.3/rosedoc-med-tool-v0.1.3.rom",
+      "sha256_url": "https://github.com/meandgrok/rosedoc-med-tool/releases/download/v0.1.3/rosedoc-med-tool-v0.1.3.rom.sha256",
+      "sha256": "2bf023fc5aa3963ce81d6cb970bb41f61dc6dd55f0c56ca34a3a5b74996efe4c",
       "header": "https://raw.githubusercontent.com/meandgrok/rosedoc-med-tool/main/header.png",
-      "changelog": "roseDOC v0.1.2 brings roseDOC's notices onto the Rosewood desktop, and the pages sidebar now folds into a slim strip that stays visible and reopens from the same spot, even in narrow windows.",
+      "changelog": "roseDOC now tells the Rosewood desktop when a paper has unsaved edits, so Grok won't close it and lose your work.",
       "data_paths": [
         "store/"
       ],
-      "release_url": "https://github.com/meandgrok/rosedoc-med-tool/releases/tag/v0.1.2",
+      "release_url": "https://github.com/meandgrok/rosedoc-med-tool/releases/tag/v0.1.3",
       "pitch": "A word processor where you write directly on the page.",
       "about": "roseDOC is a word processor where you write directly on the rendered page. What you see is what your document looks like.",
       "highlights": [
@@ -129,12 +129,9 @@
         "Dresses in your Rosewood skin",
         "Your papers stay safe when it updates"
       ],
-      "whats_new_summary": "Notices appear on the Rosewood desktop, and the pages sidebar folds into a slim strip that stays visible at every window size.",
+      "whats_new_summary": "roseDOC now tells the Rosewood desktop when a paper has unsaved edits, so Grok won't close it and lose your work.",
       "whats_new": [
-        "When roseDOC is open in a Rosewood window, its notices now appear at the top center of the Rosewood desktop and are recorded in Mira Terminal, instead of staying inside the roseDOC window.",
-        "Folding the pages sidebar now leaves a slim strip with the sidebar button, and the button stays in the same spot when you open the sidebar again.",
-        "In narrow windows, the pages sidebar now folds into that same visible strip instead of sliding off the screen, and opens as a panel over the page.",
-        "Your papers and shelf are kept when updating."
+        "roseDOC now tells the Rosewood desktop when a paper has unsaved edits, so Grok won't close it and lose your work."
       ]
     },
     {
@@ -212,18 +209,18 @@
       "visibility": "public",
       "producer": "CC",
       "description": "Decks of rosedocs as bins in columns. Pick a bin, open a card, read or edit it.",
-      "latest": "0.1.4",
-      "tag": "v0.1.4",
-      "asset": "datbox-tool-v0.1.4.rom",
-      "download_url": "https://github.com/meandgrok/datbox-tool/releases/download/v0.1.4/datbox-tool-v0.1.4.rom",
-      "sha256_url": "https://github.com/meandgrok/datbox-tool/releases/download/v0.1.4/datbox-tool-v0.1.4.rom.sha256",
-      "sha256": "7356475a2f04c3d24d51564b0721cb5bfab52ce8cddcc5832759c2ea2f450fae",
+      "latest": "0.1.5",
+      "tag": "v0.1.5",
+      "asset": "datbox-tool-v0.1.5.rom",
+      "download_url": "https://github.com/meandgrok/datbox-tool/releases/download/v0.1.5/datbox-tool-v0.1.5.rom",
+      "sha256_url": "https://github.com/meandgrok/datbox-tool/releases/download/v0.1.5/datbox-tool-v0.1.5.rom.sha256",
+      "sha256": "b5eeacde927c097834fc6bd771ad9cf894a13520f00d4fc46898c44c669a1534",
       "header": "https://raw.githubusercontent.com/meandgrok/datbox-tool/main/header.png",
-      "changelog": "Cabinet rows tinted by house color with readable contrast everywhere; edits save cleanly and follow into sideCAB.",
+      "changelog": "Loose ends now include links from your cards' details, and an entry moves to Called for when a second card mentions it. Historical dates, such as dates in 1940, now stay on the correct day instead of shifting back one day. Grok can now drive datBOX for you, and datBOX won't close while you have unsaved edits.",
       "data_paths": [
         "store/"
       ],
-      "release_url": "https://github.com/meandgrok/datbox-tool/releases/tag/v0.1.4",
+      "release_url": "https://github.com/meandgrok/datbox-tool/releases/tag/v0.1.5",
       "pitch": "Notes arranged as bins you can browse like cards.",
       "about": "datBOX arranges your notes as decks of bins in columns. Pick a bin, open a card, and read or edit it.",
       "highlights": [
@@ -231,9 +228,11 @@
         "Open a card to read or edit",
         "Your decks and cards stay safe"
       ],
-      "whats_new_summary": "Cabinet rows tinted by house color with readable contrast everywhere; edits save cleanly and follow into sideCAB.",
+      "whats_new_summary": "More complete Loose ends, corrected historical dates, and Drive it with Grok with protection for unsaved edits.",
       "whats_new": [
-        "Cabinet rows tinted by house color with readable contrast everywhere; edits save cleanly and follow into sideCAB."
+        "Loose ends now include links from your cards' details, and an entry moves to Called for when a second card mentions it.",
+        "Historical dates, such as dates in 1940, now stay on the correct day instead of shifting back one day.",
+        "Grok can now drive datBOX for you, and datBOX won't close while you have unsaved edits."
       ]
     },
     {
