@@ -17,11 +17,11 @@
       "sha256_url": "https://github.com/meandgrok/file-cabinet-tool/releases/download/v0.1.7/file-cabinet-tool-v0.1.7.rom.sha256",
       "sha256": "b6e98ffd74041217e55c9efb25cf008231af0102d8b18e9119d70c295b137a84",
       "header": "https://raw.githubusercontent.com/meandgrok/file-cabinet-tool/main/header.png",
-      "changelog": "fileCAB v0.1.6 brings fileCAB's notices onto the Rosewood desktop and keeps the sidebar button in the same spot when the sidebar is folded.",
+      "changelog": "fileCAB v0.1.7 keeps private diary folders hidden, including their photos and anything of theirs in the trash.",
       "data_paths": [
         "store/"
       ],
-      "release_url": "https://github.com/meandgrok/file-cabinet-tool/releases/tag/v0.1.6",
+      "release_url": "https://github.com/meandgrok/file-cabinet-tool/releases/tag/v0.1.7",
       "pitch": "Your files, letters and books in one quiet cabinet.",
       "about": "fileCAB keeps your files, letters and books in one quiet cabinet. Follow folder connections, preview a file, and pop it onto the desk beside your work.",
       "highlights": [
@@ -29,7 +29,7 @@
         "Quick previews and pop-out reading",
         "A calm place for letters and books"
       ],
-      "whats_new_summary": "Notices appear on the Rosewood desktop, and the sidebar button stays put when the sidebar is folded.",
+      "whats_new_summary": "Private diary folders stay hidden in fileCAB, including their photos and anything of theirs in the trash.",
       "whats_new": [
         "Private (clasped) diary folders stay hidden in fileCAB, including their photos and anything of theirs in the trash.",
         "fileCAB refuses a connected folder that is itself a private diary folder or sits inside one.",
