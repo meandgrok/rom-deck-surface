@@ -756,7 +756,7 @@
       "download_url": "https://github.com/meandgrok/diary-tool/releases/download/v0.1.0/diary-tool-v0.1.0.rom",
       "sha256_url": "https://github.com/meandgrok/diary-tool/releases/download/v0.1.0/diary-tool-v0.1.0.rom.sha256",
       "sha256": "d40b4d2f2e7c2be3a7c5d0d9462b87a82c9fe07500452454509185328ea81053",
-      "header": "https://raw.githubusercontent.com/meandgrok/diary-tool/main/prod/dry_sys/static/favicon.svg",
+      "header": "https://raw.githubusercontent.com/meandgrok/diary-tool/main/header.png",
       "changelog": "The first release of roseDIARY for Rosewood OS. The clasp keeps your pages out of sight in Rosewood, but it does not encrypt them.",
       "data_paths": [
         "store/"

@@ -2703,6 +2703,7 @@
     "cc.sht": { shelf: "Rose Suite", alice: "roseCELL", order: 2, role: "sheets" },
     "cc.skb": { shelf: "Rose Suite", alice: "roseIMG", order: 3, role: "art" },
     "arch-i-tech": { shelf: "Rose Suite", alice: "rosePAGE", order: 4, role: "layout" },
+    "cc.dry": { shelf: "Rose Suite", alice: "roseDIARY", order: 5, role: "diary" },
     // 3. Planning & Vaults
     "cc.dbx": { shelf: "Planning & Vaults", alice: "datBOX", order: 1, role: "vault" },
     "bb.gtd": { shelf: "Planning & Vaults", alice: "planBIN", order: 2, role: "tasks" },
