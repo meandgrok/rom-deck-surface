@@ -424,19 +424,19 @@
       "visibility": "public",
       "producer": "ELLE",
       "description": "Tiny SimCity on Mars: one top-down landing zone with roads, power, habitats, 6-slot greenhouses, TerraFab and Earth orders.",
-      "latest": "0.1.2",
-      "tag": "v0.1.2",
-      "asset": "first-colony-v2-v0.1.2.rom",
-      "download_url": "https://github.com/meandgrok/first-colony-v2/releases/download/v0.1.2/first-colony-v2-v0.1.2.rom",
-      "sha256_url": "https://github.com/meandgrok/first-colony-v2/releases/download/v0.1.2/first-colony-v2-v0.1.2.rom.sha256",
-      "sha256": "2b3814a0793e1e3bf47d166c7dad962a672f1f600be46c3f3ae266e628e0bf2c",
+      "latest": "0.1.3",
+      "tag": "v0.1.3",
+      "asset": "first-colony-v2-v0.1.3.rom",
+      "download_url": "https://github.com/meandgrok/first-colony-v2/releases/download/v0.1.3/first-colony-v2-v0.1.3.rom",
+      "sha256_url": "https://github.com/meandgrok/first-colony-v2/releases/download/v0.1.3/first-colony-v2-v0.1.3.rom.sha256",
+      "sha256": "43bad201f1c3f5b779457c3ba8710595623b83dcac29634a4949352a17372145",
       "header": "https://raw.githubusercontent.com/meandgrok/first-colony-v2/main/header.png",
-      "changelog": "firstCOLONY v0.1.2 brings upright buildings, new Mars terrain, and smoother ways to move around your colony.",
+      "changelog": "firstCOLONY v0.1.3 brings the Earth chip market, supply orders from Earth, and clearer information on your screen.",
       "data_paths": [
         "store/",
         "data/"
       ],
-      "release_url": "https://github.com/meandgrok/first-colony-v2/releases/tag/v0.1.2",
+      "release_url": "https://github.com/meandgrok/first-colony-v2/releases/tag/v0.1.3",
       "pitch": "Build a tiny colony on Mars, one greenhouse at a time.",
       "about": "firstCOLONY is a tiny city builder on Mars: one top-down landing zone with roads, power, habitats, greenhouses and orders from Earth.",
       "highlights": [
@@ -444,13 +444,13 @@
         "Greenhouses and Earth orders",
         "A small TerraFab mini-game"
       ],
-      "whats_new_summary": "Upright buildings, new Mars terrain, and smoother movement around your colony.",
+      "whats_new_summary": "Earth chip market with Sell and Buy tabs, plus easier-to-read power information and map hints.",
       "whats_new": [
-        "Every building now stands upright, and your older saved colonies load cleanly.",
-        "In older saves, a building that was boxed in moves to nearby open ground and keeps everything inside it.",
-        "The ground is now a rust-colored Mars landscape with rocks, small craters, and wind ripples that continue past the edge of your colony.",
-        "Moving around the map is smoother, you can't drag the map too far away, and FIT centers your whole colony on the screen.",
-        "After placing a conduit, your first click on a building now selects it."
+        "Sell your Basic, Etched, and Precision chips on the Earth chip market, where prices change over time.",
+        "Buy seeds, building parts, and upgrades from Earth, and watch a supply rocket bring them to your colony.",
+        "Use the Left and Right arrow keys to switch between the Market's Sell and Buy tabs.",
+        "The power readout is now easier to read in the light Solar Alabaster skin.",
+        "The hint explaining how to move around the map is now fully visible, including when the Market is open."
       ]
     },
     {
