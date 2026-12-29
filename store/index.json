@@ -44,18 +44,18 @@
       "visibility": "public",
       "producer": "CC",
       "description": "The cabinet for whatever file you are on. Reads and writes through THE FILE CABINET.",
-      "latest": "0.1.4",
-      "tag": "v0.1.4",
-      "asset": "cab-tool-v0.1.4.rom",
-      "download_url": "https://github.com/meandgrok/cab-tool/releases/download/v0.1.4/cab-tool-v0.1.4.rom",
-      "sha256_url": "https://github.com/meandgrok/cab-tool/releases/download/v0.1.4/cab-tool-v0.1.4.rom.sha256",
-      "sha256": "cc7d3a0bf0985cacafbf1a406a764b556cfc2d10759340d427a60b94930b014c",
+      "latest": "0.1.5",
+      "tag": "v0.1.5",
+      "asset": "cab-tool-v0.1.5.rom",
+      "download_url": "https://github.com/meandgrok/cab-tool/releases/download/v0.1.5/cab-tool-v0.1.5.rom",
+      "sha256_url": "https://github.com/meandgrok/cab-tool/releases/download/v0.1.5/cab-tool-v0.1.5.rom.sha256",
+      "sha256": "da45b6cc19b955044ddaeaf4b818d2e590010fb1e2b70aeba09d2d3b100b9d37",
       "header": "https://raw.githubusercontent.com/meandgrok/cab-tool/main/header.png",
-      "changelog": "Posher sideCAB: a real title bar with icon, cabinet toggles that open tidy inline forms, a proper Word helper header, and unsaved form text that survives card switches.",
+      "changelog": "Safer card editing: your card keeps everything already in it, refused saves keep your typing, Discard clears unsaved changes, and you get a warning before closing with unsaved text.",
       "data_paths": [
         "store/"
       ],
-      "release_url": "https://github.com/meandgrok/cab-tool/releases/tag/v0.1.4",
+      "release_url": "https://github.com/meandgrok/cab-tool/releases/tag/v0.1.5",
       "pitch": "Notes and clues that stay beside the file you have open.",
       "about": "sideCAB keeps notes and clues beside the file you have open. It reads and writes through fileCAB, so your notes stay with the right file.",
       "highlights": [
@@ -63,9 +63,12 @@
         "Works hand in hand with fileCAB",
         "Your glossary and helper notes stay safe"
       ],
-      "whats_new_summary": "Posher sideCAB: a real title bar with icon, cabinet toggles that open tidy inline forms, a proper Word helper header, and unsaved form text that survives card switches.",
+      "whats_new_summary": "Safer card editing: your card keeps everything already in it, refused saves keep your typing, Discard clears unsaved changes, and you get a warning before closing with unsaved text.",
       "whats_new": [
-        "Posher sideCAB: a real title bar with icon, cabinet toggles that open tidy inline forms, a proper Word helper header, and unsaved form text that survives card switches."
+        "Editing a card now keeps everything already in that card.",
+        "If a save is refused, sideCAB tells you and keeps what you typed.",
+        "Discard now clears your unsaved changes and brings back the saved values.",
+        "You'll get a warning before closing if you have unsaved text."
       ]
     },
     {
