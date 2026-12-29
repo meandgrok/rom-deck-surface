@@ -44,18 +44,18 @@
       "visibility": "public",
       "producer": "CC",
       "description": "The cabinet for whatever file you are on. Reads and writes through THE FILE CABINET.",
-      "latest": "0.1.3",
-      "tag": "v0.1.3",
-      "asset": "cab-tool-v0.1.3.rom",
-      "download_url": "https://github.com/meandgrok/cab-tool/releases/download/v0.1.3/cab-tool-v0.1.3.rom",
-      "sha256_url": "https://github.com/meandgrok/cab-tool/releases/download/v0.1.3/cab-tool-v0.1.3.rom.sha256",
-      "sha256": "56fbd295c0f4cd9b33be584ddf2e012a91f9673ef01f717f25e4c1bf496faa6e",
+      "latest": "0.1.4",
+      "tag": "v0.1.4",
+      "asset": "cab-tool-v0.1.4.rom",
+      "download_url": "https://github.com/meandgrok/cab-tool/releases/download/v0.1.4/cab-tool-v0.1.4.rom",
+      "sha256_url": "https://github.com/meandgrok/cab-tool/releases/download/v0.1.4/cab-tool-v0.1.4.rom.sha256",
+      "sha256": "cc7d3a0bf0985cacafbf1a406a764b556cfc2d10759340d427a60b94930b014c",
       "header": "https://raw.githubusercontent.com/meandgrok/cab-tool/main/header.png",
-      "changelog": "sideCAB v0.1.3 opens and saves roseDOC cabinets from both roseDOC and datBOX even when no fileCAB connector list covers their folder and fileCAB is closed. It also finds the sibling cc.tfc and fileCAB folders in Rosewood OS's roms folder when it needs to wake fileCAB.",
+      "changelog": "Posher sideCAB: a real title bar with icon, cabinet toggles that open tidy inline forms, a proper Word helper header, and unsaved form text that survives card switches.",
       "data_paths": [
         "store/"
       ],
-      "release_url": "https://github.com/meandgrok/cab-tool/releases/tag/v0.1.3",
+      "release_url": "https://github.com/meandgrok/cab-tool/releases/tag/v0.1.4",
       "pitch": "Notes and clues that stay beside the file you have open.",
       "about": "sideCAB keeps notes and clues beside the file you have open. It reads and writes through fileCAB, so your notes stay with the right file.",
       "highlights": [
@@ -63,11 +63,9 @@
         "Works hand in hand with fileCAB",
         "Your glossary and helper notes stay safe"
       ],
-      "whats_new_summary": "sideCAB opens roseDOC and datBOX cabinets even when fileCAB is closed and no connector list covers their folder.",
+      "whats_new_summary": "Posher sideCAB: a real title bar with icon, cabinet toggles that open tidy inline forms, a proper Word helper header, and unsaved form text that survives card switches.",
       "whats_new": [
-        "sideCAB now opens and saves roseDOC cabinets from both roseDOC and datBOX even when no fileCAB connector list covers their folder and fileCAB is closed.",
-        "When sideCAB needs to wake fileCAB, it now finds the sibling cc.tfc and fileCAB folders in Rosewood OS's roms folder.",
-        "Your glossary and helper notes are kept when updating."
+        "Posher sideCAB: a real title bar with icon, cabinet toggles that open tidy inline forms, a proper Word helper header, and unsaved form text that survives card switches."
       ]
     },
     {
@@ -214,18 +212,18 @@
       "visibility": "public",
       "producer": "CC",
       "description": "Decks of rosedocs as bins in columns. Pick a bin, open a card, read or edit it.",
-      "latest": "0.1.3",
-      "tag": "v0.1.3",
-      "asset": "datbox-tool-v0.1.3.rom",
-      "download_url": "https://github.com/meandgrok/datbox-tool/releases/download/v0.1.3/datbox-tool-v0.1.3.rom",
-      "sha256_url": "https://github.com/meandgrok/datbox-tool/releases/download/v0.1.3/datbox-tool-v0.1.3.rom.sha256",
-      "sha256": "a8173e75430d2293480031bc6b6e7eec42749c69cfa2a66be1bb5b8f00ff3914",
+      "latest": "0.1.4",
+      "tag": "v0.1.4",
+      "asset": "datbox-tool-v0.1.4.rom",
+      "download_url": "https://github.com/meandgrok/datbox-tool/releases/download/v0.1.4/datbox-tool-v0.1.4.rom",
+      "sha256_url": "https://github.com/meandgrok/datbox-tool/releases/download/v0.1.4/datbox-tool-v0.1.4.rom.sha256",
+      "sha256": "7356475a2f04c3d24d51564b0721cb5bfab52ce8cddcc5832759c2ea2f450fae",
       "header": "https://raw.githubusercontent.com/meandgrok/datbox-tool/main/header.png",
-      "changelog": "datBOX v0.1.3 brings datBOX's notices onto the Rosewood desktop.",
+      "changelog": "Cabinet rows tinted by house color with readable contrast everywhere; edits save cleanly and follow into sideCAB.",
       "data_paths": [
         "store/"
       ],
-      "release_url": "https://github.com/meandgrok/datbox-tool/releases/tag/v0.1.3",
+      "release_url": "https://github.com/meandgrok/datbox-tool/releases/tag/v0.1.4",
       "pitch": "Notes arranged as bins you can browse like cards.",
       "about": "datBOX arranges your notes as decks of bins in columns. Pick a bin, open a card, and read or edit it.",
       "highlights": [
@@ -233,10 +231,9 @@
         "Open a card to read or edit",
         "Your decks and cards stay safe"
       ],
-      "whats_new_summary": "Notices from datBOX now appear on the Rosewood desktop.",
+      "whats_new_summary": "Cabinet rows tinted by house color with readable contrast everywhere; edits save cleanly and follow into sideCAB.",
       "whats_new": [
-        "When datBOX is open in a Rosewood window, its notices now appear at the top center of the Rosewood desktop and are recorded in Mira Terminal, instead of staying inside the datBOX window.",
-        "Your decks and cards are kept when updating."
+        "Cabinet rows tinted by house color with readable contrast everywhere; edits save cleanly and follow into sideCAB."
       ]
     },
     {
@@ -247,18 +244,18 @@
       "visibility": "public",
       "producer": "Big Box",
       "description": "Going To Do, Get Things Done, Got It Done. Bins of index cards. Extract the to-dos and mark the next step.",
-      "latest": "0.1.1",
-      "tag": "v0.1.1",
-      "asset": "gtd-tool-v0.1.1.rom",
-      "download_url": "https://github.com/meandgrok/gtd-tool/releases/download/v0.1.1/gtd-tool-v0.1.1.rom",
-      "sha256_url": "https://github.com/meandgrok/gtd-tool/releases/download/v0.1.1/gtd-tool-v0.1.1.rom.sha256",
-      "sha256": "dac2cea1cdab6c536fbf48abb0ded2e59ac258e413221d372e37c48e5fe33d2f",
+      "latest": "0.1.2",
+      "tag": "v0.1.2",
+      "asset": "gtd-tool-v0.1.2.rom",
+      "download_url": "https://github.com/meandgrok/gtd-tool/releases/download/v0.1.2/gtd-tool-v0.1.2.rom",
+      "sha256_url": "https://github.com/meandgrok/gtd-tool/releases/download/v0.1.2/gtd-tool-v0.1.2.rom.sha256",
+      "sha256": "2caba0913ec65fa0cfdd1b634ed0169ff111463899daa864aee3e51a373588c1",
       "header": "https://raw.githubusercontent.com/meandgrok/gtd-tool/main/header.png",
-      "changelog": "planBIN v0.1.1 gives your bins a calmer, more polished Rosewood look, with a new bins sidebar, a quieter toolbar, and layouts that fit small windows.",
+      "changelog": "Ships a Drive it with Grok manual so Grok can run planBIN for you.",
       "data_paths": [
         "store/"
       ],
-      "release_url": "https://github.com/meandgrok/gtd-tool/releases/tag/v0.1.1",
+      "release_url": "https://github.com/meandgrok/gtd-tool/releases/tag/v0.1.2",
       "pitch": "Index cards for what you mean to do, and the next step.",
       "about": "planBIN keeps what you mean to do on index cards in bins. Pull out the to-dos and mark the next step.",
       "highlights": [
@@ -266,16 +263,9 @@
         "Pull out your to-dos",
         "Mark the next step"
       ],
-      "whats_new_summary": "A polished Rosewood look, a new bins sidebar, and layouts that fit small windows.",
+      "whats_new_summary": "Ships a Drive it with Grok manual so Grok can run planBIN for you.",
       "whats_new": [
-        "A new bins sidebar lists the Dashboard and every bin, with search and a + New Bin button. It folds into a slim rail and reopens from the same spot.",
-        "The toolbar inside a bin is quieter, with simple icons and one main Capture button.",
-        "Small windows now fit cleanly, and opening the sidebar no longer hides your work.",
-        "Dialogs, menus, and hover tips now match the Rosewood style, and right-click menus show icons beside each action.",
-        "New keyboard shortcuts, including Ctrl B to show or hide the bins and ? for the shortcut list.",
-        "Notices from planBIN now appear at the top center of the Rosewood desktop.",
-        "planBIN now carries its own name everywhere instead of the old GTD label.",
-        "Your bins, cards, and profiles are kept when updating."
+        "Ships a Drive it with Grok manual so Grok can run planBIN for you."
       ]
     },
     {
