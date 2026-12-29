@@ -1,3 +1,5 @@
 # Shared-resources pointer for this ROM DECK checkout.
 # root: names the shared-resources folder, relative to this file.
+# connectors: the one shared folder registry for fileCAB, fileFIND, sideCAB and all ROMs.
 root: .
+connectors: connectors.yaml

@@ -766,6 +766,62 @@ _HELP_LOCK = threading.Lock()
 _HELP_LEDGER = ".rosewood-help-binder.json"  # beside the binder: names of the booklet folders Surface manages
 
 
+import folder_registry as _folder_registry  # noqa: E402  shared .mypi/connectors.yaml registry
+
+
+def folder_registry_path() -> Path:
+    return _MYPI / "connectors.yaml"
+
+
+def _legacy_filecab_candidates() -> list[Path]:
+    cands: list[Path] = []
+    lib = L.library_dir()
+    if lib.is_dir():
+        for child in sorted(lib.iterdir(), key=lambda p: p.name.casefold()):
+            if not child.is_dir():
+                continue
+            man = L.read_manifest(child)
+            rid = L.slugify(str(man.get("id") or man.get("sku") or child.name))
+            if rid == L.slugify("cc.tfc") or "file-cabinet" in child.name.lower() or "filecab" in child.name.lower():
+                cands.append(child / "store" / "connectors.yaml")
+                cands.append(child / "store" / "connectors.json")
+    for sib in (
+        HERE.parent.parent / "FILE-CABINET",
+        HERE.parent.parent / "file-cabinet-tool",
+        HERE.parent / "file-cabinet-tool",
+    ):
+        cands.append(sib / "store" / "connectors.yaml")
+        cands.append(sib / "store" / "connectors.json")
+    cands.append(app_data_dir() / "fileCAB" / "connectors.yaml")
+    return cands
+
+
+def _installed_rom_specs() -> list[dict[str, Any]]:
+    specs: list[dict[str, Any]] = []
+    for title, root in _desk_rom_roots():
+        man = L.read_manifest(root)
+        spec = dict(man) if isinstance(man, dict) else {}
+        spec.setdefault("title", title)
+        specs.append(spec)
+    return specs
+
+
+def sync_folder_registry() -> dict[str, Any]:
+    """Seed/migrate .mypi/connectors.yaml and register installed/dev-linked ROM folders."""
+    try:
+        return _folder_registry.sync_registry(
+            mypi_root=_MYPI,
+            my_files=my_files_dir(),
+            help_dir=help_binder_dir(),
+            app_data=app_data_dir(),
+            roms=_installed_rom_specs(),
+            legacy_candidates=_legacy_filecab_candidates(),
+        )
+    except Exception as exc:
+        _log(f"folders: sync failed: {exc}")
+        return {"ok": False, "error": str(exc)}
+
+
 def help_binder_dir() -> Path:
     raw = os.environ.get("ROSEWOOD_HELP_DIR", "").strip()
     if raw:
@@ -1428,10 +1484,17 @@ def _rom_env() -> dict[str, str]:
     env = dict(os.environ)
     env.setdefault("MYPI_ROOT", str(_MYPI))
     env.setdefault("DECK_BUILTIN_SKINS", str(_DECK / "skins"))
-    env.setdefault("FIND_LIB", str(_MYPI / "libs" / "find"))
+    _find_lib = _MYPI / "libs" / "find"
+    if (_find_lib / "find_engine.py").is_file():
+        env.setdefault("FIND_LIB", str(_find_lib))
+    elif env.get("FIND_LIB"):
+        _env_fl = Path(os.path.expandvars(os.path.expanduser(env["FIND_LIB"])))
+        if not (_env_fl / "find_engine.py").is_file():
+            env.pop("FIND_LIB", None)
     env["ROSEWOOD_HELP_DIR"] = str(help_binder_dir())  # ARS-238: every rom server sees the shared Help binder
     env["ROSEWOOD_MY_FILES_DIR"] = str(my_files_dir())  # ARS-241: Model 2 user files folder
     env["ROSEWOOD_APP_DATA_DIR"] = str(app_data_dir())  # ARS-241: Model 2 per-ROM app-data folder
+    env["ROSEWOOD_FOLDERS_FILE"] = str(folder_registry_path())  # shared .mypi folder registry
     return env
 
 
@@ -2667,6 +2730,10 @@ class Handler(SimpleHTTPRequestHandler):
             return
         if self._style("GET", path, {}):
             return
+        if path == "/api/folders":
+            rows, removed, _, _ = _folder_registry.read_registry(folder_registry_path())
+            self._json(200, {"ok": True, "path": str(folder_registry_path()), "connectors": rows, "removed": removed})
+            return
         if path == "/api/health":
             self._json(200, {"ok": True, "sku": SKU, "service": "rom-surface"})
             return
@@ -3400,6 +3467,7 @@ class Handler(SimpleHTTPRequestHandler):
             rid = str(data.get("id") or "").strip()
             res = _store_install_by_id(rid) if rid else {"ok": False, "error": "id required"}
             _sync_help_quietly()  # ARS-238
+            sync_folder_registry()
             self._json(200 if res.get("ok") else 400, res)
             return
         if path == "/api/store/uninstall":
@@ -3414,12 +3482,14 @@ class Handler(SimpleHTTPRequestHandler):
             raw = str(data.get("path") or "").strip()
             res = L.install_cart(Path(raw)) if raw else {"ok": False, "error": "path required"}
             _sync_help_quietly()  # ARS-238
+            sync_folder_registry()
             self._json(200 if res.get("ok") else 400, res)
             return
         if path == "/api/link":
             raw = str(data.get("path") or "").strip()
             res = L.link_cart(Path(raw)) if raw else {"ok": False, "error": "path required"}
             _sync_help_quietly()  # ARS-238
+            sync_folder_registry()
             self._json(200 if res.get("ok") else 400, res)
             return
         if path == "/api/layout":
@@ -3444,6 +3514,8 @@ def main() -> int:
     os.environ["ROSEWOOD_APP_DATA_DIR"] = str(app_data_dir())  # ARS-241: Model 2 per-ROM app-data folder
     ensure_model2_dirs()  # ARS-241: create my-files/ and app-data/ on a fresh desk
     _sync_help_quietly()  # ARS-238: shared Help binder matches the ROMs on this desk
+    os.environ["ROSEWOOD_FOLDERS_FILE"] = str(folder_registry_path())
+    sync_folder_registry()
     # surface-fix: on Windows SO_REUSEADDR lets a second desk bind the same port silently
     ThreadingHTTPServer.allow_reuse_address = sys.platform != "win32"
     httpd = ThreadingHTTPServer((BIND, port), Handler)
