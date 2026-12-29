@@ -3615,6 +3615,17 @@
       if (row && row.path && (row.layer === "pin" || row.layer === "bg")) return;
       delete memory.windows[id];
     });
+    // Older layouts could hold the old Grok launcher window (cc.grok). If it was open, bring back
+    // the real grokCHAT window (cc.grk) in its place; the launcher itself is never reopened.
+    (function () {
+      var old = memory.windows[GROK_WIN_ID];
+      if (!old) return;
+      var g = memory.windows["cc.grk"];
+      if (old.open && !(g && g.open)) {
+        memory.windows["cc.grk"] = { x: +old.x || 0, y: +old.y || 0, w: 560, h: 720, z: +old.z || 0, wz: 1, open: true, min: false, url: "", pageZoom: 1 };
+      }
+      delete memory.windows[GROK_WIN_ID];
+    })();
     readSettings(memory);
     pins = (m.dock || []).slice(); loadTiles().then(pollExt);
     var mv = m.view;
