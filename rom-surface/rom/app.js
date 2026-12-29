@@ -1316,7 +1316,7 @@
       if (!still && owner) api("/api/release", { id: owner });
       memory.windows[id] = Object.assign({}, memory.windows[id] || {}, w.max ? w.max : { x: w.x, y: w.y, w: w.w, h: w.h }, { open: false });
     }
-    if (id === GROK_WIN_ID) paintGrok();
+    if (id === GROK_WIN_ID || id === "cc.grk") paintGrok();
     paint(); remember();
   }
   function tellState(w) {
@@ -1969,8 +1969,8 @@
   var GROK_ID = "elle-xoi", GROK_WIN_ID = "cc.grok", grokBtn = $("#dockGrok");
   function paintGrok() {
     if (!grokBtn) return;
-    var w = wins[GROK_WIN_ID];
-    var on = !!(w && !w.el.hidden) || !!ext[GROK_ID];
+    var g = wins["cc.grk"];
+    var on = !!(g && !g.el.hidden) || !!ext[GROK_ID];
     grokBtn.classList.toggle("is-on", on);
   }
   function updateGrokCards(el) {
@@ -2108,13 +2108,26 @@
       }
     });
     $(".srf-grok-web", el).addEventListener("click", function () {
-      window.open("https://grok.com/", "_blank", "noopener");
-      setStatus("Opened grok.com.");
+      openGrokChat();
+      setStatus("Opened grokCHAT.");
     });
     var inp = $(".srf-grok-input", el);
     if (inp) inp.focus();
   }
-  if (grokBtn) grokBtn.addEventListener("click", openGrokWin);
+  // The dock Grok button opens the real grokCHAT window (cc.grk), so it is saved in the layout,
+  // marked running, and comes back after a reload, restart or update refresh.
+  function openGrokChat() {
+    var w = wins["cc.grk"];
+    if (w) {
+      if (w.el.hidden) restore(w);
+      front(w);
+      seekWin(w);
+    } else {
+      openRom("cc.grk");
+    }
+    paintGrok();
+  }
+  if (grokBtn) grokBtn.addEventListener("click", openGrokChat);
   // FIND (cc.fnd): one search over everything, in a desk window (started quietly by the desk if down)
   var FIND_WIN = "cc.fnd~dock", findBtn = $("#dockFind"), findOpening = false;
   // ARS-233: the Find window gets a Surface header with its title and a close button, so it can always be closed

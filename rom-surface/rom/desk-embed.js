@@ -158,17 +158,54 @@
     if (d.desk !== "cc.srf") return;
     if (d.t === "query-dirty") {
       // Drive close: answer for this rom from its own unsaved-work signals. dirty:true when any
-      // signal says unsaved; dirty:false only when a signal says clean, or when the rom has no
-      // editable fields at all. Otherwise no answer, and the desk decides.
+      // signal says unsaved; dirty:false only when a signal says clean, or when no editable field
+      // holds anything typed. Otherwise no answer, and the desk decides.
+      // Only clearly identified search/filter boxes are skipped: type=search, role=searchbox, or an
+      // explicit opt-out (data-drive-ignore / data-dirty-ignore). Plain text inputs always count
+      // when they hold something other than their starting value.
       var dirty = null;
       try {
         var flag = window.__rosewoodDirty;
         if (typeof flag === "function") flag = flag.call(window);
         var nodes = [document.documentElement, document.body];
         var says = function (v) { return nodes.some(function (n) { return n && n.dataset && n.dataset.dirty === v; }) || !!document.querySelector('[data-dirty="' + v + '"]'); };
+        var skip = function (el) {
+          var type = String(el.getAttribute("type") || "").toLowerCase();
+          if (el.tagName === "INPUT" && type === "search") return true;
+          if (String(el.getAttribute("role") || "").toLowerCase() === "searchbox") return true;
+          return el.hasAttribute("data-drive-ignore") || el.hasAttribute("data-dirty-ignore");
+        };
+        var edited = function (el) {
+          if (el.tagName === "INPUT") {
+            var type = String(el.getAttribute("type") || "text").toLowerCase();
+            if (type === "checkbox" || type === "radio") return el.checked !== el.defaultChecked;
+            if (type === "file") return !!(el.files && el.files.length);
+            if (type === "button" || type === "submit" || type === "reset" || type === "image" || type === "hidden") return false;
+            return String(el.value) !== String(el.defaultValue);
+          }
+          if (el.tagName === "TEXTAREA") return String(el.value) !== String(el.defaultValue);
+          if (el.tagName === "SELECT") {
+            var opts = el.options, def = -1;
+            for (var i = 0; i < opts.length; i++) if (opts[i].defaultSelected) { def = i; break; }
+            if (el.multiple) {
+              for (var k = 0; k < opts.length; k++) if (opts[k].selected !== opts[k].defaultSelected) return true;
+              return false;
+            }
+            return el.selectedIndex !== (def < 0 ? 0 : def);
+          }
+          return String(el.textContent || "").trim() !== "";
+        };
+        var typed = false;
+        var fields = document.querySelectorAll("input, textarea, select, [contenteditable=''], [contenteditable='true'], [contenteditable='plaintext-only']");
+        for (var j = 0; j < fields.length; j++) {
+          var el = fields[j];
+          if (el.disabled || el.readOnly || skip(el)) continue;
+          if (edited(el)) { typed = true; break; }
+        }
         if (flag === true || says("true")) dirty = true;
         else if (flag === false || says("false")) dirty = false;
-        else if (!document.querySelector("input:not([type=hidden]):not([readonly]):not([disabled]), textarea:not([readonly]):not([disabled]), [contenteditable=''], [contenteditable='true'], [contenteditable='plaintext-only']")) dirty = false;
+        else if (typed) dirty = null; // something is typed and no signal says it is saved: let the desk refuse
+        else dirty = false;
       } catch (err) { dirty = null; }
       if (dirty !== null) {
         try { window.parent.postMessage({ desk: "cc.srf", t: "dirty-state", query_id: d.query_id, dirty: dirty, title: document.title || "" }, DESK); } catch (err) {}
