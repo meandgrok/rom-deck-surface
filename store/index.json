@@ -678,20 +678,20 @@
       "visibility": "public",
       "producer": "MIRA",
       "description": "A local studio for writing pages, Markdown, Sky templates, and shared CSS styles.",
-      "latest": "0.1.0",
-      "tag": "v0.1.0",
-      "asset": "mira-ide-studio-v0.1.0.rom",
-      "download_url": "https://github.com/meandgrok/mira-ide-studio/releases/download/v0.1.0/mira-ide-studio-v0.1.0.rom",
-      "sha256_url": "https://github.com/meandgrok/mira-ide-studio/releases/download/v0.1.0/mira-ide-studio-v0.1.0.rom.sha256",
-      "sha256": "afb9575d6b97210baa5de31d2890338520c52bbcbe492d034f2f064f878b2c19",
+      "latest": "0.1.1",
+      "tag": "v0.1.1",
+      "asset": "mira-ide-studio-v0.1.1.rom",
+      "download_url": "https://github.com/meandgrok/mira-ide-studio/releases/download/v0.1.1/mira-ide-studio-v0.1.1.rom",
+      "sha256_url": "https://github.com/meandgrok/mira-ide-studio/releases/download/v0.1.1/mira-ide-studio-v0.1.1.rom.sha256",
+      "sha256": "fb31249ebf9d442634e311447ef665deeac09f99a987b56c28e04755eba052be",
       "header": "https://raw.githubusercontent.com/meandgrok/mira-ide-studio/main/header.png",
-      "changelog": "The first release of miraIDE for Rosewood OS.",
+      "changelog": "The editor fills the whole right side of the window now.",
       "data_paths": [
         "store/",
         "data/",
         "cache/"
       ],
-      "release_url": "https://github.com/meandgrok/mira-ide-studio/releases/tag/v0.1.0",
+      "release_url": "https://github.com/meandgrok/mira-ide-studio/releases/tag/v0.1.1",
       "pitch": "Write your pages and see them come to life.",
       "about": "miraIDE is a little studio on your own computer for making pages and small websites. Write in Markdown or Sky, adjust your shared styles, and watch the live preview change as you work. Deleted files go to a trash folder, and miraIDE won't save over a file that changed on disk after you opened it.",
       "highlights": [
@@ -699,11 +699,10 @@
         "Shared styles with a color picker",
         "Deleted files stay in the trash"
       ],
-      "whats_new_summary": "The first release of miraIDE for Rosewood OS.",
+      "whats_new_summary": "The editor fills the whole right side of the window now.",
       "whats_new": [
-        "Write Markdown and Sky pages and see them in a live preview as you type.",
-        "Edit shared styles and pick colors for your page palettes.",
-        "Ask Grok to help read, edit and preview your pages and styles."
+        "The editor now fills the whole right side of the window, without the empty frame around it.",
+        "The buttons above the editor line up properly and stay in view in smaller windows."
       ]
     },
     {
