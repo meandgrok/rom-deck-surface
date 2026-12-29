@@ -633,6 +633,42 @@
         "High-contrast borderless Rosewood SVG toolbar icons and centered keyboard-shortcuts modal.",
         "Clean one-click new-tab fallback when opened outside the desktop shell."
       ]
+    },
+    {
+      "id": "bb.rqp",
+      "title": "bugBAY",
+      "category": "Planning & Vaults",
+      "repo": "meandgrok/repreq-tool",
+      "visibility": "public",
+      "producer": "Big Box",
+      "description": "One bay per product, where tickets move through lanes.",
+      "latest": "0.1.0",
+      "tag": "v0.1.0",
+      "asset": "repreq-tool-v0.1.0.rom",
+      "download_url": "https://github.com/meandgrok/repreq-tool/releases/download/v0.1.0/repreq-tool-v0.1.0.rom",
+      "sha256_url": "https://github.com/meandgrok/repreq-tool/releases/download/v0.1.0/repreq-tool-v0.1.0.rom.sha256",
+      "sha256": "8b23844c29bbe84cbe403a59bdec98ef512c52a5e7aa48744669ab55334fcfff",
+      "header": "https://raw.githubusercontent.com/meandgrok/repreq-tool/main/header.png",
+      "changelog": "The first release of bugBAY for Rosewood OS.",
+      "data_paths": [
+        "store/",
+        "data/",
+        "cache/"
+      ],
+      "release_url": "https://github.com/meandgrok/repreq-tool/releases/tag/v0.1.0",
+      "pitch": "A tidy bay for every bug and request.",
+      "about": "bugBAY keeps bugs and requests on your own computer, with one bay for each product. File a ticket, add a reply, and follow it as it moves through the lanes. You can also ask Grok to help and watch the changes appear.",
+      "highlights": [
+        "One bay for each product",
+        "Replies and live ticket updates",
+        "Drive it with Grok"
+      ],
+      "whats_new_summary": "The first release of bugBAY for Rosewood OS.",
+      "whats_new": [
+        "Keep bugs and requests in a separate bay for each product, and move tickets through lanes.",
+        "Reply to tickets from the desk, or ask Grok to file, reply to and move tickets for you.",
+        "If a save fails because bugBAY isn't running, it tells you and keeps what you wrote so you can try again."
+      ]
     }
   ]
 }
