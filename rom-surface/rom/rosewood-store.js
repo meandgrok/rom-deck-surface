@@ -739,7 +739,7 @@
 
   function restartDesk() {
     if (window.SRF_DOWN && typeof window.SRF_DOWN.hush === "function") window.SRF_DOWN.hush(5000);
-    location.reload();
+    if (window.RosewoodReloadDesk) window.RosewoodReloadDesk(); else location.reload();
   }
 
   function updateAll() {

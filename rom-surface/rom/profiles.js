@@ -64,7 +64,7 @@
           whisper(j.error || "couldn't switch");
           return;
         }
-        location.reload(); // a mindset is a new desk: reload so layouts never merge
+        if (window.RosewoodReloadDesk) window.RosewoodReloadDesk(); else location.reload(); // a mindset is a new desk: reload so layouts never merge
       });
   }
 

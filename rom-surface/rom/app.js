@@ -3032,7 +3032,7 @@
     if (act === "store") { toggleStore(); return; }
     if (act === "about") { if (window.SRF_PROFILES && window.SRF_PROFILES.openAbout) window.SRF_PROFILES.openAbout(); return; }
     if (act === "deskstyle") { if (window.SRF_PROFILES && window.SRF_PROFILES.openStyling) window.SRF_PROFILES.openStyling(); return; }
-    if (act === "reload") { location.reload(); return; }
+    if (act === "reload") { reloadDesk(); return; }
   });
   // Load cart / Dev folder live in the ROM Store & Updates modal (same handlers as before).
   var storeInstall = $("#storeInstall");
@@ -3320,7 +3320,7 @@
   // desk zoom slider (log scale) + % reset
   // Surface System Update (lives inside the unified ROM Store & Updates dialog; no browser confirm())
   function waitForDesk(tries) {
-    fetch("/api/health", { cache: "no-store" }).then(function (r) { if (!r.ok) throw 0; location.reload(); })
+    fetch("/api/health", { cache: "no-store" }).then(function (r) { if (!r.ok) throw 0; reloadDesk(); })
       .catch(function () { if (tries > 0) setTimeout(function () { waitForDesk(tries - 1); }, 1000); else say("Surface did not come back. Reload this page."); });
   }
   var sysCheckBtn = $("#storeSysCheck"), sysApplyBtn = $("#storeSysApply"), sysNoteEl = $("#storeSysNote");
@@ -3369,7 +3369,7 @@
   });
   // the chip's system menu (profiles.js) reuses these: same reload and Skins dialog
   window.SRF_SYS = {
-    reload: function () { location.reload(); },
+    reload: function () { reloadDesk(); },
     skins: function () { paintSkins(); $("#skins").showModal(); }
   };
   var zs = $("#dockZoom"), zp = $("#dockPct");
@@ -3820,6 +3820,45 @@
     return request;
   }
 
+  // Whole-desktop reload guard: ask first when any open window has unsaved work.
+  var reloadAllowed = false;
+  function dirtyWindowNames() {
+    var list = Object.keys(wins).map(function (k) { return wins[k]; }).filter(function (w) { return w && w.spec && w.frame; });
+    return Promise.all(list.map(function (w) {
+      var q;
+      try { q = queryDriveWindow(w); } catch (e) { q = Promise.resolve(null); }
+      return Promise.resolve(q).catch(function () { return null; }).then(function (reply) {
+        return closeIsDirty(w, reply) ? winName(w) : "";
+      });
+    })).then(function (names) { return names.filter(Boolean); });
+  }
+  function reloadDesk() {
+    return dirtyWindowNames().then(function (names) {
+      if (!names.length) { reloadAllowed = true; location.reload(); return true; }
+      return window.RosewoodModal.confirm({
+        title: "Reload Rosewood with unsaved work?",
+        message: (names.length === 1 ? names[0] + " has" : names.join(", ") + " have") + " unsaved edits. Reloading the desktop will discard them.",
+        cancel: "Stay",
+        ok: "Reload anyway",
+        danger: true
+      }).then(function (go) {
+        if (go) { reloadAllowed = true; location.reload(); }
+        return !!go;
+      });
+    });
+  }
+  window.RosewoodReloadDesk = reloadDesk;
+  window.addEventListener("beforeunload", function (e) {
+    if (reloadAllowed) return;
+    var dirty = Object.keys(wins).some(function (k) {
+      var w = wins[k];
+      return w && w.spec && (isWindowDirty(w).dirty || driveMarkers(w).dirty);
+    });
+    if (!dirty) return;
+    e.preventDefault();
+    e.returnValue = "";
+  });
+
   function collectDriveState() {
     var outWins = {};
     var fw = frontWin();
@@ -4132,10 +4171,28 @@
     }
   };
 
+  // Small "Driving · <actor>" sign while something drives the desktop; fades out after a pause.
+  var drivingEl = null, drivingTimer = 0;
+  function showDrivingSign(actor) {
+    if (!drivingEl) {
+      drivingEl = document.createElement("div");
+      drivingEl.className = "srf-driving";
+      drivingEl.setAttribute("role", "status");
+      drivingEl.setAttribute("aria-live", "polite");
+      document.body.appendChild(drivingEl);
+    }
+    var who = cleanDriveText(actor) || "Grok";
+    drivingEl.textContent = "Driving · " + who;
+    drivingEl.classList.add("is-on");
+    clearTimeout(drivingTimer);
+    drivingTimer = setTimeout(function () { if (drivingEl) drivingEl.classList.remove("is-on"); }, 2600);
+  }
+
   function applyOp(op) {
     if (!op) return;
-    if (op.t === "drive") { applyDriveOp(op); return; }
+    if (op.t === "drive") { showDrivingSign(op.actor); applyDriveOp(op); return; }
     if (op.t === "drive-log") {
+      showDrivingSign(op.actor);
       if (window.RosewoodLog) {
         window.RosewoodLog.add(String(op.message || ""), {
           source: "Drive · " + String(op.actor || "Grok"),
@@ -5806,7 +5863,7 @@
         if (osNoteEl) osNoteEl.textContent = "The update was not applied.";
       });
   });
-  if (osReloadBtn) osReloadBtn.addEventListener("click", function () { location.reload(); });
+  if (osReloadBtn) osReloadBtn.addEventListener("click", function () { reloadDesk(); });
   if (dockStoreBtn) dockStoreBtn.addEventListener("click", toggleStore);
   function toggleStore() {
     var dlg = $("#romStore");

@@ -273,6 +273,29 @@ _HOP = {
     "te", "trailers", "transfer-encoding", "upgrade", "content-length",
 }
 PROXIES: dict[int, int] = {}  # rom port -> desk proxy port
+_PROXY_LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
+
+
+def proxy_host_allowed(headers: Any) -> bool:
+    """True when the request's Host header names 127.0.0.1, localhost or ::1 (any port)."""
+    vals = list(headers.get_all("Host") or []) if hasattr(headers, "get_all") else [headers.get("Host")]
+    if len(vals) != 1 or not vals[0]:
+        return False
+    v = str(vals[0]).strip().lower()
+    if v.startswith("["):
+        end = v.find("]")
+        if end < 0:
+            return False
+        name, rest = v[1:end], v[end + 1:]
+        if rest and not (rest.startswith(":") and rest[1:].isdigit()):
+            return False
+    elif v.count(":") == 1:
+        name, port = v.split(":", 1)
+        if not port.isdigit():
+            return False
+    else:
+        name = v
+    return name in _PROXY_LOOPBACK_HOSTS
 
 
 def proxy_for(target: int, rid: str) -> int:
@@ -290,6 +313,12 @@ def proxy_for(target: int, rid: str) -> int:
                 pass
 
             def _go(self) -> None:
+                # DNS-rebinding guard: the proxy only answers to this PC's loopback names.
+                # It binds 127.0.0.1 only; LAN guests (phones, tablets) reach ROMs through
+                # /rom/<id>/ on the desk port, never through this proxy, so they are unaffected.
+                if not proxy_host_allowed(self.headers):
+                    self.send_error(403, "forbidden host")
+                    return
                 me = f"{HOST}:{self.server.server_address[1]}"
                 try:
                     n = int(self.headers.get("Content-Length") or 0)

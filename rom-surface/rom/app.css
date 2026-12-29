@@ -2573,3 +2573,16 @@ html.srf-veiling.srf-veil-out::after { animation: srf-veil-out .3s ease-in both;
   background: #E45735;
   color: #FFFDF9;
 }
+
+/* Driving sign: shown while a Drive it with Grok command moves the desktop, then fades */
+.srf-driving {
+  position: fixed; top: 12px; left: 50%; transform: translate(-50%, -6px);
+  z-index: 9000; pointer-events: none;
+  padding: 5px 12px; border-radius: 999px;
+  font: 500 12px/1.3 "DM Sans", "Inter", system-ui, sans-serif; letter-spacing: 0.02em;
+  color: var(--dex-role-toast-ink, var(--ink, #F3F0E8));
+  background: var(--dex-role-toast-bg, rgba(19, 22, 30, 0.92));
+  box-shadow: inset 0 0 0 1px var(--accent-edge, rgba(223, 180, 96, 0.36)), 0 6px 18px rgba(0, 0, 0, 0.28);
+  opacity: 0; transition: opacity 600ms ease, transform 600ms ease;
+}
+.srf-driving.is-on { opacity: 1; transform: translate(-50%, 0); transition-duration: 160ms; }
