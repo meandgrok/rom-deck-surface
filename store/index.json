@@ -434,19 +434,19 @@
       "visibility": "public",
       "producer": "ELLE",
       "description": "Tiny SimCity on Mars: one top-down landing zone with roads, power, habitats, 6-slot greenhouses, TerraFab and Earth orders.",
-      "latest": "0.1.1",
-      "tag": "v0.1.1",
-      "asset": "first-colony-v2-v0.1.1.rom",
-      "download_url": "https://github.com/meandgrok/first-colony-v2/releases/download/v0.1.1/first-colony-v2-v0.1.1.rom",
-      "sha256_url": "https://github.com/meandgrok/first-colony-v2/releases/download/v0.1.1/first-colony-v2-v0.1.1.rom.sha256",
-      "sha256": "a6a41f858924e05581f4e0d1e4f5054168a353d174c8c7a8c5d74415372f2984",
+      "latest": "0.1.2",
+      "tag": "v0.1.2",
+      "asset": "first-colony-v2-v0.1.2.rom",
+      "download_url": "https://github.com/meandgrok/first-colony-v2/releases/download/v0.1.2/first-colony-v2-v0.1.2.rom",
+      "sha256_url": "https://github.com/meandgrok/first-colony-v2/releases/download/v0.1.2/first-colony-v2-v0.1.2.rom.sha256",
+      "sha256": "2b3814a0793e1e3bf47d166c7dad962a672f1f600be46c3f3ae266e628e0bf2c",
       "header": "https://raw.githubusercontent.com/meandgrok/first-colony-v2/main/header.png",
-      "changelog": "firstCOLONY v0.1.1 gives the colony a polished Rosewood look around the game, while the colony itself plays exactly as before.",
+      "changelog": "firstCOLONY v0.1.2 brings upright buildings, new Mars terrain, and smoother ways to move around your colony.",
       "data_paths": [
         "store/",
         "data/"
       ],
-      "release_url": "https://github.com/meandgrok/first-colony-v2/releases/tag/v0.1.1",
+      "release_url": "https://github.com/meandgrok/first-colony-v2/releases/tag/v0.1.2",
       "pitch": "Build a tiny colony on Mars, one greenhouse at a time.",
       "about": "firstCOLONY is a tiny city builder on Mars: one top-down landing zone with roads, power, habitats, greenhouses and orders from Earth.",
       "highlights": [
@@ -454,13 +454,13 @@
         "Greenhouses and Earth orders",
         "A small TerraFab mini-game"
       ],
-      "whats_new_summary": "A polished Rosewood title bar when firstCOLONY is opened on its own.",
+      "whats_new_summary": "Upright buildings, new Mars terrain, and smoother movement around your colony.",
       "whats_new": [
-        "When you open firstCOLONY on its own, it now has a calm Rosewood title bar with its cartridge icon and the name firstCOLONY.",
-        "Inside a Rosewood window, that extra bar stays hidden, so you see just one title bar.",
-        "Hover tips on the new title bar match the Rosewood style.",
-        "The game screens, controls, and play are unchanged.",
-        "Your colony saves are kept when updating."
+        "Every building now stands upright, and your older saved colonies load cleanly.",
+        "In older saves, a building that was boxed in moves to nearby open ground and keeps everything inside it.",
+        "The ground is now a rust-colored Mars landscape with rocks, small craters, and wind ripples that continue past the edge of your colony.",
+        "Moving around the map is smoother, you can't drag the map too far away, and FIT centers your whole colony on the screen.",
+        "After placing a conduit, your first click on a building now selects it."
       ]
     },
     {
