@@ -860,6 +860,8 @@ def sync_folder_registry() -> dict[str, Any]:
         _log(f"folders: {problem}")
     if isinstance(res, dict) and res.get("migrated_from"):
         _log(f"folders: migrated folder list from {res.get('migrated_from')}")
+    if isinstance(res, dict) and res.get("legacy_restored"):
+        _log("folders: restored removal records and metadata dropped by an older app")
     if isinstance(res, dict) and res.get("recovered_tmp"):
         _log("folders: recovered an interrupted registry write")
     return res
@@ -2774,6 +2776,10 @@ class Handler(SimpleHTTPRequestHandler):
         if self._style("GET", path, {}):
             return
         if path == "/api/folders":
+            try:
+                _folder_registry.protect_registry(folder_registry_path())
+            except OSError as exc:
+                _log(f"folders: registry protection failed: {exc}")
             rows, removed, _, _ = _folder_registry.read_registry(folder_registry_path())
             self._json(200, {"ok": True, "path": str(folder_registry_path()), "connectors": rows, "removed": removed})
             return
@@ -3567,6 +3573,7 @@ def main() -> int:
     _sync_help_quietly()  # ARS-238: shared Help binder matches the ROMs on this desk
     os.environ["ROSEWOOD_FOLDERS_FILE"] = str(folder_registry_path())
     sync_folder_registry()
+    _folder_registry.watch_registry(folder_registry_path(), log=_log)
     # surface-fix: on Windows SO_REUSEADDR lets a second desk bind the same port silently
     ThreadingHTTPServer.allow_reuse_address = sys.platform != "win32"
     httpd = ThreadingHTTPServer((BIND, port), Handler)
