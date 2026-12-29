@@ -705,6 +705,42 @@
         "Edit shared styles and pick colors for your page palettes.",
         "Ask Grok to help read, edit and preview your pages and styles."
       ]
+    },
+    {
+      "id": "cc.clr",
+      "title": "clrCAT",
+      "category": "Catalogs, Media & Skins",
+      "repo": "meandgrok/clr-cat-tool",
+      "visibility": "public",
+      "producer": "CC",
+      "description": "A pocket color box. Pick, copy and file colors, and sample one off the desktop.",
+      "latest": "0.1.0",
+      "tag": "v0.1.0",
+      "asset": "clr-cat-tool-v0.1.0.rom",
+      "download_url": "https://github.com/meandgrok/clr-cat-tool/releases/download/v0.1.0/clr-cat-tool-v0.1.0.rom",
+      "sha256_url": "https://github.com/meandgrok/clr-cat-tool/releases/download/v0.1.0/clr-cat-tool-v0.1.0.rom.sha256",
+      "sha256": "5364ffacc151341484d03acff1bd133ece5d77cbd577380917e062e1558aaeef",
+      "header": "https://raw.githubusercontent.com/meandgrok/clr-cat-tool/main/header.png",
+      "changelog": "The first release of clrCAT for Rosewood OS.",
+      "data_paths": [
+        "store/",
+        "data/",
+        "cache/"
+      ],
+      "release_url": "https://github.com/meandgrok/clr-cat-tool/releases/tag/v0.1.0",
+      "pitch": "A pocket box for the colors you love.",
+      "about": "clrCAT helps you find a color, copy it, and keep it for later. Choose one in the color square or pick one from your desktop, then give it a name and tags. Ready-made palettes, from soft pastels to earthy tones, are there whenever you need a starting point.",
+      "highlights": [
+        "Pick colors from your desktop",
+        "Save favorite colors with names and tags",
+        "Built-in palettes in many moods"
+      ],
+      "whats_new_summary": "The first release of clrCAT for Rosewood OS.",
+      "whats_new": [
+        "Pick colors in the color square or from your desktop, using Pick from desktop in the right-click menu.",
+        "Copy Hex and RGBA values, and file your favorite colors with names and tags.",
+        "Follows Rosewood's light and dark skins as you switch between them."
+      ]
     }
   ]
 }
