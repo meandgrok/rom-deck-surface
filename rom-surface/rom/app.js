@@ -1109,6 +1109,10 @@
     };
     if (mem && mem.w) { w.x = mem.x; w.y = mem.y; w.w = mem.w; w.h = mem.h; }
     else {
+      // A new window never opens larger than the visible desk (less the docked sideCAB).
+      var vd = visibleDesk(), vpad = 12 / view.z;
+      w.w = Math.max(280, Math.min(w.w, (vd.x1 - vd.x0) - vpad * 2));
+      w.h = Math.max(200, Math.min(w.h, (vd.y1 - vd.y0) - vpad * 2));
       // a new window opens centred on the visible desk (current pan + zoom, less the CAB dock); if it would sit on
       // another window it is nudged (placeNew). Saved windows keep their saved place.
       placeNew(w);
@@ -1298,7 +1302,7 @@
     delete winCallerDirty[id];
     delete winDoc[id];
     if (winItem) delete winItem[id];
-    if (id === CAB_POP) { cab.pop = false; paintCab(); cabReplay(); }
+    if (id === CAB_POP) { cab.pop = false; paintCab(); cabReplay(); if (cab.open) respreadTiled(); }
     drawDock();
     // the desk server stops the rom's server if it started it, once no window of that rom
     // (main or pop-out, same origin) is left on the desk
@@ -3064,7 +3068,64 @@
     }, function () { cabLoading = null; });
     return cabLoading;
   }
-  function cabSet(k, v) { cab[k] = v; paintCab(); remember(); }
+  function cabSet(k, v) {
+    var wasDocked = cabDockedNow();
+    cab[k] = v; paintCab(); remember();
+    if (cabDockedNow() !== wasDocked) respreadTiled();
+  }
+  // Tiled layout (Drive "tile"): remembered so the columns re-spread when the docked sideCAB
+  // opens or closes and changes the desk width. Forgotten once a tiled window is moved,
+  // resized, closed or no longer where the tile put it.
+  var tiledLayout = null;
+  function cabDockedNow() { return !!(cab.open && !cab.pop); }
+  function tileColumns(ready) {
+    var box = workBox();
+    var pad = 12, gap = 12;
+    var availW = Math.max(320, box.w - pad * 2);
+    var availH = Math.max(240, box.h - pad * 2);
+    var n = ready.length;
+    if (!n) return;
+    var colW = Math.floor((availW - gap * (n - 1)) / n);
+    ready.forEach(function (w, idx) {
+      if (w.max) { w.max = null; w.el.classList.remove("is-max"); }
+      if (w.el.hidden) w.el.hidden = false;
+      w.wz = 1;
+      w.x = Math.round(box.x + pad + idx * (colW + gap));
+      w.y = Math.round(box.y + pad);
+      w.w = colW;
+      w.h = Math.round(availH);
+      place(w);
+      front(w);
+      tellState(w);
+    });
+    remember();
+  }
+  function tiledStillInPlace() {
+    if (!tiledLayout) return false;
+    var ids = tiledLayout.ids.filter(function (id) { return wins[id]; });
+    if (!ids.length || ids.length !== tiledLayout.ids.length) return false;
+    return ids.every(function (id) {
+      var w = wins[id], p = tiledLayout.at[id];
+      return p && !w.max && Math.abs(w.x - p.x) < 2 && Math.abs(w.y - p.y) < 2 && Math.abs(w.w - p.w) < 2 && Math.abs(w.h - p.h) < 2;
+    });
+  }
+  function noteTiled(ready) {
+    var at = {};
+    ready.forEach(function (w) { at[w.spec.id] = { x: w.x, y: w.y, w: w.w, h: w.h }; });
+    tiledLayout = ready.length ? { ids: ready.map(function (w) { return w.spec.id; }), at: at } : null;
+  }
+  function respreadTiled() {
+    if (!tiledStillInPlace()) { tiledLayout = null; return; }
+    requestAnimationFrame(function () {
+      if (!tiledStillInPlace()) { tiledLayout = null; return; }
+      var ready = tiledLayout.ids.map(function (id) { return wins[id]; }).filter(function (w) { return w && !w.el.hidden; });
+      if (!ready.length) return;
+      view = { x: 0, y: 0, z: 1 };
+      paint();
+      tileColumns(ready);
+      noteTiled(ready);
+    });
+  }
   // CAB_MISSING 20261219: CAB is not installed beside this desk; say so plainly instead of a 502 page.
   // ARS-235: sideCAB is not installed on this desk: the same clean, themed note as the fileFIND install note
   // (cartridge icon, one line, Open in Store -> Core OS). Drawn by the desk itself, so no iframe page loads.
@@ -3113,6 +3174,7 @@
     loadCab().then(function () {
       if (!cab.url || wins[CAB_POP]) return;
       cab.pop = true; paintCab(); remember();
+      respreadTiled(); // the dock is hidden while sideCAB is popped out
       spawnWindow({ id: CAB_POP, child: true, parent: "cc.cab", url: cab.url, health: "",
         title: "CAB", chip: "cc.cab", width: 420, height: 680 });
       // CAB_HEADER 20261213: the new window opens on the file you were just on, not on an empty prompt
@@ -3996,10 +4058,6 @@
         var ready = opened.filter(Boolean);
         // Wait one animation frame so docked sideCAB has its painted width in workBox()
         requestAnimationFrame(function () {
-          var box = workBox();
-          var pad = 12, gap = 12;
-          var availW = Math.max(320, box.w - pad * 2);
-          var availH = Math.max(240, box.h - pad * 2);
           view = { x: 0, y: 0, z: 1 };
           paint();
           var n = ready.length;
@@ -4011,22 +4069,8 @@
               if (bg && ready.indexOf(bg) < 0 && !bg.el.hidden) minimize(bg);
             });
           }
-          if (n > 0) {
-            var colW = Math.floor((availW - gap * (n - 1)) / n);
-            ready.forEach(function (w, idx) {
-              if (w.max) { w.max = null; w.el.classList.remove("is-max"); }
-              if (w.el.hidden) w.el.hidden = false;
-              w.wz = 1;
-              w.x = Math.round(box.x + pad + idx * (colW + gap));
-              w.y = Math.round(box.y + pad);
-              w.w = colW;
-              w.h = Math.round(availH);
-              place(w);
-              front(w);
-              tellState(w);
-            });
-            remember();
-          }
+          if (n > 0) tileColumns(ready);
+          noteTiled(n > 0 ? ready : []);
           driveAck(cmdId, { ok: true });
         });
       });

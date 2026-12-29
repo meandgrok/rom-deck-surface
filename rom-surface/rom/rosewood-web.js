@@ -219,6 +219,8 @@
     if (!mem.w) {
       var c = D.viewCenter();
       var vc = { x: (c.x - D.view.x) / D.view.z, y: (c.y - D.view.y) / D.view.z };
+      var fitW = Math.max(280, window.innerWidth - 24), fitH = Math.max(200, window.innerHeight - 80);
+      w.w = Math.min(w.w, fitW); w.h = Math.min(w.h, fitH);
       w.x = vc.x - w.w / 2 + (isGrok ? 160 : -120);
       w.y = vc.y - w.h / 2;
       D.placeNew(w);
