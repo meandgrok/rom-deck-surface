@@ -669,6 +669,42 @@
         "Reply to tickets from the desk, or ask Grok to file, reply to and move tickets for you.",
         "If a save fails because bugBAY isn't running, it tells you and keeps what you wrote so you can try again."
       ]
+    },
+    {
+      "id": "mira.ide",
+      "title": "miraIDE",
+      "category": "Studios",
+      "repo": "meandgrok/mira-ide-studio",
+      "visibility": "public",
+      "producer": "MIRA",
+      "description": "A local studio for writing pages, Markdown, Sky templates, and shared CSS styles.",
+      "latest": "0.1.0",
+      "tag": "v0.1.0",
+      "asset": "mira-ide-studio-v0.1.0.rom",
+      "download_url": "https://github.com/meandgrok/mira-ide-studio/releases/download/v0.1.0/mira-ide-studio-v0.1.0.rom",
+      "sha256_url": "https://github.com/meandgrok/mira-ide-studio/releases/download/v0.1.0/mira-ide-studio-v0.1.0.rom.sha256",
+      "sha256": "afb9575d6b97210baa5de31d2890338520c52bbcbe492d034f2f064f878b2c19",
+      "header": "https://raw.githubusercontent.com/meandgrok/mira-ide-studio/main/header.png",
+      "changelog": "The first release of miraIDE for Rosewood OS.",
+      "data_paths": [
+        "store/",
+        "data/",
+        "cache/"
+      ],
+      "release_url": "https://github.com/meandgrok/mira-ide-studio/releases/tag/v0.1.0",
+      "pitch": "Write your pages and see them come to life.",
+      "about": "miraIDE is a little studio on your own computer for making pages and small websites. Write in Markdown or Sky, adjust your shared styles, and watch the live preview change as you work. Deleted files go to a trash folder, and miraIDE won't save over a file that changed on disk after you opened it.",
+      "highlights": [
+        "Live preview while you write",
+        "Shared styles with a color picker",
+        "Deleted files stay in the trash"
+      ],
+      "whats_new_summary": "The first release of miraIDE for Rosewood OS.",
+      "whats_new": [
+        "Write Markdown and Sky pages and see them in a live preview as you type.",
+        "Edit shared styles and pick colors for your page palettes.",
+        "Ask Grok to help read, edit and preview your pages and styles."
+      ]
     }
   ]
 }
