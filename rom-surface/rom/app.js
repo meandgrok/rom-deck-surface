@@ -8,6 +8,10 @@
   var view = { x: 60, y: 40, z: 1 };
   var wins = {};            // id -> {el, x, y, w, h, z, spec}
   var cabActive = {};       // CAB_FOLLOW 20261120: window id -> last path announced to CAB
+  var winDirty = {};        // DRIVE_SURFACE: window id -> { dirty: bool, reason: string }
+  var winCallerDirty = {};  // DRIVE_SURFACE: separate locks set through POST /api/drive/dirty
+  var winDoc = {};          // DRIVE_SURFACE: live document title and file reported by the ROM
+  var winItem = {};         // DRIVE_SURFACE: window id -> last opened item/path
   var activeMindset = "";   // DBX_MINDSET 20261120: current Surface profile id, posted to seated roms
   var memory = { view: null, windows: {} };
   var topZ = 10;
@@ -460,6 +464,7 @@
   // ---------- memory (data/layout.json) ----------
   var saveT = 0, locksReady = false;
   function remember() {
+    if (typeof syncDriveState === "function") syncDriveState();
     if (taken) return;
     clearTimeout(saveT);
     saveT = setTimeout(function () {
@@ -1286,6 +1291,10 @@
     logAct("Closed " + winName(w), winName(w));
     w.el.remove(); delete wins[id]; delete sel[id]; untray(id);
     if (cabActive) delete cabActive[id];
+    if (winDirty) delete winDirty[id];
+    delete winCallerDirty[id];
+    delete winDoc[id];
+    if (winItem) delete winItem[id];
     if (id === CAB_POP) { cab.pop = false; paintCab(); cabReplay(); }
     drawDock();
     // the desk server stops the rom's server if it started it, once no window of that rom
@@ -1539,7 +1548,8 @@
     if (!d || typeof d !== "object") return;
     var isRwToast = d.type === "rosewood:toast";
     var isRwLog = d.type === "rosewood:log";
-    if (d.desk !== "cc.srf" && !isRwToast && !isRwLog) return;
+    var isRwDirty = d.type === "rosewood:dirty";
+    if (d.desk !== "cc.srf" && !isRwToast && !isRwLog && !isRwDirty) return;
     var w = null;
     Object.keys(wins).forEach(function (k) { if (wins[k].frame && wins[k].frame.contentWindow === e.source) w = wins[k]; });
     if (!w || e.origin !== originOf(w.frame.src)) return; // only our own seated frames
@@ -1558,6 +1568,15 @@
         var lKind = String(d.kind || "info");
         var lSrc = String(d.source || winName(w) || d.rom || "ROM");
         window.RosewoodLog.add(lMsg, { kind: lKind, source: lSrc });
+      }
+      return;
+    }
+    if (isRwDirty || d.t === "dirty") {
+      if (w && w.spec && w.spec.id) {
+        recordDriveDocument(w, d);
+        if (d.dirty) winDirty[w.spec.id] = { dirty: true, reason: "unsaved edits" };
+        else delete winDirty[w.spec.id];
+        if (typeof syncDriveState === "function") syncDriveState();
       }
       return;
     }
@@ -1595,7 +1614,14 @@
       });
     }
     else if (d.t === "popout") popoutWin(w, d);
-    else if (d.t === "active") cabRelay(d.path, w);
+    else if (d.t === "active") {
+      var activeId = w.spec && w.spec.id;
+      if (activeId) {
+        delete winItem[activeId];
+        if (winDoc[activeId] && winDoc[activeId].item !== String(d.path || "")) delete winDoc[activeId];
+      }
+      cabRelay(d.path, w);
+    }
     else if ((d.t === "drag-start" || d.t === "drag") && taken === w) { /* pinned while taking over */ }
     else if (d.t === "drag-start") {
       front(w);
@@ -3128,6 +3154,7 @@
     return !!(w && w.spec && (w.spec.id === CAB_POP || w.spec.chip === "cc.cab" || w.spec.parent === "cc.cab"));
   }
   function cabSend(path) {
+    if (typeof syncDriveState === "function") syncDriveState();
     path = String(path || "");
     // SIDECAB_SELECT 20261228: an empty path is a ROM saying "nothing selected"; pass it on so sideCAB clears.
     var msg = { desk: "cc.srf", t: "active", path: path };
@@ -3529,8 +3556,459 @@
     if (d === JSON.stringify(pins)) { sentDock = d; return; }
     pins = (dock || []).slice(); memory.dock = pins.slice(); sentDock = d; drawDock();
   }
+  // ---------- Drive it with Grok (cc.srf host surface) ----------
+  function cleanDriveText(v) {
+    return String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, 200);
+  }
+
+  function recordDriveDocument(w, d) {
+    if (!w || !w.spec || !d) return;
+    if (typeof d.title === "string" || typeof d.item === "string") {
+      winDoc[w.spec.id] = {
+        title: cleanDriveText(d.title),
+        item: String(d.item || "").slice(0, 1000)
+      };
+    }
+  }
+
+  function driveMarkers(w) {
+    var out = { dirty: false, clean: false, title: "" };
+    try {
+      var fw = w && w.frame && w.frame.contentWindow;
+      var fd = fw && fw.document;
+      if (!fw || !fd) return out;
+      var nodes = [fd.documentElement, fd.body];
+      var flag = fw.__rosewoodDirty;
+      if (typeof flag === "function") flag = flag.call(fw);
+      if (flag) out.dirty = true;
+      else if (flag === false) out.clean = true;
+      nodes.forEach(function (n) {
+        if (!n || !n.dataset) return;
+        if (n.dataset.documentTitle && !out.title) out.title = cleanDriveText(n.dataset.documentTitle);
+        if (n.dataset.dirty === "true") out.dirty = true;
+        if (n.dataset.dirty === "false") out.clean = true;
+      });
+      if (fd.querySelector && fd.querySelector('[data-dirty="true"]')) out.dirty = true;
+      if (!out.title && fd.title) {
+        var t = cleanDriveText(fd.title);
+        var app = cleanDriveText(winName(w));
+        if (app && t.toLowerCase().indexOf(app.toLowerCase() + " · ") === 0) out.title = t.slice(app.length + 3);
+      }
+    } catch (e) { /* cross-origin ROM: use postMessage */ }
+    return out;
+  }
+
+  function driveDocument(w) {
+    var id = w.spec.id;
+    var markers = driveMarkers(w);
+    var doc = winDoc[id];
+    var item = winItem[id] || cabActive[id] || "";
+    var title = "";
+    if (doc) {
+      title = doc.title || "";
+      item = doc.item || "";
+    }
+    if (!title) title = markers.title;
+    return { title: title, item: item };
+  }
+
+  function driveDocumentLabel(doc) {
+    if (doc.title) return doc.title;
+    if (doc.item) {
+      var parts = String(doc.item).split("\\").join("/").split("/");
+      return cleanDriveText(parts[parts.length - 1] || doc.item);
+    }
+    return "";
+  }
+
+  function driveRefusal(w, kind) {
+    var id = w.spec.id;
+    var label = driveDocumentLabel(driveDocument(w));
+    var reason = kind === "unknown" ? "can't confirm saved, pass --force" :
+      "unsaved edits" + (label ? " in " + label : "");
+    var caller = winCallerDirty[id];
+    if (caller) reason += " [marked dirty by caller" + (caller.note ? ": " + caller.note : "") + "]";
+    return reason;
+  }
+
+  function isWindowDirty(w) {
+    if (!w || !w.spec) return { dirty: false, reason: "" };
+    var id = w.spec.id;
+    var markers = driveMarkers(w);
+    if ((winDirty[id] && winDirty[id].dirty) || markers.dirty || winCallerDirty[id]) {
+      return { dirty: true, reason: driveRefusal(w, "dirty") };
+    }
+    return { dirty: false, reason: "" };
+  }
+
+  var driveQuerySeq = 0;
+  function queryDriveWindow(w) {
+    return new Promise(function (resolve) {
+      var frame = w.frame;
+      var target = frame && frame.contentWindow;
+      var origin = frame ? originOf(frame.src) : "";
+      var queryId = "dirty-" + (++driveQuerySeq) + "-" + Date.now();
+      var done = false;
+      var timer = 0;
+      function finish(reply) {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        window.removeEventListener("message", onMessage);
+        resolve(reply || null);
+      }
+      function onMessage(e) {
+        var d = e.data;
+        if (!d || typeof d !== "object" || d.desk !== "cc.srf" || d.t !== "dirty-state") return;
+        if (e.source !== target || !origin || e.origin !== origin || d.query_id !== queryId) return;
+        finish(d);
+      }
+      if (!target || !frameCanReceive(frame)) { resolve(null); return; }
+      window.addEventListener("message", onMessage);
+      timer = setTimeout(function () { finish(null); }, 800);
+      try {
+        target.postMessage({ desk: "cc.srf", t: "query-dirty", query_id: queryId }, origin || "*");
+      } catch (e) { finish(null); }
+    });
+  }
+
+  function collectDriveState() {
+    var outWins = {};
+    var fw = frontWin();
+    var fid = fw && fw.spec ? fw.spec.id : "";
+    Object.keys(wins).forEach(function (id) {
+      var w = wins[id];
+      if (!w || !w.spec) return;
+      var dinfo = isWindowDirty(w);
+      outWins[id] = {
+        id: id,
+        rom: (tileById[id] && tileById[id].sku) || id,
+        name: winName(w),
+        item: driveDocument(w).item,
+        document_title: driveDocument(w).title,
+        x: Math.round((w.x || 0) * 10) / 10,
+        y: Math.round((w.y || 0) * 10) / 10,
+        w: Math.round((w.w || 0) * 10) / 10,
+        h: Math.round((w.h || 0) * 10) / 10,
+        z: +w.z || 0,
+        wz: w.wz || 1,
+        focused: id === fid && !w.el.hidden,
+        fullscreen: taken === w,
+        maximized: !!w.max,
+        minimized: !!w.el.hidden,
+        dirty: dinfo.dirty,
+        dirty_reason: dinfo.reason
+      };
+    });
+    var selPath = (fid && cabActive[fid]) || "";
+    var r = vp ? vp.getBoundingClientRect() : { width: window.innerWidth, height: window.innerHeight };
+    return {
+      windows: outWins,
+      docked: {
+        sidecab: cabState(),
+        find: { open: !!wins[FIND_WIN] }
+      },
+      selection: { rom: fid, item: selPath, path: selPath },
+      viewport: { w: Math.round(r.width || window.innerWidth), h: Math.round(r.height || window.innerHeight) },
+      session_id: (window.RosewoodLog && typeof window.RosewoodLog.sessionId === "function") ? window.RosewoodLog.sessionId() : ""
+    };
+  }
+
+  var driveSyncTimer = 0;
+  function syncDriveState(immediate) {
+    function sendNow() {
+      driveSyncTimer = 0;
+      fetch("/api/drive/state", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(collectDriveState())
+      }).catch(function () {});
+    }
+    if (immediate) {
+      if (driveSyncTimer) { clearTimeout(driveSyncTimer); driveSyncTimer = 0; }
+      sendNow();
+      return;
+    }
+    if (driveSyncTimer) clearTimeout(driveSyncTimer);
+    driveSyncTimer = setTimeout(sendNow, 120);
+  }
+
+  function ensureWinOpen(id) {
+    if (wins[id]) {
+      if (wins[id].el.hidden) restore(wins[id]);
+      return Promise.resolve(wins[id]);
+    }
+    return Promise.resolve(openRom(id)).then(function () {
+      return new Promise(function (resolve) {
+        var tries = 0;
+        (function poll() {
+          if (wins[id]) { resolve(wins[id]); return; }
+          if (tries++ < 30) setTimeout(poll, 80);
+          else resolve(null);
+        })();
+      });
+    });
+  }
+
+  function driveAck(cmdId, extra) {
+    if (!cmdId) { syncDriveState(true); return; }
+    var body = Object.assign({ cmd_id: cmdId, ok: true, state: collectDriveState() }, extra || {});
+    fetch("/api/drive/ack", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    }).catch(function () {});
+  }
+
+  function isCabId(id) {
+    var s = String(id || "").toLowerCase();
+    return s === "cc.cab" || s === "cc-cab" || s === "sidecab";
+  }
+
+  function applyDriveOp(op) {
+    var act = String(op.action || "").toLowerCase();
+    var cmdId = op.cmd_id || "";
+    var id = String(op.id || "");
+
+    if (act === "exit-fullscreen") {
+      if (taken) exitTakeover();
+      driveAck(cmdId, { ok: true });
+      return;
+    }
+
+    if (act === "open") {
+      if (isCabId(id)) {
+        cab.pop = false;
+        cabSet("open", true);
+        driveAck(cmdId, { ok: true });
+        return;
+      }
+      if (taken && (!wins[id] || taken !== wins[id])) exitTakeover();
+      ensureWinOpen(id).then(function (w) {
+        if (w) {
+          front(w);
+          seekWin(w);
+          if (op.item) {
+            delete winDoc[id];
+            winItem[id] = String(op.item);
+            deliverOpen(id, String(op.item));
+            cabRelay(String(op.item), w);
+          }
+        }
+        driveAck(cmdId, { ok: !!w });
+      });
+      return;
+    }
+
+    if (act === "focus") {
+      if (isCabId(id)) {
+        cabSet("open", true);
+        driveAck(cmdId, { ok: true });
+        return;
+      }
+      var wf = wins[id];
+      if (!wf) { driveAck(cmdId, { ok: false, error: "window not open" }); return; }
+      if (taken && taken !== wf) exitTakeover();
+      if (wf.el.hidden) restore(wf);
+      front(wf);
+      seekWin(wf);
+      driveAck(cmdId, { ok: true });
+      return;
+    }
+
+    if (act === "fullscreen") {
+      if (isCabId(id)) {
+        cabSet("open", true);
+        driveAck(cmdId, { ok: true });
+        return;
+      }
+      ensureWinOpen(id).then(function (w) {
+        if (!w) { driveAck(cmdId, { ok: false, error: "could not open window" }); return; }
+        if (taken && taken !== w) exitTakeover();
+        if (w.el.hidden) restore(w);
+        if (taken !== w) takeover(w);
+        driveAck(cmdId, { ok: true });
+      });
+      return;
+    }
+
+    if (act === "minimize") {
+      if (isCabId(id)) {
+        cabSet("open", false);
+        driveAck(cmdId, { ok: true });
+        return;
+      }
+      var wm = wins[id];
+      if (wm) {
+        if (taken === wm) exitTakeover();
+        minimize(wm);
+      }
+      driveAck(cmdId, { ok: !!wm });
+      return;
+    }
+
+    if (act === "restore") {
+      if (isCabId(id)) {
+        cabSet("open", true);
+        driveAck(cmdId, { ok: true });
+        return;
+      }
+      var wr = wins[id];
+      if (wr) {
+        if (taken === wr) exitTakeover();
+        if (wr.max) toggleMax(wr);
+        if (wr.el.hidden) restore(wr);
+        front(wr);
+      }
+      driveAck(cmdId, { ok: !!wr });
+      return;
+    }
+
+    if (act === "close") {
+      var callerKey = id;
+      if (isCabId(id)) {
+        // Closing the sideCAB dock only hides it; its frame and edits remain.
+        var popped = wins[CAB_POP];
+        if (!(cab.pop && popped)) {
+          if (winCallerDirty[id] && !op.force) {
+            driveAck(cmdId, { ok: false, refused: true, reason: "unsaved edits [marked dirty by caller" +
+              (winCallerDirty[id].note ? ": " + winCallerDirty[id].note : "") + "]" });
+            return;
+          }
+          cabSet("open", false);
+          delete winCallerDirty[id];
+          driveAck(cmdId, { ok: true });
+          return;
+        }
+        id = CAB_POP;
+      }
+      var wc = wins[id];
+      if (!wc) { driveAck(cmdId, { ok: true }); return; }
+      var closeId = id;
+      var finishClose = function () {
+        delete winCallerDirty[callerKey];
+        if (taken === wc) exitTakeover();
+        closeWin(wc);
+        driveAck(cmdId, { ok: true });
+      };
+      if (op.force) { finishClose(); return; }
+      var frame = wc.frame;
+      var loadedSrc = frame && frame.src;
+      var loadedWindow = frame && frame.contentWindow;
+      queryDriveWindow(wc).then(function (reply) {
+        if (wins[closeId] !== wc) {
+          driveAck(cmdId, { ok: !wins[closeId], refused: !!wins[closeId],
+            unconfirmed: !!wins[closeId], reason: "can't confirm saved, pass --force" });
+          return;
+        }
+        if (reply) recordDriveDocument(wc, reply);
+        if (callerKey !== closeId && winCallerDirty[callerKey]) winCallerDirty[closeId] = winCallerDirty[callerKey];
+        var markers = driveMarkers(wc);
+        var dirty = (reply && reply.dirty === true) || markers.dirty ||
+                    (winDirty[closeId] && winDirty[closeId].dirty) || !!winCallerDirty[closeId];
+        var expired = op.deadline && Date.now() > Number(op.deadline);
+        var changed = wc.frame !== frame || (frame && (frame.src !== loadedSrc || frame.contentWindow !== loadedWindow));
+        var confirmed = !expired && !changed && (
+          (reply && reply.dirty === false) || (!reply && markers.clean)
+        );
+        if (dirty || !confirmed) {
+          var doc = driveDocument(wc);
+          driveAck(cmdId, { ok: false, refused: true, unconfirmed: !dirty,
+            reason: driveRefusal(wc, dirty ? "dirty" : "unknown"), document_title: doc.title, item: doc.item });
+          return;
+        }
+        finishClose();
+      }).catch(function () {
+        driveAck(cmdId, { ok: false, refused: true, unconfirmed: true,
+          reason: "can't confirm saved, pass --force" });
+      });
+      return;
+    }
+
+    if (act === "tile") {
+      var ids = Array.isArray(op.ids) ? op.ids.map(String) : [];
+      if (taken) exitTakeover();
+      var hasCab = ids.some(isCabId);
+      var romIds = ids.filter(function (x) { return !isCabId(x); });
+      if (hasCab) {
+        cab.pop = false;
+        cab.side = "right";
+        cabSet("open", true);
+      }
+      Promise.all(romIds.map(ensureWinOpen)).then(function (opened) {
+        var ready = opened.filter(Boolean);
+        // Wait one animation frame so docked sideCAB has its painted width in workBox()
+        requestAnimationFrame(function () {
+          var box = workBox();
+          var pad = 12, gap = 12;
+          var availW = Math.max(320, box.w - pad * 2);
+          var availH = Math.max(240, box.h - pad * 2);
+          view = { x: 0, y: 0, z: 1 };
+          paint();
+          var n = ready.length;
+          var uniqueRomIds = romIds.filter(function (x, i) { return romIds.indexOf(x) === i; });
+          if ((n > 0 || hasCab) && n === uniqueRomIds.length) {
+            // Minimize, never close, background windows so the tile margins stay clear.
+            Object.keys(wins).forEach(function (k) {
+              var bg = wins[k];
+              if (bg && ready.indexOf(bg) < 0 && !bg.el.hidden) minimize(bg);
+            });
+          }
+          if (n > 0) {
+            var colW = Math.floor((availW - gap * (n - 1)) / n);
+            ready.forEach(function (w, idx) {
+              if (w.max) { w.max = null; w.el.classList.remove("is-max"); }
+              if (w.el.hidden) w.el.hidden = false;
+              w.wz = 1;
+              w.x = Math.round(box.x + pad + idx * (colW + gap));
+              w.y = Math.round(box.y + pad);
+              w.w = colW;
+              w.h = Math.round(availH);
+              place(w);
+              front(w);
+              tellState(w);
+            });
+            remember();
+          }
+          driveAck(cmdId, { ok: true });
+        });
+      });
+      return;
+    }
+
+    driveAck(cmdId, { ok: false, error: "unknown drive action" });
+  }
+
+  window.RosewoodDrive = {
+    state: collectDriveState,
+    setDirty: function (id, dirty, reason) {
+      if (dirty) winDirty[id] = { dirty: true, reason: String(reason || "unsaved edits") };
+      else delete winDirty[id];
+      syncDriveState(true);
+    }
+  };
+
   function applyOp(op) {
     if (!op) return;
+    if (op.t === "drive") { applyDriveOp(op); return; }
+    if (op.t === "drive-log") {
+      if (window.RosewoodLog) {
+        window.RosewoodLog.add(String(op.message || ""), {
+          source: "Drive · " + String(op.actor || "Grok"),
+          kind: String(op.kind || "info"),
+          skipPersist: true
+        });
+      }
+      return;
+    }
+    if (op.t === "drive-dirty") {
+      if (op.dirty) winCallerDirty[op.id] = { note: cleanDriveText(op.caller_note) };
+      else delete winCallerDirty[op.id];
+      syncDriveState();
+      return;
+    }
     if (op.t === "win") applyRow(op.id, op.row);
     else if (op.t === "win-del") { delete memory.windows[op.id]; delete sentRows[op.id]; }
     else if (op.t === "dock") applyDock(op.dock);
@@ -3554,6 +4032,7 @@
         });
       }
       esOpened = true;
+      syncDriveState(true);
     };
     es.onmessage = function (e) {
       var d; try { d = JSON.parse(e.data); } catch (x) { return; }

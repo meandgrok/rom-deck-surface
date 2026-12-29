@@ -101,7 +101,7 @@
     if (entries.length > LOG_MAX) entries.shift();
     if (term && logOn) appendLog(e);
     paintLogToggle();
-    persistEntry(e);
+    if (!o.skipPersist) persistEntry(e);
     if (histOpen && histSelected === sessionId) renderHistDetail({ id: sessionId, started_at: sessionStartedAt, entries: entries });
     return e;
   }

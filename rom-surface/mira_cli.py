@@ -113,7 +113,8 @@ def _entries_from_manifest(man: dict[str, Any]) -> list[dict[str, Any]]:
     return []
 
 
-def discover(roms: list[tuple[str, Path]], app_data: Path | None = None) -> list[dict[str, Any]]:
+def discover(roms: list[tuple[str, Path]], app_data: Path | None = None,
+             host_root: Path | None = None) -> list[dict[str, Any]]:
     """Registered ROM CLIs from seated / dev-linked ROMs: [{name, script, root, rom, description, usage, kind}]."""
     found: dict[str, dict[str, Any]] = {}
     for title, root in roms:
@@ -151,6 +152,21 @@ def discover(roms: list[tuple[str, Path]], app_data: Path | None = None) -> list
                     "usage": "dbx decks · dbx find <text> · dbx show <card>",
                     "kind": "datbox",
                 }
+    # Built-in host driver: Rosewood OS Drive-with-Grok CLI (tools/drive.py).
+    if host_root is not None and "drive" not in found:
+        try:
+            hroot = Path(host_root).resolve()
+            dscript = _safe_script(hroot, "tools/drive.py")
+            if dscript is not None:
+                found["drive"] = {
+                    "name": "drive", "script": dscript, "root": hroot, "rom": "Rosewood OS",
+                    "description": "Drive Rosewood OS windows, ROMs, layout, and manuals",
+                    "usage": "drive status · drive roms · drive fullscreen <rom> · drive tile <a> <b>",
+                    "kind": "host",
+                    "reads": ["status", "roms", "manual", "help"],
+                }
+        except OSError:
+            pass
     return [found[k] for k in sorted(found)]
 
 
@@ -193,7 +209,8 @@ def _clean_output(data: bytes) -> tuple[str, bool]:
 
 def run(line: Any, clis: list[dict[str, Any]], app_data: Path | None = None,
         runner: Callable[..., subprocess.CompletedProcess] | None = None,
-        lock_dir: Path | None = None) -> tuple[int, dict[str, Any]]:
+        lock_dir: Path | None = None,
+        extra_env: dict[str, str] | None = None) -> tuple[int, dict[str, Any]]:
     """Run one typed Mira line against the registered ROM CLIs. Returns (http status, payload)."""
     toks, err = split_line(line)
     if toks is None:
@@ -222,6 +239,10 @@ def run(line: Any, clis: list[dict[str, Any]], app_data: Path | None = None,
     env["PYTHONUTF8"] = "1"
     env["NO_COLOR"] = "1"
     env.pop("DBX_LAN_FILE", None)
+    if extra_env:
+        for ek, ev in extra_env.items():
+            if ev is not None:
+                env[str(ek)] = str(ev)
     if cli["kind"] == "datbox" and not env.get("DBX_STORE"):
         env["DBX_STORE"] = str(datbox_store(cli["root"], app_data))
     argv = [sys.executable, str(script), *args]
@@ -259,7 +280,7 @@ LOCKED_MSG = "Write lock active — run 'unlock' to enter your Mira passphrase."
 
 DBX_READ = {"decks", "ls", "tree", "find", "show", "backlinks", "here", "loose-ends", "list", "bins", "houses",
             "search", "status", "stats", "help"}
-_GLOBAL_VALUE_FLAGS = {"--deck", "--by"}
+_GLOBAL_VALUE_FLAGS = {"--deck", "--by", "--as", "--url"}
 GENERIC_READ = {"list", "ls", "show", "find", "search", "status", "stats", "decks", "bins", "houses", "help",
                 "tree", "here", "backlinks", "get", "read", "info"}
 

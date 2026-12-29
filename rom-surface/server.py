@@ -44,6 +44,7 @@ import deskstyle  # deskstyle-p1: per-mindset design tokens (self-contained modu
 import tints  # mindset-tint 20261120: per-mindset colorway overrides (data/tints.json)
 import mira_sessions
 import mira_cli  # Mira Terminal sandboxed ROM CLI bridge (same folder)
+import drive_surface  # Rosewood OS Drive-with-Grok host surface (loopback-only)
 import colorpick_favs  # colorpick-s1: read-only CLR CAT favorites for the desk-style picker
 
 # acct-p1: shared accounts helper (.mypi/libs/accounts)
@@ -2647,6 +2648,9 @@ class Handler(SimpleHTTPRequestHandler):
     def do_GET(self) -> None:
         if self._routed() or self._host_only():
             return
+        if urlparse(self.path).path.startswith("/api/drive"):
+            self._drive_get(urlparse(self.path).path)
+            return
         if urlparse(self.path).path == "/api/mira/lock":
             self._mira_cli("/api/mira/lock", listing=True)
             return
@@ -2932,6 +2936,314 @@ class Handler(SimpleHTTPRequestHandler):
             return True
         return False
 
+    def _drive_connected_clients(self) -> int:
+        with SUBS_LOCK:
+            return sum(1 for w, _ in SUBS if w == self.who)
+
+    def _drive_roms_list(self) -> list[dict[str, Any]]:
+        try:
+            tiles = [t for t in L.merge_tiles() if t.get("id") != "rom-surface" and self._rom_ok(str(t.get("id") or ""))]
+            for t in tiles:
+                t["warm"] = bool(t.get("port")) and L.health_up(int(t["port"]))
+        except Exception:
+            tiles = []
+        try:
+            hroms = _help_roms()
+        except Exception:
+            hroms = []
+        try:
+            clis = mira_cli.discover(hroms, app_data_dir(), host_root=_DECK)
+        except Exception:
+            clis = []
+        ver = str((ABOUT or {}).get("version") or "0.1.0")
+        return drive_surface.list_roms(tiles, hroms, Path(__file__).resolve().parent, clis=clis, host_version=ver)
+
+    def _drive_allowed(self) -> bool:
+        if not lan_gate.is_local(self):
+            self._json(403, {"ok": False, "error": "Drive API is loopback-only (this computer only)"})
+            return False
+        port = int(self.server.server_address[1])
+        allowed, error = drive_surface.drive_request_allowed(self.headers, port)
+        if not allowed:
+            self.close_connection = True
+            self._json(403, {"ok": False, "error": error})
+            return False
+        return True
+
+    def _drive_get(self, path: str) -> None:
+        if not self._drive_allowed():
+            return
+        roms = self._drive_roms_list()
+        if path == "/api/drive/status":
+            st = drive_surface.build_status(
+                read_layout(self.who), roms, DESK_PORT, SKU, self._drive_connected_clients()
+            )
+            self._json(200, st)
+            return
+        if path == "/api/drive/roms":
+            self._json(200, {"ok": True, "roms": roms})
+            return
+        if path == "/api/drive/manual":
+            qs = parse_qs(urlparse(self.path).query)
+            qrom = str((qs.get("rom") or [""])[0]).strip()
+            if not qrom:
+                self._json(400, {"ok": False, "error": "rom query parameter required"})
+                return
+            code, res = drive_surface.read_manual(qrom, roms)
+            self._json(code, res)
+            return
+        self._json(404, {"ok": False, "error": "unknown drive endpoint"})
+
+    def _drive_exec_op(self, data: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+        action = str(data.get("action") or "").strip().lower()
+        actor = str(data.get("actor") or data.get("as") or "Grok").strip() or "Grok"
+        force = bool(data.get("force"))
+        roms = self._drive_roms_list()
+        clients = self._drive_connected_clients()
+
+        if action == "status":
+            st = drive_surface.build_status(read_layout(self.who), roms, DESK_PORT, SKU, clients)
+            return 200, {**st, "action": "status"}
+        if action == "roms":
+            return 200, {"ok": True, "action": "roms", "roms": roms}
+        if action == "manual":
+            code, res = drive_surface.read_manual(str(data.get("rom") or ""), roms)
+            res["action"] = "manual"
+            return code, res
+
+        if action == "exit-fullscreen":
+            cmd_id = drive_surface.new_cmd_id()
+            op = {"t": "drive", "cmd_id": cmd_id, "action": "exit-fullscreen", "actor": actor}
+            ev = drive_surface.register_pending(cmd_id) if clients > 0 else None
+            broadcast(self.who, "drive", [op])
+            ack = drive_surface.wait_pending(cmd_id, ev, timeout=2.0) if ev else None
+            msg = "Exited full screen"
+            drive_surface.log_drive_action(DATA, actor, msg, kind="info", broadcast_fn=broadcast, who=self.who)
+            st = drive_surface.build_status(read_layout(self.who), roms, DESK_PORT, SKU, self._drive_connected_clients())
+            return 200, {"ok": True, "action": "exit-fullscreen", "actor": actor, "message": msg, "ack": bool(ack), "status": st}
+
+        if action in ("tile", "arrange"):
+            raw_roms = data.get("roms")
+            if not isinstance(raw_roms, list) or len(raw_roms) < 2:
+                return 400, {"ok": False, "error": "tile requires at least two ROMs"}
+            resolved: list[dict[str, Any]] = []
+            for rq in raw_roms[:6]:
+                r, err = drive_surface.resolve_rom(str(rq), roms)
+                if not r:
+                    return 404, {"ok": False, "error": err}
+                if r.get("host"):
+                    return 400, {"ok": False, "error": "cannot tile the Rosewood host itself"}
+                resolved.append(r)
+            for r in resolved:
+                if not r.get("docked"):
+                    open_spec(r["id"])
+            ids = [r["id"] for r in resolved]
+            names = [r["name"] for r in resolved]
+            cmd_id = drive_surface.new_cmd_id()
+            op = {"t": "drive", "cmd_id": cmd_id, "action": "tile", "ids": ids, "actor": actor}
+            ev = drive_surface.register_pending(cmd_id) if clients > 0 else None
+            broadcast(self.who, "drive", [op])
+            ack = drive_surface.wait_pending(cmd_id, ev, timeout=3.0) if ev else None
+            if clients == 0:
+                non_cab = [r for r in resolved if not r.get("docked")]
+                has_cab = any(r.get("docked") for r in resolved)
+                layout_ops: list[dict[str, Any]] = []
+                if has_cab:
+                    cur = read_layout(self.who)
+                    s = dict(cur.get("settings") or {})
+                    s["cabdock"] = {"side": "right", "open": True, "pop": False}
+                    layout_ops.append({"t": "settings", "settings": s})
+                if non_cab:
+                    total_w = 920 if has_cab else 1240
+                    col_w = round((total_w - 12 * (len(non_cab) - 1)) / len(non_cab), 1)
+                    for idx, r in enumerate(non_cab):
+                        layout_ops.append({
+                            "t": "win", "id": r["id"],
+                            "row": {"x": 12 + idx * (col_w + 12), "y": 12, "w": col_w, "h": 700, "z": 10 + idx, "wz": 1, "open": True, "min": False},
+                        })
+                tiled_ids = set(ids)
+                for wid, row in (read_layout(self.who).get("windows") or {}).items():
+                    if wid not in tiled_ids and isinstance(row, dict) and row.get("open") and not row.get("min"):
+                        layout_ops.append({"t": "win", "id": wid, "row": {**row, "min": True}})
+                if layout_ops:
+                    apply_ops(layout_ops, self.who)
+            msg = f"Tiled {' + '.join(names)} side by side"
+            drive_surface.log_drive_action(DATA, actor, msg, kind="info", broadcast_fn=broadcast, who=self.who)
+            st = drive_surface.build_status(read_layout(self.who), roms, DESK_PORT, SKU, self._drive_connected_clients())
+            return 200, {"ok": True, "action": "tile", "roms": ids, "names": names, "actor": actor, "message": msg, "ack": bool(ack), "status": st}
+
+        if action not in ("open", "focus", "fullscreen", "minimize", "restore", "close"):
+            return 400, {"ok": False, "error": f"unknown drive action '{action}'"}
+
+        r, err = drive_surface.resolve_rom(str(data.get("rom") or ""), roms)
+        if not r:
+            return 404, {"ok": False, "error": err}
+        if r.get("host"):
+            return 400, {"ok": False, "error": f"cannot run '{action}' on the Rosewood host itself"}
+        rid = r["id"]
+        rname = r["name"]
+        item = str(data.get("item") or "").strip()
+
+        def refuse_close(reason: str, unconfirmed: bool = False, details: dict[str, Any] | None = None) -> tuple[int, dict[str, Any]]:
+            msg = f"Refused to close {rname}: {reason}" + ("" if "--force" in reason else " (pass --force to override)")
+            drive_surface.log_drive_action(DATA, actor, msg, kind="warn", broadcast_fn=broadcast, who=self.who)
+            result: dict[str, Any] = {
+                "ok": False,
+                "refused": True,
+                "action": "close",
+                "rom": rid,
+                "name": rname,
+                "actor": actor,
+                "reason": (f"can't confirm saved: {rname}; pass --force to close anyway"
+                           if unconfirmed else f"{rname} has {reason}; save first or pass --force"),
+                "error": msg,
+            }
+            if unconfirmed:
+                result["unconfirmed"] = True
+            if details:
+                for key in ("document_title", "item"):
+                    if key in details:
+                        result[key] = str(details.get(key) or "")
+            return 409, result
+
+        if action == "close" and not force and clients == 0:
+            dinfo = drive_surface.get_dirty(rid)
+            if dinfo.get("dirty"):
+                row = (read_layout(self.who).get("windows") or {}).get(rid) or {}
+                live = drive_surface.snapshot_live_state()["windows"].get(rid) or row
+                # With no desk connected, only persisted layout is current on disk.
+                if row:
+                    live = row if (row.get("item") or row.get("document_title")) else live
+                entry = drive_surface._DIRTY.get(rid)
+                reason = drive_surface.dirty_reason_for(live, entry)
+                return refuse_close(reason, details=live)
+
+        if action in ("open", "fullscreen") and not r.get("docked"):
+            if not self._rom_ok(L.slugify(rid)):
+                return 403, {"ok": False, "error": f"{rname} is not allowed on this desk"}
+            spec = open_spec(rid)
+            if not spec.get("ok"):
+                return 400, {"ok": False, "error": spec.get("error") or f"could not open {rname}"}
+
+        cmd_id = drive_surface.new_cmd_id()
+        op: dict[str, Any] = {"t": "drive", "cmd_id": cmd_id, "action": action, "id": rid, "actor": actor}
+        if item:
+            op["item"] = item
+        if action == "close":
+            op["force"] = force
+            if not force:
+                op["deadline"] = int(time.time() * 1000) + 2500
+
+        ev = drive_surface.register_pending(cmd_id) if clients > 0 else None
+        broadcast(self.who, "drive", [op])
+        ack = drive_surface.wait_pending(cmd_id, ev, timeout=3.0) if ev else None
+
+        if action == "close" and isinstance(ack, dict) and ack.get("refused"):
+            return refuse_close(str(ack.get("reason") or "unsaved edits"),
+                                unconfirmed=bool(ack.get("unconfirmed")), details=ack)
+
+        if action == "close" and not force and clients > 0 and not (isinstance(ack, dict) and ack.get("ok")):
+            return refuse_close("can't confirm saved, pass --force", unconfirmed=True)
+
+        if clients == 0:
+            cur = read_layout(self.who)
+            existing = dict((cur.get("windows") or {}).get(rid) or {"x": 80, "y": 60, "w": 920, "h": 640, "z": 10, "wz": 1})
+            if r.get("docked") and action in ("open", "close"):
+                s = dict(cur.get("settings") or {})
+                cd = dict(s.get("cabdock") or {"side": "right", "open": True, "pop": False})
+                cd["open"] = (action == "open")
+                s["cabdock"] = cd
+                apply_ops([{"t": "settings", "settings": s}], self.who)
+            elif action in ("open", "fullscreen"):
+                existing["open"] = True
+                existing["min"] = False
+                apply_ops([{"t": "win", "id": rid, "row": existing}], self.who)
+            elif action == "minimize":
+                existing["open"] = True
+                existing["min"] = True
+                apply_ops([{"t": "win", "id": rid, "row": existing}], self.who)
+            elif action == "restore":
+                existing["open"] = True
+                existing["min"] = False
+                apply_ops([{"t": "win", "id": rid, "row": existing}], self.who)
+            elif action == "close":
+                existing["open"] = False
+                existing["min"] = False
+                apply_ops([{"t": "win", "id": rid, "row": existing}], self.who)
+                drive_surface.set_dirty(rid, False)
+            if action == "open" and item:
+                drive_surface.update_live_state({"selection": {"rom": rid, "item": item, "path": item}})
+
+        if action == "close":
+            drive_surface.set_dirty(rid, False)
+
+        verb_labels = {
+            "open": f"Opened {rname}" + (f" at {item}" if item else ""),
+            "focus": f"Focused {rname}",
+            "fullscreen": f"Switched full screen to {rname}",
+            "minimize": f"Minimized {rname}",
+            "restore": f"Restored {rname}",
+            "close": f"Closed {rname}" + (" (forced)" if force else ""),
+        }
+        msg = verb_labels.get(action, f"{action} {rname}")
+        drive_surface.log_drive_action(DATA, actor, msg, kind="info", broadcast_fn=broadcast, who=self.who)
+        st = drive_surface.build_status(read_layout(self.who), roms, DESK_PORT, SKU, self._drive_connected_clients())
+        return 200, {
+            "ok": True,
+            "action": action,
+            "rom": rid,
+            "sku": r["sku"],
+            "name": rname,
+            "item": item,
+            "actor": actor,
+            "message": msg,
+            "ack": bool(ack),
+            "status": st,
+        }
+
+    def _drive_post(self, path: str) -> None:
+        if not self._drive_allowed():
+            return
+        data = self._body()
+        if path == "/api/drive/state":
+            st = drive_surface.update_live_state(data)
+            self._json(200, {"ok": True, "updated_at": st["updated_at"]})
+            return
+        if path == "/api/drive/ack":
+            cmd_id = str(data.get("cmd_id") or data.get("id") or "").strip()
+            matched = drive_surface.complete_pending(cmd_id, data) if cmd_id else False
+            self._json(200, {"ok": True, "matched": matched})
+            return
+        if path == "/api/drive/dirty":
+            roms = self._drive_roms_list()
+            r, err = drive_surface.resolve_rom(str(data.get("rom") or data.get("id") or ""), roms)
+            if not r:
+                self._json(404, {"ok": False, "error": err})
+                return
+            caller_dirty = bool(data.get("dirty", True))
+            entry = drive_surface.set_dirty(r["id"], caller_dirty, str(data.get("reason") or ""))
+            broadcast(self.who, "drive", [{"t": "drive-dirty", "id": r["id"], "dirty": caller_dirty,
+                                          "reason": entry["reason"], "caller_note": entry.get("caller_note", "")}])
+            self._json(200, {"ok": True, **entry})
+            return
+        if path == "/api/drive/op":
+            code, res = self._drive_exec_op(data)
+            self._json(code, res)
+            return
+        if path == "/api/drive/say":
+            parsed, err = drive_surface.parse_say(str(data.get("phrase") or ""))
+            if not parsed:
+                self._json(400, {"ok": False, "error": err})
+                return
+            parsed["actor"] = str(data.get("actor") or data.get("as") or "Grok")
+            if data.get("force"):
+                parsed["force"] = True
+            code, res = self._drive_exec_op(parsed)
+            res["parsed"] = parsed
+            self._json(code, res)
+            return
+        self._json(404, {"ok": False, "error": "unknown drive endpoint"})
+
     def _mira_cli(self, path: str, listing: bool = False) -> None:
         """Mira Terminal ROM CLI bridge: registered ROM CLIs only, never a shell. This computer only."""
         if not lan_gate.is_local(self):
@@ -2941,7 +3253,7 @@ class Handler(SimpleHTTPRequestHandler):
             self._json(403, {"ok": False, "blocked": True, "error": "Mira ROM CLIs answer only the desk's own page"})
             return
         try:
-            clis = mira_cli.discover(_help_roms(), app_data_dir())
+            clis = mira_cli.discover(_help_roms(), app_data_dir(), host_root=_DECK)
         except Exception:  # noqa: BLE001
             clis = []
         if path == "/api/mira/lock":
@@ -2956,7 +3268,10 @@ class Handler(SimpleHTTPRequestHandler):
             self._json(200, {"ok": True, "clis": mira_cli.public_list(clis)})
             return
         data = self._body()
-        code, res = mira_cli.run(data.get("line"), clis, app_data_dir(), lock_dir=DATA)
+        code, res = mira_cli.run(
+            data.get("line"), clis, app_data_dir(), lock_dir=DATA,
+            extra_env={"SURFACE_PORT": str(DESK_PORT), "SURFACE_URL": f"http://{HOST}:{DESK_PORT}"},
+        )
         self._json(code, res)
 
     def _mira_sessions(self, path: str, writing: bool = False) -> None:
@@ -2992,6 +3307,9 @@ class Handler(SimpleHTTPRequestHandler):
         if self._routed() or self._host_only():
             return
         path = urlparse(self.path).path
+        if path.startswith("/api/drive"):
+            self._drive_post(path)
+            return
         if path in ("/api/mira/cli", "/api/mira/cli/list", "/api/mira/lock"):
             self._mira_cli(path)
             return
