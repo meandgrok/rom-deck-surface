@@ -1805,7 +1805,7 @@
     else if (d.t === "restart") { front(w); restartWin(w); }
     else if (d.t === "esc") { if (taken === w) exitTakeover(); else if (!hideCtx()) clearSel(); }
     else if (d.t === "min") minimize(w);
-    else if (d.t === "close") { if (taken === w) exitTakeover(); closeWin(w); }
+    else if (d.t === "close") { requestCloseWin(w); }
     else if (d.t === "own") api("/api/own-window", { id: w.spec.id }).then(function (j) { say(j.ok ? "opened in its own window" : j.error); });
     else if (d.t === "deck") say("this desk is the deck");
   });
@@ -1954,7 +1954,7 @@
   }
   function openGrokWin() {
     var existing = wins[GROK_WIN_ID];
-    if (existing && !existing.el.hidden) { closeWin(existing); return; }
+    if (existing && !existing.el.hidden) { requestCloseWin(existing); return; }
     if (existing) {
       existing.el.hidden = false;
       updateGrokCards(existing.el);
@@ -2044,7 +2044,7 @@
     });
     $(".is-close", el).addEventListener("click", function (e) {
       e.stopPropagation();
-      closeWin(w);
+      requestCloseWin(w);
     });
     $(".srf-grok-form", el).addEventListener("submit", function (e) {
       e.preventDefault();
@@ -2093,7 +2093,7 @@
     bar.querySelector(".srf-find-close").addEventListener("pointerdown", function (e) { e.stopPropagation(); });
     bar.querySelector(".srf-find-close").addEventListener("click", function (e) {
       e.stopPropagation(); e.preventDefault();
-      closeWin(w);
+      requestCloseWin(w);
     });
     dragger(bar, w, "move");
   }
@@ -2125,12 +2125,11 @@
       w.el.appendChild(box);
       acts.querySelector(".srf-find-store").addEventListener("click", function (e) {
         e.stopPropagation();
-        closeWin(w);
-        openStore("Core OS");
+        requestCloseWin(w, function () { openStore("Core OS"); });
       });
       acts.querySelector(".srf-find-dismiss").addEventListener("click", function (e) {
         e.stopPropagation();
-        closeWin(w);
+        requestCloseWin(w);
       });
     }
     box.hidden = false;
@@ -2146,7 +2145,7 @@
       title: "fileFIND", chip: "cc.fnd", width: 560, height: 380 });
   }
   function toggleFind() {
-    if (wins[FIND_WIN]) { closeWin(wins[FIND_WIN]); return; } // ARS-233: dock button toggles Find closed
+    if (wins[FIND_WIN]) { requestCloseWin(wins[FIND_WIN]); return; } // ARS-233: dock button toggles Find closed
     if (findOpening) return;
     findOpening = true;
     // Check the desk's rom list and the desk's FIND answer before opening any frame, so a desk without
@@ -2170,8 +2169,9 @@
   window.addEventListener("keydown", function (e) {
     if (e.key !== "Escape" || !wins[FIND_WIN]) return;
     if (document.querySelector("dialog[open]")) return;
+    if (e.target && e.target.closest && e.target.closest("dialog")) return;
     e.preventDefault();
-    closeWin(wins[FIND_WIN]);
+    requestCloseWin(wins[FIND_WIN]);
   });
   // dictation: the mic records here (desk page, 127.0.0.1 = secure context), turns the clip into 16 kHz mono WAV,
   // POSTs it to this Surface (/api/dictate: CS9 or the local model) and posts the text to the front window's
@@ -2627,7 +2627,7 @@
     openMenu([
       { label: "Open", icon: "open", fn: function () { openPill(id); } },
       { label: "Restart", off: !w, fn: function () { front(w); restartWin(w); } },
-      { label: "Close", off: !w, fn: function () { if (taken === w) exitTakeover(); closeWin(w); } },
+      { label: "Close", off: !w, fn: function () { requestCloseWin(w); } },
       "-",
       { label: "Bring here", fn: function () { bringHere(id); } },
       { label: pins.indexOf(id) >= 0 ? "Unpin" : "Pin", fn: function () {
@@ -3672,6 +3672,58 @@
     });
   }
 
+  // Drive close and the person's own close use the same answer: any dirty signal counts.
+  function closeIsDirty(w, reply) {
+    var id = w.spec.id;
+    return !!((reply && reply.dirty === true) || driveMarkers(w).dirty ||
+              (winDirty[id] && winDirty[id].dirty) || winCallerDirty[id]);
+  }
+
+  var closeRequests = new Map();
+  var closeDialogQueue = Promise.resolve();
+
+  function requestCloseWin(w, after) {
+    if (!w || !w.spec) return Promise.resolve(false);
+    var id = w.spec.id;
+    if (wins[id] !== w) return Promise.resolve(false);
+    if (closeRequests.has(w)) return closeRequests.get(w);
+
+    function closeNow() {
+      if (wins[id] !== w) return false;
+      if (taken === w) exitTakeover();
+      closeWin(w);
+      if (after) after();
+      return true;
+    }
+
+    var query;
+    try { query = queryDriveWindow(w); }
+    catch (e) { query = Promise.resolve(null); }
+    var request = Promise.resolve(query).catch(function () { return null; }).then(function (reply) {
+      if (wins[id] !== w) return false;
+      if (!closeIsDirty(w, reply)) return closeNow();
+      var ask = function () {
+        if (wins[id] !== w) return false;
+        return window.RosewoodModal.confirm({
+          title: "Close " + winName(w) + " without saving?",
+          message: "This window has unsaved edits. Closing it will discard them.",
+          cancel: "Stay",
+          ok: "Close without saving",
+          danger: true
+        }).then(function (leave) {
+          return leave ? closeNow() : false;
+        });
+      };
+      var result = closeDialogQueue.then(ask);
+      closeDialogQueue = result.catch(function () {});
+      return result;
+    });
+    closeRequests.set(w, request);
+    function release() { if (closeRequests.get(w) === request) closeRequests.delete(w); }
+    request.then(release, release);
+    return request;
+  }
+
   function collectDriveState() {
     var outWins = {};
     var fw = frontWin();
@@ -3906,8 +3958,7 @@
         if (reply) recordDriveDocument(wc, reply);
         if (callerKey !== closeId && winCallerDirty[callerKey]) winCallerDirty[closeId] = winCallerDirty[callerKey];
         var markers = driveMarkers(wc);
-        var dirty = (reply && reply.dirty === true) || markers.dirty ||
-                    (winDirty[closeId] && winDirty[closeId].dirty) || !!winCallerDirty[closeId];
+        var dirty = closeIsDirty(wc, reply);
         var expired = op.deadline && Date.now() > Number(op.deadline);
         var changed = wc.frame !== frame || (frame && (frame.src !== loadedSrc || frame.contentWindow !== loadedWindow));
         var confirmed = !expired && !changed && (
@@ -4388,7 +4439,7 @@
       { label: "Reload", fn: function () { reloadOneFrame(w); } },
       { label: "Bring to front", fn: function () { front(w); } },
       "-",
-      { label: "Close", fn: function () { if (taken === w) exitTakeover(); closeWin(w); } }
+      { label: "Close", fn: function () { requestCloseWin(w); } }
     ], cx, cy);
   }
   window.addEventListener("blur", function () { hideCtx(); }); // a click into a rom's frame never reaches this page's pointerdown
@@ -4774,7 +4825,7 @@
     var clsB = $('.rw-win-ctrl[data-act="close"]', bar);
     if (minB) minB.addEventListener("click", function (e) { e.stopPropagation(); minimize(w); });
     if (maxB) maxB.addEventListener("click", function (e) { e.stopPropagation(); toggleMax(w); });
-    if (clsB) clsB.addEventListener("click", function (e) { e.stopPropagation(); if (taken === w) exitTakeover(); closeWin(w); });
+    if (clsB) clsB.addEventListener("click", function (e) { e.stopPropagation(); requestCloseWin(w); });
 
     bar.addEventListener("dblclick", function (e) {
       if (e.target.closest && e.target.closest("button")) return;
