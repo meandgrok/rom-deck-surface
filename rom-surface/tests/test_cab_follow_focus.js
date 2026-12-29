@@ -18,7 +18,16 @@ const dbx = haveSiblings ? fs.readFileSync(datboxApp, "utf8") : "";
 const cab = haveSiblings ? fs.readFileSync(cabApp, "utf8") : "";
 
 assert.ok(app.indexOf("var cabActive = {};") >= 0, "cabActive store");
-assert.ok(app.indexOf("else if (d.t === \"active\") cabRelay(d.path, w);") >= 0, "active passes window");
+assert.ok(app.includes([
+  '    else if (d.t === "active") {',
+  '      var activeId = w.spec && w.spec.id;',
+  '      if (activeId) {',
+  '        delete winItem[activeId];',
+  '        if (winDoc[activeId] && winDoc[activeId].item !== String(d.path || "")) delete winDoc[activeId];',
+  '      }',
+  '      cabRelay(d.path, w);',
+  '    }',
+].join("\n")), "active passes window");
 assert.ok(app.indexOf("if (typeof cabFollow === \"function\") cabFollow(w);") >= 0, "front calls cabFollow");
 assert.ok(app.indexOf("if (cabActive) delete cabActive[id];") >= 0, "closeWin clears store");
 assert.ok(idx.indexOf("app.js?v=20261213-cabhead") >= 0, "surface cache bust");

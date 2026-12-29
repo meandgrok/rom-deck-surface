@@ -2958,9 +2958,20 @@ class Handler(SimpleHTTPRequestHandler):
         ver = str((ABOUT or {}).get("version") or "0.1.0")
         return drive_surface.list_roms(tiles, hroms, Path(__file__).resolve().parent, clis=clis, host_version=ver)
 
-    def _drive_get(self, path: str) -> None:
+    def _drive_allowed(self) -> bool:
         if not lan_gate.is_local(self):
             self._json(403, {"ok": False, "error": "Drive API is loopback-only (this computer only)"})
+            return False
+        port = int(self.server.server_address[1])
+        allowed, error = drive_surface.drive_request_allowed(self.headers, port)
+        if not allowed:
+            self.close_connection = True
+            self._json(403, {"ok": False, "error": error})
+            return False
+        return True
+
+    def _drive_get(self, path: str) -> None:
+        if not self._drive_allowed():
             return
         roms = self._drive_roms_list()
         if path == "/api/drive/status":
@@ -3050,6 +3061,10 @@ class Handler(SimpleHTTPRequestHandler):
                             "t": "win", "id": r["id"],
                             "row": {"x": 12 + idx * (col_w + 12), "y": 12, "w": col_w, "h": 700, "z": 10 + idx, "wz": 1, "open": True, "min": False},
                         })
+                tiled_ids = set(ids)
+                for wid, row in (read_layout(self.who).get("windows") or {}).items():
+                    if wid not in tiled_ids and isinstance(row, dict) and row.get("open") and not row.get("min"):
+                        layout_ops.append({"t": "win", "id": wid, "row": {**row, "min": True}})
                 if layout_ops:
                     apply_ops(layout_ops, self.who)
             msg = f"Tiled {' + '.join(names)} side by side"
@@ -3069,22 +3084,39 @@ class Handler(SimpleHTTPRequestHandler):
         rname = r["name"]
         item = str(data.get("item") or "").strip()
 
-        if action == "close" and not force:
+        def refuse_close(reason: str, unconfirmed: bool = False, details: dict[str, Any] | None = None) -> tuple[int, dict[str, Any]]:
+            msg = f"Refused to close {rname}: {reason}" + ("" if "--force" in reason else " (pass --force to override)")
+            drive_surface.log_drive_action(DATA, actor, msg, kind="warn", broadcast_fn=broadcast, who=self.who)
+            result: dict[str, Any] = {
+                "ok": False,
+                "refused": True,
+                "action": "close",
+                "rom": rid,
+                "name": rname,
+                "actor": actor,
+                "reason": (f"can't confirm saved: {rname}; pass --force to close anyway"
+                           if unconfirmed else f"{rname} has {reason}; save first or pass --force"),
+                "error": msg,
+            }
+            if unconfirmed:
+                result["unconfirmed"] = True
+            if details:
+                for key in ("document_title", "item"):
+                    if key in details:
+                        result[key] = str(details.get(key) or "")
+            return 409, result
+
+        if action == "close" and not force and clients == 0:
             dinfo = drive_surface.get_dirty(rid)
             if dinfo.get("dirty"):
-                reason = dinfo.get("reason") or "unsaved edits"
-                msg = f"Refused to close {rname}: {reason} (pass --force to override)"
-                drive_surface.log_drive_action(DATA, actor, msg, kind="warn", broadcast_fn=broadcast, who=self.who)
-                return 409, {
-                    "ok": False,
-                    "refused": True,
-                    "action": "close",
-                    "rom": rid,
-                    "name": rname,
-                    "actor": actor,
-                    "reason": f"{rname} has {reason}; save first or pass --force",
-                    "error": msg,
-                }
+                row = (read_layout(self.who).get("windows") or {}).get(rid) or {}
+                live = drive_surface.snapshot_live_state()["windows"].get(rid) or row
+                # With no desk connected, only persisted layout is current on disk.
+                if row:
+                    live = row if (row.get("item") or row.get("document_title")) else live
+                entry = drive_surface._DIRTY.get(rid)
+                reason = drive_surface.dirty_reason_for(live, entry)
+                return refuse_close(reason, details=live)
 
         if action in ("open", "fullscreen") and not r.get("docked"):
             if not self._rom_ok(L.slugify(rid)):
@@ -3099,25 +3131,19 @@ class Handler(SimpleHTTPRequestHandler):
             op["item"] = item
         if action == "close":
             op["force"] = force
+            if not force:
+                op["deadline"] = int(time.time() * 1000) + 2500
 
         ev = drive_surface.register_pending(cmd_id) if clients > 0 else None
         broadcast(self.who, "drive", [op])
         ack = drive_surface.wait_pending(cmd_id, ev, timeout=3.0) if ev else None
 
         if action == "close" and isinstance(ack, dict) and ack.get("refused"):
-            reason = str(ack.get("reason") or "unsaved edits")
-            msg = f"Refused to close {rname}: {reason} (pass --force to override)"
-            drive_surface.log_drive_action(DATA, actor, msg, kind="warn", broadcast_fn=broadcast, who=self.who)
-            return 409, {
-                "ok": False,
-                "refused": True,
-                "action": "close",
-                "rom": rid,
-                "name": rname,
-                "actor": actor,
-                "reason": f"{rname} has {reason}; save first or pass --force",
-                "error": msg,
-            }
+            return refuse_close(str(ack.get("reason") or "unsaved edits"),
+                                unconfirmed=bool(ack.get("unconfirmed")), details=ack)
+
+        if action == "close" and not force and clients > 0 and not (isinstance(ack, dict) and ack.get("ok")):
+            return refuse_close("can't confirm saved, pass --force", unconfirmed=True)
 
         if clients == 0:
             cur = read_layout(self.who)
@@ -3176,8 +3202,7 @@ class Handler(SimpleHTTPRequestHandler):
         }
 
     def _drive_post(self, path: str) -> None:
-        if not lan_gate.is_local(self):
-            self._json(403, {"ok": False, "error": "Drive API is loopback-only (this computer only)"})
+        if not self._drive_allowed():
             return
         data = self._body()
         if path == "/api/drive/state":
@@ -3195,8 +3220,10 @@ class Handler(SimpleHTTPRequestHandler):
             if not r:
                 self._json(404, {"ok": False, "error": err})
                 return
-            entry = drive_surface.set_dirty(r["id"], bool(data.get("dirty", True)), str(data.get("reason") or ""))
-            broadcast(self.who, "drive", [{"t": "drive-dirty", "id": r["id"], "dirty": entry["dirty"], "reason": entry["reason"]}])
+            caller_dirty = bool(data.get("dirty", True))
+            entry = drive_surface.set_dirty(r["id"], caller_dirty, str(data.get("reason") or ""))
+            broadcast(self.who, "drive", [{"t": "drive-dirty", "id": r["id"], "dirty": caller_dirty,
+                                          "reason": entry["reason"], "caller_note": entry.get("caller_note", "")}])
             self._json(200, {"ok": True, **entry})
             return
         if path == "/api/drive/op":

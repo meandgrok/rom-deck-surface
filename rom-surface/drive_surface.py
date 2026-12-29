@@ -58,29 +58,59 @@ def _clean_dirty_entry(dirty: bool, reason: Any = "") -> dict[str, Any]:
     return {"dirty": bool(dirty), "reason": r or ("unsaved edits" if dirty else "")}
 
 
+def document_label(win: dict[str, Any]) -> str:
+    title = " ".join(str(win.get("document_title") or "").split())[:200]
+    if title:
+        return title
+    item = str(win.get("item") or "").replace(chr(92), "/").rstrip("/")
+    return item.split("/")[-1][:200] if item else ""
+
+
+def dirty_reason_for(win: dict[str, Any], entry: dict[str, Any] | None = None) -> str:
+    label = document_label(win)
+    reason = "unsaved edits" + (f" in {label}" if label else "")
+    if entry and entry.get("source") == "caller":
+        note = str(entry.get("caller_note") or "")
+        reason += " [marked dirty by caller" + (f": {note}" if note else "") + "]"
+    return reason
+
+
 def set_dirty(rom_id: str, dirty: bool, reason: str = "") -> dict[str, Any]:
+    """Record a caller-supplied lock. Only the live window supplies the document name."""
     rid = str(rom_id or "").strip()
-    entry = _clean_dirty_entry(dirty, reason)
+    note = " ".join(str(reason or "").split())[:200]
     with _LOCK:
-        if entry["dirty"]:
+        win = _LIVE["windows"].get(rid)
+        live = win if isinstance(win, dict) else {}
+        if dirty:
+            entry: dict[str, Any] = {"dirty": True, "reason": "", "source": "caller", "caller_note": note}
+            entry["reason"] = dirty_reason_for(live, entry)
             _DIRTY[rid] = entry
         else:
             _DIRTY.pop(rid, None)
-        win = _LIVE["windows"].get(rid)
+            entry = {"dirty": False, "reason": ""}
         if isinstance(win, dict):
-            win["dirty"] = entry["dirty"]
-            win["dirty_reason"] = entry["reason"]
+            win["caller_dirty"] = bool(dirty)
+            win["dirty"] = bool(dirty) or bool(win.get("rom_dirty"))
+            win["dirty_reason"] = dirty_reason_for(win, entry if dirty else None) if win["dirty"] else ""
+            result = dict(entry)
+            result["dirty"] = win["dirty"]
+            result["reason"] = win["dirty_reason"]
+            return {"id": rid, **result}
     return {"id": rid, **entry}
 
 
 def get_dirty(rom_id: str) -> dict[str, Any]:
     rid = str(rom_id or "").strip()
     with _LOCK:
-        if rid in _DIRTY and _DIRTY[rid].get("dirty"):
-            return dict(_DIRTY[rid])
         win = _LIVE["windows"].get(rid)
+        if rid in _DIRTY and _DIRTY[rid].get("dirty"):
+            entry = dict(_DIRTY[rid])
+            if isinstance(win, dict):
+                entry["reason"] = dirty_reason_for(win, entry)
+            return entry
         if isinstance(win, dict) and win.get("dirty"):
-            return _clean_dirty_entry(True, win.get("dirty_reason") or "")
+            return _clean_dirty_entry(True, dirty_reason_for(win))
     return {"dirty": False, "reason": ""}
 
 
@@ -97,15 +127,19 @@ def update_live_state(payload: dict[str, Any]) -> dict[str, Any]:
                     continue
                 k = str(wid)
                 dirty_flag = bool(w.get("dirty"))
-                dirty_reason = str(w.get("dirty_reason") or "").strip()[:200]
-                if k in _DIRTY and _DIRTY[k].get("dirty"):
+                rom_dirty = dirty_flag
+                caller = _DIRTY.get(k) if k in _DIRTY and _DIRTY[k].get("dirty") else None
+                if caller:
                     dirty_flag = True
-                    dirty_reason = dirty_reason or str(_DIRTY[k].get("reason") or "unsaved edits")
+                dirty_reason = dirty_reason_for(w, caller) if dirty_flag else ""
                 cleaned[k] = {
                     "id": k,
                     "rom": str(w.get("rom") or k),
                     "name": str(w.get("name") or k),
                     "item": str(w.get("item") or ""),
+                    "document_title": str(w.get("document_title") or "")[:200],
+                    "rom_dirty": rom_dirty,
+                    "caller_dirty": bool(caller),
                     "x": round(float(w.get("x") or 0), 1),
                     "y": round(float(w.get("y") or 0), 1),
                     "w": round(float(w.get("w") or 0), 1),
@@ -198,6 +232,46 @@ def new_cmd_id() -> str:
     return uuid.uuid4().hex[:12]
 
 
+def drive_request_allowed(headers: Any, port: int) -> tuple[bool, str]:
+    """Accept only the desk's own browser origin, or a local CLI sending no Origin."""
+    def authorities(values: list[str]) -> str | None:
+        return values[0] if len(values) == 1 else None
+
+    def parse(value: str, origin: bool = False) -> tuple[str, int] | None:
+        if not value or value != value.strip():
+            return None
+        pattern = r"(?:http://)?(\[[0-9a-fA-F:.]+\]|[A-Za-z0-9.-]+)(?::([0-9]{1,5}))?"
+        m = re.fullmatch(pattern, value)
+        if not m:
+            return None
+        if origin and not value.lower().startswith("http://"):
+            return None
+        if not origin and "://" in value:
+            return None
+        host = m.group(1).lower()
+        if host not in ("127.0.0.1", "localhost", "[::1]"):
+            return None
+        p = int(m.group(2)) if m.group(2) is not None else 80
+        if p != int(port):
+            return None
+        return host, p
+
+    host_value = authorities(list(headers.get_all("Host") or []))
+    host = parse(host_value or "")
+    if host is None:
+        return False, "Drive API requires the desk's loopback Host and port"
+    origins = list(headers.get_all("Origin") or [])
+    if origins:
+        origin_value = authorities(origins)
+        origin = parse(origin_value or "", origin=True)
+        if origin is None or origin != host:
+            return False, "Drive API refused a request from an origin other than this desk"
+    fetch_site = str(headers.get("Sec-Fetch-Site") or "").lower()
+    if fetch_site in ("cross-site", "same-site"):
+        return False, "Drive API refused a cross-origin browser request"
+    return True, ""
+
+
 # ---------- ROM & Drive manual discovery ----------
 
 def _read_manifest(root: Path) -> dict[str, Any]:
@@ -228,16 +302,68 @@ def _find_manual(root: Path, man: dict[str, Any]) -> tuple[bool, str | None, str
             return None
         return cand if cand.is_file() else None
 
-    drive_cfg = man.get("drive")
-    if isinstance(drive_cfg, dict) and drive_cfg.get("manual"):
-        p = _inside(str(drive_cfg["manual"]))
-        if p:
-            return True, p.name, str(p)
+    folders = [""]
+    for key in ("rom_dir", "romDir"):
+        sub = str(man.get(key) or "").replace(chr(92), "/").strip("/")
+        if sub and sub != "." and sub + "/" not in folders:
+            folders.append(sub + "/")
+    for sub in ("rom/", "prod/", "docs/", "help/"):
+        if sub not in folders:
+            folders.append(sub)
+    # Some ROMs keep their served files in prod/<name>_sys/.
+    spawn = man.get("spawn")
+    if isinstance(spawn, list):
+        for arg in spawn[1:]:
+            arg = str(arg).replace(chr(92), "/")
+            if arg.endswith(".py") and "/" in arg:
+                sub = arg.rsplit("/", 1)[0] + "/"
+                if sub not in folders:
+                    folders.append(sub)
 
-    for fname in ("DRIVE.md", "drive.md"):
-        p = _inside(fname)
+    def find_drive(folder: str) -> Path | None:
+        for fname in ("DRIVE.md", "drive.md"):
+            p = _inside(folder + fname)
+            if p:
+                return p
+        return None
+
+    p = find_drive("")
+    if p:
+        return True, "DRIVE.md", str(p)
+
+    drive_cfg = man.get("drive")
+    declared: tuple[bool, str, str] | None = None
+    if isinstance(drive_cfg, dict) and drive_cfg.get("manual"):
+        rel = str(drive_cfg["manual"]).replace(chr(92), "/")
+        p = _inside(rel)
+        if p:
+            if p.name.lower() != "readme.md":
+                declared = (True, p.name, str(p))
+
+    if declared and Path(declared[2]).name.lower() == "drive.md":
+        return declared
+
+    for folder in folders[1:]:
+        p = find_drive(folder)
         if p:
             return True, "DRIVE.md", str(p)
+
+    # A README may link to the ROM's own manual in another subfolder.
+    readme_link = _inside("README.md")
+    if readme_link:
+        try:
+            readme_text = readme_link.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            readme_text = ""
+        for link in re.findall(r"\]\(([^)\s]*[Dd][Rr][Ii][Vv][Ee]\.md)\)", readme_text):
+            if "://" in link:
+                continue
+            p = _inside(link)
+            if p:
+                return True, "DRIVE.md", str(p)
+
+    if declared:
+        return declared
 
     readme = _inside("README.md")
     if readme:

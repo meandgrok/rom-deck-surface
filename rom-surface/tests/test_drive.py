@@ -273,7 +273,7 @@ class DriveHttpAndCliTests(unittest.TestCase):
         rc, res = self._run_cli("--as", "Grok", "close", "roseDOC")
         self.assertNotEqual(rc, 0)
         self.assertTrue(res.get("refused"))
-        self.assertIn("unsaved edits in draft.rose", res.get("reason", ""))
+        self.assertIn("[marked dirty by caller: unsaved edits in draft.rose]", res.get("reason", ""))
 
         # Close with --force succeeds
         rc, res = self._run_cli("--as", "Grok", "close", "roseDOC", "--force")
