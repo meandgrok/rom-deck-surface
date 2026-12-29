@@ -181,14 +181,15 @@ class DriveGuardHttpTests(unittest.TestCase):
                 self.assertFalse(t.is_alive())
                 time.sleep(.15)
 
-    def test_no_answer_from_connected_desk_refuses(self):
+    def test_no_answer_from_connected_desk_is_unconfirmed_not_refused(self):
         self.call("/api/drive/dirty", {"rom": "roseDOC", "dirty": True})
         t, _ = self.desk(None)
         try:
             code, out = self.call("/api/drive/op", {"action": "close", "rom": "roseDOC"})
-            self.assertEqual(code, 409, out)
-            self.assertTrue(out["refused"])
-            self.assertIn("can't confirm saved", out["reason"])
+            self.assertEqual(code, 504, out)
+            self.assertFalse(out.get("refused", False))
+            self.assertIn("Could not confirm the close", out["reason"])
+            self.assertIn("drive status", out["reason"])
         finally:
             # Unblock the simulated stream with another command.
             self.call("/api/drive/op", {"action": "close", "rom": "roseDOC", "force": True})

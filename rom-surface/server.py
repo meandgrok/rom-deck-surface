@@ -3238,6 +3238,15 @@ class Handler(SimpleHTTPRequestHandler):
             return refuse_close(str(ack.get("reason") or "unsaved edits"),
                                 unconfirmed=bool(ack.get("unconfirmed")), details=ack)
 
+        if action == "close" and not force and clients > 0 and ack is None:
+            # The desk never answered in time: this is not a refusal, and the close may or may not
+            # have happened. Say so plainly and point at drive status.
+            msg = (f"Could not confirm the close of {rname}: the desktop did not answer in time. "
+                   f"Check with drive status before trying again.")
+            drive_surface.log_drive_action(DATA, actor, msg, kind="warn", broadcast_fn=broadcast, who=self.who)
+            return 504, {"ok": False, "confirmed": False, "action": "close", "rom": rid, "name": rname,
+                         "actor": actor, "reason": msg, "error": msg}
+
         if action == "close" and not force and clients > 0 and not (isinstance(ack, dict) and ack.get("ok")):
             return refuse_close("can't confirm saved, pass --force", unconfirmed=True)
 
