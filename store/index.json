@@ -645,20 +645,20 @@
       "visibility": "public",
       "producer": "Big Box",
       "description": "One bay per product, where tickets move through lanes.",
-      "latest": "0.1.0",
-      "tag": "v0.1.0",
-      "asset": "repreq-tool-v0.1.0.rom",
-      "download_url": "https://github.com/meandgrok/repreq-tool/releases/download/v0.1.0/repreq-tool-v0.1.0.rom",
-      "sha256_url": "https://github.com/meandgrok/repreq-tool/releases/download/v0.1.0/repreq-tool-v0.1.0.rom.sha256",
-      "sha256": "8b23844c29bbe84cbe403a59bdec98ef512c52a5e7aa48744669ab55334fcfff",
+      "latest": "0.2.0",
+      "tag": "v0.2.0",
+      "asset": "repreq-tool-v0.2.0.rom",
+      "download_url": "https://github.com/meandgrok/repreq-tool/releases/download/v0.2.0/repreq-tool-v0.2.0.rom",
+      "sha256_url": "https://github.com/meandgrok/repreq-tool/releases/download/v0.2.0/repreq-tool-v0.2.0.rom.sha256",
+      "sha256": "4c5c6d479e3e2c6fa7a31b91494f225f3474a060f45ed922fd5a5a1a9e86a290",
       "header": "https://raw.githubusercontent.com/meandgrok/repreq-tool/main/header.png",
-      "changelog": "The first release of bugBAY for Rosewood OS.",
+      "changelog": "bugBAY v0.2.0 turns each bug into a message board thread, with replies from your window or phone and a feed of the latest posts.",
       "data_paths": [
         "store/",
         "data/",
         "cache/"
       ],
-      "release_url": "https://github.com/meandgrok/repreq-tool/releases/tag/v0.1.0",
+      "release_url": "https://github.com/meandgrok/repreq-tool/releases/tag/v0.2.0",
       "pitch": "A tidy bay for every bug and request.",
       "about": "bugBAY keeps bugs and requests on your own computer, with one bay for each product. File a ticket, add a reply, and follow it as it moves through the lanes. You can also ask Grok to help and watch the changes appear.",
       "highlights": [
@@ -666,11 +666,13 @@
         "Replies and live ticket updates",
         "Drive it with Grok"
       ],
-      "whats_new_summary": "The first release of bugBAY for Rosewood OS.",
+      "whats_new_summary": "Each bug is now a message board thread, with replies from your window or phone and a feed of the latest posts.",
       "whats_new": [
-        "Keep bugs and requests in a separate bay for each product, and move tickets through lanes.",
-        "Reply to tickets from the desk, or ask Grok to file, reply to and move tickets for you.",
-        "If a save fails because bugBAY isn't running, it tells you and keeps what you wrote so you can try again."
+        "Each bug now reads like a message board thread.",
+        "Reply to any post from the bugBAY window or your phone.",
+        "See the latest posts across all your bays in the Feed.",
+        "Your agents can see which replies they haven't read yet.",
+        "Lanes work as before, and your existing tickets are kept when you update."
       ]
     },
     {
