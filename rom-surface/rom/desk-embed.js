@@ -156,6 +156,25 @@
     if (e.origin !== DESK || e.source !== window.parent) return;
     var d = e.data || {};
     if (d.desk !== "cc.srf") return;
+    if (d.t === "query-dirty") {
+      // Drive close: answer for this rom from its own unsaved-work signals. dirty:true when any
+      // signal says unsaved; dirty:false only when a signal says clean, or when the rom has no
+      // editable fields at all. Otherwise no answer, and the desk decides.
+      var dirty = null;
+      try {
+        var flag = window.__rosewoodDirty;
+        if (typeof flag === "function") flag = flag.call(window);
+        var nodes = [document.documentElement, document.body];
+        var says = function (v) { return nodes.some(function (n) { return n && n.dataset && n.dataset.dirty === v; }) || !!document.querySelector('[data-dirty="' + v + '"]'); };
+        if (flag === true || says("true")) dirty = true;
+        else if (flag === false || says("false")) dirty = false;
+        else if (!document.querySelector("input:not([type=hidden]):not([readonly]):not([disabled]), textarea:not([readonly]):not([disabled]), [contenteditable=''], [contenteditable='true'], [contenteditable='plaintext-only']")) dirty = false;
+      } catch (err) { dirty = null; }
+      if (dirty !== null) {
+        try { window.parent.postMessage({ desk: "cc.srf", t: "dirty-state", query_id: d.query_id, dirty: dirty, title: document.title || "" }, DESK); } catch (err) {}
+      }
+      return;
+    }
     if (d.t === "sel") selOn = !!d.on; // groups-p1: right-click a selected rom = desk menu
     else if (d.t === "state") maxed = !!d.max;
     else if (d.t === "hand-result") {

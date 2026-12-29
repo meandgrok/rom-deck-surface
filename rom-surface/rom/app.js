@@ -3746,10 +3746,12 @@
       var queryId = "dirty-" + (++driveQuerySeq) + "-" + Date.now();
       var done = false;
       var timer = 0;
+      var cleanReply = null, settleTimer = 0;
       function finish(reply) {
         if (done) return;
         done = true;
         clearTimeout(timer);
+        clearTimeout(settleTimer);
         window.removeEventListener("message", onMessage);
         resolve(reply || null);
       }
@@ -3757,11 +3759,15 @@
         var d = e.data;
         if (!d || typeof d !== "object" || d.desk !== "cc.srf" || d.t !== "dirty-state") return;
         if (e.source !== target || !origin || e.origin !== origin || d.query_id !== queryId) return;
-        finish(d);
+        // A rom and the desk shim may both answer. "Unsaved" wins; a clean answer waits briefly
+        // so a later unsaved answer from the rom itself is not missed.
+        if (d.dirty === true) { finish(d); return; }
+        if (!cleanReply) cleanReply = d;
+        if (d.dirty === false && !settleTimer) settleTimer = setTimeout(function () { finish(cleanReply); }, 300);
       }
       if (!target || !frameCanReceive(frame)) { resolve(null); return; }
       window.addEventListener("message", onMessage);
-      timer = setTimeout(function () { finish(null); }, 800);
+      timer = setTimeout(function () { finish(cleanReply); }, 800);
       try {
         target.postMessage({ desk: "cc.srf", t: "query-dirty", query_id: queryId }, origin || "*");
       } catch (e) { finish(null); }
@@ -3819,45 +3825,6 @@
     request.then(release, release);
     return request;
   }
-
-  // Whole-desktop reload guard: ask first when any open window has unsaved work.
-  var reloadAllowed = false;
-  function dirtyWindowNames() {
-    var list = Object.keys(wins).map(function (k) { return wins[k]; }).filter(function (w) { return w && w.spec && w.frame; });
-    return Promise.all(list.map(function (w) {
-      var q;
-      try { q = queryDriveWindow(w); } catch (e) { q = Promise.resolve(null); }
-      return Promise.resolve(q).catch(function () { return null; }).then(function (reply) {
-        return closeIsDirty(w, reply) ? winName(w) : "";
-      });
-    })).then(function (names) { return names.filter(Boolean); });
-  }
-  function reloadDesk() {
-    return dirtyWindowNames().then(function (names) {
-      if (!names.length) { reloadAllowed = true; location.reload(); return true; }
-      return window.RosewoodModal.confirm({
-        title: "Reload Rosewood with unsaved work?",
-        message: (names.length === 1 ? names[0] + " has" : names.join(", ") + " have") + " unsaved edits. Reloading the desktop will discard them.",
-        cancel: "Stay",
-        ok: "Reload anyway",
-        danger: true
-      }).then(function (go) {
-        if (go) { reloadAllowed = true; location.reload(); }
-        return !!go;
-      });
-    });
-  }
-  window.RosewoodReloadDesk = reloadDesk;
-  window.addEventListener("beforeunload", function (e) {
-    if (reloadAllowed) return;
-    var dirty = Object.keys(wins).some(function (k) {
-      var w = wins[k];
-      return w && w.spec && (isWindowDirty(w).dirty || driveMarkers(w).dirty);
-    });
-    if (!dirty) return;
-    e.preventDefault();
-    e.returnValue = "";
-  });
 
   function collectDriveState() {
     var outWins = {};
@@ -4170,6 +4137,46 @@
       syncDriveState(true);
     }
   };
+
+  // Whole-desktop reload guard: ask first when any open window has unsaved work.
+  var reloadAllowed = false;
+  function dirtyWindowNames() {
+    var list = Object.keys(wins).map(function (k) { return wins[k]; }).filter(function (w) { return w && w.spec && w.frame; });
+    return Promise.all(list.map(function (w) {
+      var q;
+      try { q = queryDriveWindow(w); } catch (e) { q = Promise.resolve(null); }
+      return Promise.resolve(q).catch(function () { return null; }).then(function (reply) {
+        return closeIsDirty(w, reply) ? winName(w) : "";
+      });
+    })).then(function (names) { return names.filter(Boolean); });
+  }
+  function reloadDesk() {
+    return dirtyWindowNames().then(function (names) {
+      if (!names.length) { reloadAllowed = true; location.reload(); return true; }
+      return window.RosewoodModal.confirm({
+        title: "Reload Rosewood with unsaved work?",
+        message: (names.length === 1 ? names[0] + " has" : names.join(", ") + " have") + " unsaved edits. Reloading the desktop will discard them.",
+        cancel: "Stay",
+        ok: "Reload anyway",
+        danger: true
+      }).then(function (go) {
+        if (go) { reloadAllowed = true; location.reload(); }
+        return !!go;
+      });
+    });
+  }
+  window.RosewoodReloadDesk = reloadDesk;
+  window.addEventListener("beforeunload", function (e) {
+    if (reloadAllowed) return;
+    var dirty = Object.keys(wins).some(function (k) {
+      var w = wins[k];
+      return w && w.spec && (isWindowDirty(w).dirty || driveMarkers(w).dirty);
+    });
+    if (!dirty) return;
+    e.preventDefault();
+    e.returnValue = "";
+  });
+
 
   // Small "Driving · <actor>" sign while something drives the desktop; fades out after a pause.
   var drivingEl = null, drivingTimer = 0;
