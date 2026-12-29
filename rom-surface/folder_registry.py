@@ -199,6 +199,21 @@ def _keep_removed(raw: Any) -> list[str]:
     return out
 
 
+def _complete_registry_file(p: Path) -> bool:
+    """True only for a registry file that looks completely written: it parses, has a connectors
+    list, every row has an id and a path, and it ends with a newline (atomic writes always do)."""
+    try:
+        text = p.read_text(encoding="utf-8-sig")
+    except OSError:
+        return False
+    if not text.endswith("\n"):
+        return False
+    doc = _parse_yaml_or_json(text)
+    if not isinstance(doc, dict) or not isinstance(doc.get("connectors"), list):
+        return False
+    return len(_keep_rows(doc.get("connectors"))) == len(doc.get("connectors"))
+
+
 def read_registry(reg_path: Path) -> tuple[list[dict[str, Any]], list[str], dict[str, Any], bool]:
     """Return (rows, removed, header_meta, valid_file)."""
     if not reg_path.is_file():
@@ -365,9 +380,16 @@ def sync_registry(
 
         recovered_tmp = False
         if tmp_path.exists():
-            # Leftover .tmp from an interrupted write/migration: remove it safely.
+            # Leftover .tmp from an interrupted write/migration. If the registry itself is
+            # missing, empty or truncated but the temp file holds a complete list, the temp
+            # file is the newer good copy: put it back instead of throwing it away.
+            tmp_valid = _complete_registry_file(tmp_path)
+            _, _, _, cur_valid = read_registry(reg_path)
             try:
-                tmp_path.unlink()
+                if tmp_valid and not cur_valid:
+                    os.replace(tmp_path, reg_path)
+                else:
+                    tmp_path.unlink()
                 recovered_tmp = True
             except OSError:
                 pass
@@ -479,6 +501,16 @@ def sync_registry(
             target = mypi_root / folder_name
             # If the user previously removed .mypi/<folder_name>, respect that removal.
             if real_key(target) in removed_set:
+                continue
+            # A ROM whose files still live in an older folder (datBOX in .mypi/decks) is
+            # removed under that older path. Don't bring it back as a new .mypi/<ROM> folder.
+            names = {n for n in (title.lower(), folder_name.lower()) if n}
+            legacy_removed = any(
+                Path(rp).name.lower() in names
+                or LEGACY_MYPI_FOLDER_ROM.get(Path(rp).name.lower(), "").lower() in names
+                for rp in removed_set
+            )
+            if legacy_removed:
                 continue
             target.mkdir(parents=True, exist_ok=True)
             _register(title or folder_name, target, rom_name=title or folder_name)

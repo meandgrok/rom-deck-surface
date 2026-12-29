@@ -804,12 +804,12 @@ def folder_registry_path() -> Path:
 
 def _legacy_filecab_candidates() -> list[Path]:
     cands: list[Path] = []
-    lib = L.library_dir()
+    lib = _store_library()
     if lib.is_dir():
         for child in sorted(lib.iterdir(), key=lambda p: p.name.casefold()):
             if not child.is_dir():
                 continue
-            man = L.read_manifest(child)
+            man = L._manifest_in(child)
             rid = L.slugify(str(man.get("id") or man.get("sku") or child.name))
             if rid == L.slugify("cc.tfc") or "file-cabinet" in child.name.lower() or "filecab" in child.name.lower():
                 cands.append(child / "store" / "connectors.yaml")
@@ -827,8 +827,8 @@ def _legacy_filecab_candidates() -> list[Path]:
 
 def _installed_rom_specs() -> list[dict[str, Any]]:
     specs: list[dict[str, Any]] = []
-    for title, root in _desk_rom_roots():
-        man = L.read_manifest(root)
+    for title, root in _help_roms():  # every seated or dev-linked ROM on this desk
+        man = L._manifest_in(root)
         spec = dict(man) if isinstance(man, dict) else {}
         spec.setdefault("title", title)
         specs.append(spec)
