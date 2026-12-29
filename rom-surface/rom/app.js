@@ -3010,6 +3010,9 @@
     cabTab.hidden = cabBlocked || cab.open || cab.pop;
     $("#cabLeft").classList.toggle("is-on", cab.side === "left");
     $("#cabRight").classList.toggle("is-on", cab.side === "right");
+    $("#cabLeft").setAttribute("aria-pressed", cab.side === "left" ? "true" : "false");
+    $("#cabRight").setAttribute("aria-pressed", cab.side !== "left" ? "true" : "false");
+    $("#cabHide").setAttribute("aria-expanded", cab.open && !cab.pop ? "true" : "false");
     if (cab.open && !cab.pop) loadCab();
     refitFill();
   }
@@ -3115,7 +3118,7 @@
     if (e.origin !== originOf(cabFrame.src || cab.url)) return;
     var t = $("#cabTitle");
     if (!t) return;
-    t.textContent = d.title ? String(d.title) : "nothing open";
+    t.textContent = d.title ? String(d.title) : "sideCAB";
     t.dataset.tip = String(d.tip || "");
     t.classList.toggle("is-empty", !d.title);
   });
@@ -3152,6 +3155,15 @@
     $("#cabRight").addEventListener("click", function () { cabSet("side", "right"); });
     $("#cabHide").addEventListener("click", function () { cabSet("open", false); });
     $("#cabPop").addEventListener("click", cabPop);
+    // POSHPASS 20261228: sideCAB cartridge art in the dock bar and edge tab follows the desk skin.
+    var cabCartSync = function () {
+      var light = document.documentElement.getAttribute("data-scheme") === "light" || document.documentElement.getAttribute("data-dsc-skin") === "cc.dxl";
+      var src = "assets/icons/" + (light ? "light" : "dark") + "/sideCAB_48.png";
+      var c = document.getElementById("cabCart"); if (c && !c.src.endsWith(src)) c.src = src;
+      var t = cabTab && cabTab.querySelector(".srf-cab-tab-cart"); if (t && !t.src.endsWith(src)) t.src = src;
+    };
+    cabCartSync();
+    new MutationObserver(cabCartSync).observe(document.documentElement, { attributes: true, attributeFilter: ["data-dsc-skin", "data-scheme", "data-theme"] });
     cabTab.addEventListener("click", function () { cabSet("open", true); });
   }
   if (window.ResizeObserver) {
