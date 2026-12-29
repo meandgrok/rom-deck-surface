@@ -44,18 +44,18 @@
       "visibility": "public",
       "producer": "CC",
       "description": "The cabinet for whatever file you are on. Reads and writes through THE FILE CABINET.",
-      "latest": "0.1.4",
-      "tag": "v0.1.4",
-      "asset": "cab-tool-v0.1.4.rom",
-      "download_url": "https://github.com/meandgrok/cab-tool/releases/download/v0.1.4/cab-tool-v0.1.4.rom",
-      "sha256_url": "https://github.com/meandgrok/cab-tool/releases/download/v0.1.4/cab-tool-v0.1.4.rom.sha256",
-      "sha256": "cc7d3a0bf0985cacafbf1a406a764b556cfc2d10759340d427a60b94930b014c",
+      "latest": "0.1.5",
+      "tag": "v0.1.5",
+      "asset": "cab-tool-v0.1.5.rom",
+      "download_url": "https://github.com/meandgrok/cab-tool/releases/download/v0.1.5/cab-tool-v0.1.5.rom",
+      "sha256_url": "https://github.com/meandgrok/cab-tool/releases/download/v0.1.5/cab-tool-v0.1.5.rom.sha256",
+      "sha256": "da45b6cc19b955044ddaeaf4b818d2e590010fb1e2b70aeba09d2d3b100b9d37",
       "header": "https://raw.githubusercontent.com/meandgrok/cab-tool/main/header.png",
-      "changelog": "Posher sideCAB: a real title bar with icon, cabinet toggles that open tidy inline forms, a proper Word helper header, and unsaved form text that survives card switches.",
+      "changelog": "Safer card editing: your card keeps everything already in it, refused saves keep your typing, Discard clears unsaved changes, and you get a warning before closing with unsaved text.",
       "data_paths": [
         "store/"
       ],
-      "release_url": "https://github.com/meandgrok/cab-tool/releases/tag/v0.1.4",
+      "release_url": "https://github.com/meandgrok/cab-tool/releases/tag/v0.1.5",
       "pitch": "Notes and clues that stay beside the file you have open.",
       "about": "sideCAB keeps notes and clues beside the file you have open. It reads and writes through fileCAB, so your notes stay with the right file.",
       "highlights": [
@@ -63,9 +63,12 @@
         "Works hand in hand with fileCAB",
         "Your glossary and helper notes stay safe"
       ],
-      "whats_new_summary": "Posher sideCAB: a real title bar with icon, cabinet toggles that open tidy inline forms, a proper Word helper header, and unsaved form text that survives card switches.",
+      "whats_new_summary": "Safer card editing: your card keeps everything already in it, refused saves keep your typing, Discard clears unsaved changes, and you get a warning before closing with unsaved text.",
       "whats_new": [
-        "Posher sideCAB: a real title bar with icon, cabinet toggles that open tidy inline forms, a proper Word helper header, and unsaved form text that survives card switches."
+        "Editing a card now keeps everything already in that card.",
+        "If a save is refused, sideCAB tells you and keeps what you typed.",
+        "Discard now clears your unsaved changes and brings back the saved values.",
+        "You'll get a warning before closing if you have unsaved text."
       ]
     },
     {
@@ -642,20 +645,20 @@
       "visibility": "public",
       "producer": "Big Box",
       "description": "One bay per product, where tickets move through lanes.",
-      "latest": "0.1.0",
-      "tag": "v0.1.0",
-      "asset": "repreq-tool-v0.1.0.rom",
-      "download_url": "https://github.com/meandgrok/repreq-tool/releases/download/v0.1.0/repreq-tool-v0.1.0.rom",
-      "sha256_url": "https://github.com/meandgrok/repreq-tool/releases/download/v0.1.0/repreq-tool-v0.1.0.rom.sha256",
-      "sha256": "8b23844c29bbe84cbe403a59bdec98ef512c52a5e7aa48744669ab55334fcfff",
+      "latest": "0.2.0",
+      "tag": "v0.2.0",
+      "asset": "repreq-tool-v0.2.0.rom",
+      "download_url": "https://github.com/meandgrok/repreq-tool/releases/download/v0.2.0/repreq-tool-v0.2.0.rom",
+      "sha256_url": "https://github.com/meandgrok/repreq-tool/releases/download/v0.2.0/repreq-tool-v0.2.0.rom.sha256",
+      "sha256": "4c5c6d479e3e2c6fa7a31b91494f225f3474a060f45ed922fd5a5a1a9e86a290",
       "header": "https://raw.githubusercontent.com/meandgrok/repreq-tool/main/header.png",
-      "changelog": "The first release of bugBAY for Rosewood OS.",
+      "changelog": "bugBAY v0.2.0 turns each bug into a message board thread, with replies from your window or phone and a feed of the latest posts.",
       "data_paths": [
         "store/",
         "data/",
         "cache/"
       ],
-      "release_url": "https://github.com/meandgrok/repreq-tool/releases/tag/v0.1.0",
+      "release_url": "https://github.com/meandgrok/repreq-tool/releases/tag/v0.2.0",
       "pitch": "A tidy bay for every bug and request.",
       "about": "bugBAY keeps bugs and requests on your own computer, with one bay for each product. File a ticket, add a reply, and follow it as it moves through the lanes. You can also ask Grok to help and watch the changes appear.",
       "highlights": [
@@ -663,11 +666,13 @@
         "Replies and live ticket updates",
         "Drive it with Grok"
       ],
-      "whats_new_summary": "The first release of bugBAY for Rosewood OS.",
+      "whats_new_summary": "Each bug is now a message board thread, with replies from your window or phone and a feed of the latest posts.",
       "whats_new": [
-        "Keep bugs and requests in a separate bay for each product, and move tickets through lanes.",
-        "Reply to tickets from the desk, or ask Grok to file, reply to and move tickets for you.",
-        "If a save fails because bugBAY isn't running, it tells you and keeps what you wrote so you can try again."
+        "Each bug now reads like a message board thread.",
+        "Reply to any post from the bugBAY window or your phone.",
+        "See the latest posts across all your bays in the Feed.",
+        "Your agents can see which replies they haven't read yet.",
+        "Lanes work as before, and your existing tickets are kept when you update."
       ]
     },
     {
@@ -678,20 +683,20 @@
       "visibility": "public",
       "producer": "MIRA",
       "description": "A local studio for writing pages, Markdown, Sky templates, and shared CSS styles.",
-      "latest": "0.1.0",
-      "tag": "v0.1.0",
-      "asset": "mira-ide-studio-v0.1.0.rom",
-      "download_url": "https://github.com/meandgrok/mira-ide-studio/releases/download/v0.1.0/mira-ide-studio-v0.1.0.rom",
-      "sha256_url": "https://github.com/meandgrok/mira-ide-studio/releases/download/v0.1.0/mira-ide-studio-v0.1.0.rom.sha256",
-      "sha256": "afb9575d6b97210baa5de31d2890338520c52bbcbe492d034f2f064f878b2c19",
+      "latest": "0.1.1",
+      "tag": "v0.1.1",
+      "asset": "mira-ide-studio-v0.1.1.rom",
+      "download_url": "https://github.com/meandgrok/mira-ide-studio/releases/download/v0.1.1/mira-ide-studio-v0.1.1.rom",
+      "sha256_url": "https://github.com/meandgrok/mira-ide-studio/releases/download/v0.1.1/mira-ide-studio-v0.1.1.rom.sha256",
+      "sha256": "fb31249ebf9d442634e311447ef665deeac09f99a987b56c28e04755eba052be",
       "header": "https://raw.githubusercontent.com/meandgrok/mira-ide-studio/main/header.png",
-      "changelog": "The first release of miraIDE for Rosewood OS.",
+      "changelog": "The editor fills the whole right side of the window now.",
       "data_paths": [
         "store/",
         "data/",
         "cache/"
       ],
-      "release_url": "https://github.com/meandgrok/mira-ide-studio/releases/tag/v0.1.0",
+      "release_url": "https://github.com/meandgrok/mira-ide-studio/releases/tag/v0.1.1",
       "pitch": "Write your pages and see them come to life.",
       "about": "miraIDE is a little studio on your own computer for making pages and small websites. Write in Markdown or Sky, adjust your shared styles, and watch the live preview change as you work. Deleted files go to a trash folder, and miraIDE won't save over a file that changed on disk after you opened it.",
       "highlights": [
@@ -699,11 +704,10 @@
         "Shared styles with a color picker",
         "Deleted files stay in the trash"
       ],
-      "whats_new_summary": "The first release of miraIDE for Rosewood OS.",
+      "whats_new_summary": "The editor fills the whole right side of the window now.",
       "whats_new": [
-        "Write Markdown and Sky pages and see them in a live preview as you type.",
-        "Edit shared styles and pick colors for your page palettes.",
-        "Ask Grok to help read, edit and preview your pages and styles."
+        "The editor now fills the whole right side of the window, without the empty frame around it.",
+        "The buttons above the editor line up properly and stay in view in smaller windows."
       ]
     },
     {
