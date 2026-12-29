@@ -3214,7 +3214,7 @@ class Handler(SimpleHTTPRequestHandler):
                 reason = drive_surface.dirty_reason_for(live, entry)
                 return refuse_close(reason, details=live)
 
-        if action in ("open", "fullscreen") and not r.get("docked"):
+        if action in ("open", "fullscreen") and not r.get("docked") and not r.get("desk_window"):
             if not self._rom_ok(L.slugify(rid)):
                 return 403, {"ok": False, "error": f"{rname} is not allowed on this desk"}
             spec = open_spec(rid)

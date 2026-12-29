@@ -447,6 +447,26 @@ def list_roms(
             "docked": _compact(tid) in {"cccab", "sidecab"},
         }
 
+    # grokCHAT (cc.grk) and roseWEB (cc.web) are built-in desk windows, not seated cartridges,
+    # so they are always listed and can be driven like any ROM.
+    for wid, wname in (("cc.grk", "grokCHAT"), ("cc.web", "roseWEB")):
+        if wid not in by_id:
+            by_id[wid] = {
+                "id": wid,
+                "sku": wid,
+                "name": wname,
+                "version": str(host_version or ""),
+                "launchable": True,
+                "warm": True,
+                "has_manual": False,
+                "manual_kind": None,
+                "manual_path": None,
+                "cli": None,
+                "root": "",
+                "docked": False,
+                "desk_window": True,
+            }
+
     # Include the Rosewood host desktop itself (cc.srf)
     host_manual = (Path(host_dir).resolve() / "DRIVE.md")
     has_hm = host_manual.is_file()

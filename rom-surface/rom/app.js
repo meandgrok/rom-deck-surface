@@ -2496,6 +2496,7 @@
   function tabFolds() { try { return JSON.parse(localStorage.getItem("cc.srf.tabfold") || "{}") || {}; } catch (e) { return {}; } }
   function drawDock() {
     if (!pillsEl) return;
+    paintGrok(); // the dock Grok button shows grokCHAT as running however it was opened
     pillsEl.innerHTML = "";
     var ids = dockIds(), into = {}, tabs = {}, folds = tabFolds();
     if (!search.value.trim()) ids.forEach(function (id) {
@@ -4088,9 +4089,12 @@
         // cross-origin window that does not answer still can't be confirmed.
         var readable = false;
         try { readable = !!(frame && frame.contentWindow && frame.contentWindow.document && frame.contentWindow.document.documentElement); } catch (e) { readable = false; }
+        // grokCHAT / roseWEB are the desk's own windows (no ROM frame to ask): nothing to save.
+        var ownWindow = !!(wc.spec && wc.spec.web);
         var confirmed = !expired && !changed && (
           (reply && reply.dirty === false) || (!reply && markers.clean) ||
-          (!reply && readable && !markers.dirty)
+          (!reply && readable && !markers.dirty) ||
+          (ownWindow && !reply && !markers.dirty)
         );
         if (dirty || !confirmed) {
           var doc = driveDocument(wc);
