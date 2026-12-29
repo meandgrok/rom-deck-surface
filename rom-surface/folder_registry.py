@@ -214,6 +214,70 @@ def _complete_registry_file(p: Path) -> bool:
     return len(_keep_rows(doc.get("connectors"))) == len(doc.get("connectors"))
 
 
+REMOVED_ROM_PREFIX = "rom:"
+
+
+def _rom_key(name: Any) -> str:
+    return str(name or "").strip().casefold()
+
+
+def split_removed(raw: Any) -> tuple[list[str], list[str]]:
+    """Split the removed: list into (canonical paths, ROM keys).
+
+    A removal is recorded for the exact path and, when the folder belongs to a ROM, for that ROM
+    as "rom:<name>". Old readers treat a "rom:" entry as a path that matches no folder, so it is
+    harmless to them, and every writer keeps entries it does not recognise.
+    """
+    paths: list[str] = []
+    roms: list[str] = []
+    if not isinstance(raw, list):
+        return paths, roms
+    for item in raw:
+        s = str(item or "").strip()
+        if not s:
+            continue
+        if s.casefold().startswith(REMOVED_ROM_PREFIX):
+            k = _rom_key(s[len(REMOVED_ROM_PREFIX):])
+            if k and k not in roms:
+                roms.append(k)
+            continue
+        k = real_key(s)
+        if k and k not in paths:
+            paths.append(k)
+    return paths, roms
+
+
+def _join_removed(paths: list[str], roms: list[str]) -> list[str]:
+    return list(paths) + [REMOVED_ROM_PREFIX + r for r in roms]
+
+
+def rom_folder_owner(path: str | Path, mypi_root: Path | None = None, app_data: Path | None = None) -> str:
+    """ROM key for a folder that is one of a ROM's own data folders, else ""."""
+    try:
+        p = Path(real_key(path))
+    except (OSError, ValueError):
+        return ""
+    parent = p.parent
+    base = p.name.casefold()
+    if not base:
+        return ""
+    if parent.name.casefold() == ".mypi":
+        if base in SKIP_MYPI_DIRS or base == "users":
+            return ""
+        return _rom_key(LEGACY_MYPI_FOLDER_ROM.get(base, p.name))
+    if parent.name.casefold() == "app-data":
+        return base
+    return ""
+
+
+def _read_removed_raw(reg_path: Path) -> Any:
+    try:
+        doc = _parse_yaml_or_json(reg_path.read_text(encoding="utf-8-sig"))
+    except OSError:
+        return None
+    return doc.get("removed") if isinstance(doc, dict) else None
+
+
 def read_registry(reg_path: Path) -> tuple[list[dict[str, Any]], list[str], dict[str, Any], bool]:
     """Return (rows, removed, header_meta, valid_file)."""
     if not reg_path.is_file():
@@ -226,7 +290,7 @@ def read_registry(reg_path: Path) -> tuple[list[dict[str, Any]], list[str], dict
     if not isinstance(doc, dict) or "connectors" not in doc:
         return [], [], {"schema": SCHEMA, "sku": SKU}, False
     rows = _keep_rows(doc.get("connectors"))
-    removed = _keep_removed(doc.get("removed"))
+    removed = split_removed(doc.get("removed"))[0]
     head = {k: v for k, v in doc.items() if k not in ("connectors", "removed")}
     head.setdefault("schema", SCHEMA)
     head.setdefault("sku", SKU)
@@ -385,6 +449,7 @@ def sync_registry(
             # file is the newer good copy: put it back instead of throwing it away.
             tmp_valid = _complete_registry_file(tmp_path)
             _, _, _, cur_valid = read_registry(reg_path)
+            cur_valid = cur_valid and reg_path.is_file() and reg_path.stat().st_size > 0
             try:
                 if tmp_valid and not cur_valid:
                     os.replace(tmp_path, reg_path)
@@ -395,7 +460,11 @@ def sync_registry(
                 pass
 
         rows, removed, head, valid = read_registry(reg_path)
+        removed_roms: list[str] = split_removed(_read_removed_raw(reg_path))[1] if valid else []
         migrated_from: str | None = None
+        problems: list[str] = []
+        if reg_path.is_file() and not valid:
+            problems.append(f"registry {reg_path} exists but could not be read as a folder list")
 
         # Migrate from legacy fileCAB connectors if registry does not exist or is invalid/corrupt
         if not valid:
@@ -407,6 +476,78 @@ def sync_registry(
                 _copy_icons_from_legacy(src_file, mypi_root / "connector-icons")
 
         removed_set = set(removed)
+
+        # Removals recorded for a ROM ("rom:<name>"), plus removals recorded only as a path
+        # (older fileCAB/fileFIND) whose folder is one of a ROM's own folders.
+        stored_roms = list(removed_roms)
+        inferred: list[str] = []
+        for rp in removed:
+            owner = rom_folder_owner(rp)
+            if owner and owner not in inferred:
+                inferred.append(owner)
+        force_write = False
+
+        def _row_owner(r: dict[str, Any]) -> str:
+            return rom_folder_owner(r.get("path") or "") or _rom_key(r.get("rom"))
+
+        def _is_empty(folder: Path) -> bool:
+            try:
+                return (not folder.is_dir()) or not any(folder.iterdir())
+            except OSError:
+                return False
+
+        # A ROM stays removed while a removed path still names one of its folders. A stored
+        # "rom:" marker whose paths were cleared (added back) ends, unless an empty folder of
+        # that ROM is the only thing listed for it.
+        active: list[str] = list(inferred)
+        for k in stored_roms:
+            if k not in active:
+                active.append(k)
+        removed_roms = active
+
+        if removed_roms:
+            kept_rows = []
+            for r in rows:
+                owner = _row_owner(r)
+                if owner and owner in removed_roms and str(r.get("name") or "") not in ("My Files", "Help"):
+                    folder = Path(str(r.get("path") or ""))
+                    if _is_empty(folder):
+                        # Came back by mistake (e.g. an empty .mypi/<ROM> made after .mypi/decks
+                        # was removed). Unlist it; the folder stays on disk.
+                        rk = real_key(folder)
+                        if rk and rk not in removed_set:
+                            removed.append(rk)
+                            removed_set.add(rk)
+                        problems.append(f"{r.get('name')} ({folder}) belongs to removed ROM {owner}; unlisted, files kept")
+                        force_write = True
+                        continue
+                kept_rows.append(r)
+            rows = kept_rows
+            listed = {_row_owner(r) for r in rows}
+            removed_roms = [k for k in removed_roms if k in inferred or k not in listed]
+
+        # Adding a removed ROM folder back: if the folder added is an empty one of that ROM
+        # while the folder that holds its files is still removed, point the one entry at the
+        # folder with the files. Nothing is moved or deleted.
+        restored: list[str] = []
+        for k in stored_roms:
+            if k in removed_roms:
+                continue
+            restored.append(k)
+        for r in rows if restored else []:
+            owner = _row_owner(r)
+            if owner not in restored or not _is_empty(Path(str(r.get("path") or ""))):
+                continue
+            candidates = [Path(rp) for rp in removed if rom_folder_owner(rp) == owner]
+            with_files = [c for c in candidates if not _is_empty(c)]
+            if len(with_files) == 1:
+                target = with_files[0]
+                r["path"] = str(target.resolve())
+                tk = real_key(target)
+                removed = [rp for rp in removed if rp != tk]
+                removed_set.discard(tk)
+                force_write = True
+
         rows = _dedupe_rows(rows, removed_set)
         seen_real = {real_key(r["path"]) for r in rows}
         seen_ids = {str(r["id"]) for r in rows}
@@ -423,6 +564,9 @@ def sync_registry(
                 return False
             rk = real_key(folder)
             if not rk or rk in seen_real or rk in removed_set:
+                return False
+            owner = rom_folder_owner(folder) or _rom_key(rom_name)
+            if owner and owner in removed_roms and name not in ("My Files", "Help"):
                 return False
             cid = secrets.token_hex(4)
             while cid in seen_ids:
@@ -499,6 +643,18 @@ def sync_registry(
             if folder_name.lower() in by_rom_lower:
                 continue
             target = mypi_root / folder_name
+            legacy_here = [
+                mypi_root / lf for lf, rn in LEGACY_MYPI_FOLDER_ROM.items()
+                if _rom_key(rn) in (_rom_key(title), _rom_key(folder_name))
+            ]
+            if not target.exists() and any(lf.is_dir() for lf in legacy_here):
+                for lf in legacy_here:
+                    if lf.is_dir():
+                        _register(title or folder_name, lf, rom_name=title or folder_name)
+                continue
+            # The user removed this ROM's folder: don't make or list another folder for it.
+            if _rom_key(title or folder_name) in removed_roms or _rom_key(folder_name) in removed_roms:
+                continue
             # If the user previously removed .mypi/<folder_name>, respect that removal.
             if real_key(target) in removed_set:
                 continue
@@ -515,8 +671,38 @@ def sync_registry(
             target.mkdir(parents=True, exist_ok=True)
             _register(title or folder_name, target, rom_name=title or folder_name)
 
-        if not valid or added or migrated_from or recovered_tmp:
-            write_registry_atomic(reg_path, rows, removed, head)
+        # One ROM, one entry: an empty .mypi/<ROM> or app-data/<ROM> folder is not listed beside
+        # another folder of the same ROM that holds its files (e.g. datBOX in .mypi/decks).
+        # Only the list changes; folders on disk are left alone.
+        owners_with_files = {
+            _row_owner(r) for r in rows
+            if _row_owner(r) and not _is_empty(Path(str(r.get("path") or "")))
+        }
+        if owners_with_files:
+            kept_rows = []
+            for r in rows:
+                owner = _row_owner(r)
+                if (
+                    owner and owner in owners_with_files
+                    and str(r.get("name") or "") not in ("My Files", "Help")
+                    and _is_empty(Path(str(r.get("path") or "")))
+                ):
+                    force_write = True
+                    continue
+                kept_rows.append(r)
+            rows = kept_rows
+
+        stored_removed = _join_removed(removed, removed_roms)
+        prev_removed_raw = _read_removed_raw(reg_path) if reg_path.is_file() else None
+        prev_joined = None
+        if isinstance(prev_removed_raw, list):
+            pp, pr = split_removed(prev_removed_raw)
+            prev_joined = _join_removed(pp, pr)
+        markers_changed = (prev_joined or []) != stored_removed
+        if not valid or added or migrated_from or recovered_tmp or force_write or markers_changed:
+            write_registry_atomic(reg_path, rows, stored_removed, head)
+        if not reg_path.is_file():
+            problems.append(f"registry {reg_path} was not written")
 
         return {
             "ok": True,
@@ -525,4 +711,5 @@ def sync_registry(
             "added": added,
             "migrated_from": migrated_from,
             "recovered_tmp": recovered_tmp,
+            "problems": problems,
         }

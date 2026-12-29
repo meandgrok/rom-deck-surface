@@ -838,7 +838,7 @@ def _installed_rom_specs() -> list[dict[str, Any]]:
 def sync_folder_registry() -> dict[str, Any]:
     """Seed/migrate .mypi/connectors.yaml and register installed/dev-linked ROM folders."""
     try:
-        return _folder_registry.sync_registry(
+        res = _folder_registry.sync_registry(
             mypi_root=_MYPI,
             my_files=my_files_dir(),
             help_dir=help_binder_dir(),
@@ -847,8 +847,22 @@ def sync_folder_registry() -> dict[str, Any]:
             legacy_candidates=_legacy_filecab_candidates(),
         )
     except Exception as exc:
-        _log(f"folders: sync failed: {exc}")
+        import traceback
+        _log(f"folders: registry sync failed: {type(exc).__name__}: {exc}")
+        for line in traceback.format_exc().strip().splitlines()[-4:]:
+            _log(f"folders:   {line.strip()}")
+        try:
+            sys.stderr.write(f"folders: registry sync failed: {type(exc).__name__}: {exc}\n")
+        except Exception:  # noqa: BLE001
+            pass
         return {"ok": False, "error": str(exc)}
+    for problem in (res.get("problems") or []) if isinstance(res, dict) else []:
+        _log(f"folders: {problem}")
+    if isinstance(res, dict) and res.get("migrated_from"):
+        _log(f"folders: migrated folder list from {res.get('migrated_from')}")
+    if isinstance(res, dict) and res.get("recovered_tmp"):
+        _log("folders: recovered an interrupted registry write")
+    return res
 
 
 def help_binder_dir() -> Path:
