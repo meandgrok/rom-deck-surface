@@ -10,12 +10,12 @@
       "visibility": "public",
       "producer": "CC",
       "description": "A cabinet of folder connectors. Open a folder, preview a file, pop it onto the desk.",
-      "latest": "0.1.6",
-      "tag": "v0.1.6",
-      "asset": "file-cabinet-tool-v0.1.6.rom",
-      "download_url": "https://github.com/meandgrok/file-cabinet-tool/releases/download/v0.1.6/file-cabinet-tool-v0.1.6.rom",
-      "sha256_url": "https://github.com/meandgrok/file-cabinet-tool/releases/download/v0.1.6/file-cabinet-tool-v0.1.6.rom.sha256",
-      "sha256": "4dad639052953f06466f01451bf48e36c0e34fedcebbfdf0ac9ca1c464c0acf1",
+      "latest": "0.1.7",
+      "tag": "v0.1.7",
+      "asset": "file-cabinet-tool-v0.1.7.rom",
+      "download_url": "https://github.com/meandgrok/file-cabinet-tool/releases/download/v0.1.7/file-cabinet-tool-v0.1.7.rom",
+      "sha256_url": "https://github.com/meandgrok/file-cabinet-tool/releases/download/v0.1.7/file-cabinet-tool-v0.1.7.rom.sha256",
+      "sha256": "b6e98ffd74041217e55c9efb25cf008231af0102d8b18e9119d70c295b137a84",
       "header": "https://raw.githubusercontent.com/meandgrok/file-cabinet-tool/main/header.png",
       "changelog": "fileCAB v0.1.6 brings fileCAB's notices onto the Rosewood desktop and keeps the sidebar button in the same spot when the sidebar is folded.",
       "data_paths": [
@@ -31,8 +31,8 @@
       ],
       "whats_new_summary": "Notices appear on the Rosewood desktop, and the sidebar button stays put when the sidebar is folded.",
       "whats_new": [
-        "When fileCAB is open in a Rosewood window, its notices now appear at the top center of the Rosewood desktop and are recorded in Mira Terminal, instead of staying inside the fileCAB window.",
-        "The sidebar button now sits at the left of the sidebar, in the same spot whether the sidebar is open or folded into its slim strip.",
+        "Private (clasped) diary folders stay hidden in fileCAB, including their photos and anything of theirs in the trash.",
+        "fileCAB refuses a connected folder that is itself a private diary folder or sits inside one.",
         "Your folders, files, and connections are kept when updating."
       ]
     },
