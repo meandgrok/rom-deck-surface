@@ -209,18 +209,18 @@
       "visibility": "public",
       "producer": "CC",
       "description": "Decks of rosedocs as bins in columns. Pick a bin, open a card, read or edit it.",
-      "latest": "0.1.5",
-      "tag": "v0.1.5",
-      "asset": "datbox-tool-v0.1.5.rom",
-      "download_url": "https://github.com/meandgrok/datbox-tool/releases/download/v0.1.5/datbox-tool-v0.1.5.rom",
-      "sha256_url": "https://github.com/meandgrok/datbox-tool/releases/download/v0.1.5/datbox-tool-v0.1.5.rom.sha256",
-      "sha256": "b5eeacde927c097834fc6bd771ad9cf894a13520f00d4fc46898c44c669a1534",
+      "latest": "0.1.6",
+      "tag": "v0.1.6",
+      "asset": "datbox-tool-v0.1.6.rom",
+      "download_url": "https://github.com/meandgrok/datbox-tool/releases/download/v0.1.6/datbox-tool-v0.1.6.rom",
+      "sha256_url": "https://github.com/meandgrok/datbox-tool/releases/download/v0.1.6/datbox-tool-v0.1.6.rom.sha256",
+      "sha256": "c28236c12aed4fd863b0622f39243791fd81fb645fdbb9b281ee97f8994ff037",
       "header": "https://raw.githubusercontent.com/meandgrok/datbox-tool/main/header.png",
-      "changelog": "Loose ends now include links from your cards' details, and an entry moves to Called for when a second card mentions it. Historical dates, such as dates in 1940, now stay on the correct day instead of shifting back one day. Grok can now drive datBOX for you, and datBOX won't close while you have unsaved edits.",
+      "changelog": "datBOX v0.1.6 keeps everything already in a card's file when saving, keeps your typed text if a save is refused, and asks before leaving unsaved page edits.",
       "data_paths": [
         "store/"
       ],
-      "release_url": "https://github.com/meandgrok/datbox-tool/releases/tag/v0.1.5",
+      "release_url": "https://github.com/meandgrok/datbox-tool/releases/tag/v0.1.6",
       "pitch": "Notes arranged as bins you can browse like cards.",
       "about": "datBOX arranges your notes as decks of bins in columns. Pick a bin, open a card, and read or edit it.",
       "highlights": [
@@ -228,11 +228,13 @@
         "Open a card to read or edit",
         "Your decks and cards stay safe"
       ],
-      "whats_new_summary": "More complete Loose ends, corrected historical dates, and Drive it with Grok with protection for unsaved edits.",
+      "whats_new_summary": "Safer saving and better protection for unsaved writing.",
       "whats_new": [
-        "Loose ends now include links from your cards' details, and an entry moves to Called for when a second card mentions it.",
-        "Historical dates, such as dates in 1940, now stay on the correct day instead of shifting back one day.",
-        "Grok can now drive datBOX for you, and datBOX won't close while you have unsaved edits."
+        "Saving a card keeps everything already in its file, including comments, extra fields and notes.",
+        "Your typed text stays in the field if a save is refused.",
+        "datBOX asks before leaving unsaved page edits.",
+        "New stamps get their own ids.",
+        "Details lost when saving with an earlier version can't be restored by this update."
       ]
     },
     {
