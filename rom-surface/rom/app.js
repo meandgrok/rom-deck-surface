@@ -707,6 +707,9 @@
   function dragger(handle, w, mode) {
     handle.addEventListener("pointerdown", function (e) {
       if (e.button !== 0) return;
+      // A press on a button inside the handle (the Grok launcher's minimize / maximize / close)
+      // stays a click: capturing the pointer here would retarget the click to the bar.
+      if (e.target !== handle && e.target.closest && e.target.closest("button, input, a, select, textarea")) return;
       e.preventDefault(); e.stopPropagation();
       handle.setPointerCapture(e.pointerId); front(w); busy(true); gripW = w;
       var sx = e.clientX, sy = e.clientY, ox = w.x, oy = w.y, ow = w.w, oh = w.h;
@@ -4832,6 +4835,11 @@
       if (e.target.closest && e.target.closest("button")) return;
       e.preventDefault();
       toggleMax(w);
+    });
+    bar.addEventListener("contextmenu", function (e) {
+      e.preventDefault(); e.stopPropagation();
+      front(w);
+      showWinMenu(w, e.clientX, e.clientY);
     });
     bar.addEventListener("pointerdown", function (e) {
       if (e.button !== 0 || w.max) return;

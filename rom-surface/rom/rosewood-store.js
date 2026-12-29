@@ -888,6 +888,27 @@
     if (prod) { openProduct(prod.getAttribute("data-product")); }
   });
 
+  // Clicking outside the Store window (on its backdrop) closes it. Both press and release
+  // must land on the backdrop, so a drag that starts inside the Store never closes it.
+  var storeBackdropDown = false;
+  function onStoreBackdrop(e) {
+    if (e.target !== dlg) return false;
+    var rc = win.getBoundingClientRect();
+    return !(e.clientX >= rc.left && e.clientX <= rc.right && e.clientY >= rc.top && e.clientY <= rc.bottom);
+  }
+  dlg.addEventListener("pointerdown", function (e) { storeBackdropDown = e.button === 0 && onStoreBackdrop(e); });
+  dlg.addEventListener("click", function (e) {
+    var outside = storeBackdropDown && onStoreBackdrop(e);
+    storeBackdropDown = false;
+    if (!outside) return;
+    var back = dlg.querySelector("#rwStoreModal");
+    if (back && !back.hidden) { back.hidden = true; return; }
+    var un = document.getElementById("uninstallAsk");
+    if (un && un.open) return;
+    closeMenus();
+    dlg.close();
+  });
+
   dlg.addEventListener("keydown", function (e) {
     if (e.key === "Escape") {
       if (!cartMenu.hidden || !moreMenu.hidden) { e.preventDefault(); e.stopPropagation(); closeMenus(); return; }
