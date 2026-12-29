@@ -742,6 +742,18 @@ def sync_registry(
         if help_dir is not None and help_dir.is_dir():
             _register("Help", help_dir, color="#DFB460")
 
+        # Account records are private. Earlier builds of this update could list this folder
+        # automatically; take those automatic entries out without touching the files.
+        account_dir = real_key(mypi_root / "users")
+        kept_rows = [
+            r for r in rows
+            if not (real_key(r.get("path") or "") == account_dir
+                    and str(r.get("rom") or "").casefold() == "users")
+        ]
+        if len(kept_rows) != len(rows):
+            rows = kept_rows
+            force_write = True
+
         # 2. Register existing data folders already in .mypi/ (skipping libs, skins, system dirs)
         try:
             mypi_children = sorted(mypi_root.iterdir(), key=lambda p: p.name.casefold())
@@ -751,7 +763,7 @@ def sync_registry(
             if not child.is_dir():
                 continue
             low = child.name.lower()
-            if child.name.startswith((".", "~")) or low in SKIP_MYPI_DIRS:
+            if child.name.startswith((".", "~")) or low in SKIP_MYPI_DIRS or low == "users":
                 continue
             rom_label = LEGACY_MYPI_FOLDER_ROM.get(low, child.name)
             _register(rom_label, child, rom_name=rom_label)
@@ -782,6 +794,8 @@ def sync_registry(
             if title and title.lower() in by_rom_lower:
                 continue
             if folder_name.lower() in by_rom_lower:
+                continue
+            if folder_name.casefold() == "users":
                 continue
             target = mypi_root / folder_name
             legacy_here = [

@@ -173,3 +173,34 @@ def test_clasped_path_refused():
         link.symlink_to(clasped)
         assert fr.is_clasped_path(clasped)
         assert fr.is_clasped_path(link)
+
+
+def test_account_folder_is_not_shared_automatically():
+    with tempfile.TemporaryDirectory(prefix="reg-users-") as td:
+        root = Path(td)
+        mypi = root / ".mypi"
+        users = mypi / "users"
+        users.mkdir(parents=True)
+        record = users / "account.yaml"
+        record.write_text("private", encoding="utf-8")
+        sync = lambda: fr.sync_registry(
+            mypi, my_files=root / "my-files",
+            roms=[{"id": "cc.usr", "title": "Users"}], include_home_rosewood=False)
+        reg = mypi / "connectors.yaml"
+
+        sync()
+        rows, removed, head, _ = fr.read_registry(reg)
+        assert not any(fr.real_key(r["path"]) == fr.real_key(users) for r in rows)
+
+        entry = {"id": "u1", "name": "users", "path": str(users), "rom": "users"}
+        fr.write_registry_atomic(reg, rows + [entry], removed, head)
+        sync()
+        rows, removed, head, _ = fr.read_registry(reg)
+        assert not any(fr.real_key(r["path"]) == fr.real_key(users) for r in rows)
+        assert record.read_text(encoding="utf-8") == "private"
+
+        manual = {"id": "u2", "name": "Accounts", "path": str(users)}
+        fr.write_registry_atomic(reg, rows + [manual], removed, head)
+        sync()
+        rows, _, _, _ = fr.read_registry(reg)
+        assert any(r["id"] == "u2" for r in rows)
