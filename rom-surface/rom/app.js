@@ -1825,6 +1825,36 @@
     }, 0);
   });
 
+  function isFileCabId(id, w) {
+    var s = String(id || "").toLowerCase();
+    var chip = w && w.spec ? String(w.spec.chip || "").toLowerCase() : "";
+    return s === "cc.tfc" || chip === "cc.tfc" || s.indexOf("file-cabinet") >= 0 || s.indexOf("filecab") >= 0;
+  }
+  // Drive "open fileCAB <guide>": a Help booklet name (or help/<booklet>/<guide>) opens that
+  // booklet in fileCAB, the same way the cartridge menu's "Open Help booklet" does.
+  function helpBookletFor(item) {
+    var s = String(item || "").trim().replace(/\\/g, "/").replace(/^\/+/, "");
+    var m = /^help\/(.+)$/i.exec(s);
+    if (m) s = m[1];
+    var first = s.split("/")[0].trim();
+    for (var i = 0; i < helpBookletsCache.length; i++) {
+      var b = String(helpBookletsCache[i]).trim();
+      if (b.toLowerCase() === s.toLowerCase() || b.toLowerCase() === first.toLowerCase()) return b;
+    }
+    return "";
+  }
+  function deliverHelpBooklet(id, booklet) {
+    var tries = 0;
+    (function tick() {
+      var w = wins[id];
+      if (w && w.frame && (w.frame.getAttribute("src") || "")) {
+        tell(w, { t: "open-help-booklet", booklet: booklet });
+        setTimeout(function () { if (wins[id] === w) tell(w, { t: "open-help-booklet", booklet: booklet }); }, 900);
+        return;
+      }
+      if (tries++ < 60) setTimeout(tick, 150);
+    })();
+  }
   function deliverOpen(id, path) {
     if (!path) return;
     var tries = 0;
@@ -3911,11 +3941,18 @@
           if (op.item) {
             delete winDoc[id];
             winItem[id] = String(op.item);
-            deliverOpen(id, String(op.item));
+            if (isFileCabId(id, w)) {
+              var want = String(op.item);
+              Promise.resolve(fetchHelpBooklets()).catch(function () {}).then(function () {
+                var booklet = helpBookletFor(want);
+                if (booklet) deliverHelpBooklet(id, booklet);
+                else deliverOpen(id, want);
+              });
+            } else deliverOpen(id, String(op.item));
             cabRelay(String(op.item), w);
           }
         }
-        driveAck(cmdId, { ok: !!w });
+        driveAck(cmdId, w ? { ok: true } : { ok: false, error: "the window did not open" });
       });
       return;
     }
@@ -4027,8 +4064,14 @@
         var dirty = closeIsDirty(wc, reply);
         var expired = op.deadline && Date.now() > Number(op.deadline);
         var changed = wc.frame !== frame || (frame && (frame.src !== loadedSrc || frame.contentWindow !== loadedWindow));
+        // Confirmed saved: the window answered dirty:false, it carries a clean marker, or it is a
+        // readable (same-origin) window that shows no dirty signal and did not answer. A
+        // cross-origin window that does not answer still can't be confirmed.
+        var readable = false;
+        try { readable = !!(frame && frame.contentWindow && frame.contentWindow.document && frame.contentWindow.document.documentElement); } catch (e) { readable = false; }
         var confirmed = !expired && !changed && (
-          (reply && reply.dirty === false) || (!reply && markers.clean)
+          (reply && reply.dirty === false) || (!reply && markers.clean) ||
+          (!reply && readable && !markers.dirty)
         );
         if (dirty || !confirmed) {
           var doc = driveDocument(wc);

@@ -3244,6 +3244,14 @@ class Handler(SimpleHTTPRequestHandler):
         if action == "close":
             drive_surface.set_dirty(rid, False)
 
+        # A desk that answered "not opened" is a failed open: never report "Opened".
+        if action in ("open", "fullscreen") and isinstance(ack, dict) and ack.get("ok") is False:
+            why = str(ack.get("error") or "the desk could not open it")
+            msg = f"Could not open {rname}: {why}"
+            drive_surface.log_drive_action(DATA, actor, msg, kind="warn", broadcast_fn=broadcast, who=self.who)
+            return 409, {"ok": False, "action": action, "rom": rid, "name": rname, "actor": actor,
+                         "error": msg, "ack": True}
+
         verb_labels = {
             "open": f"Opened {rname}" + (f" at {item}" if item else ""),
             "focus": f"Focused {rname}",
