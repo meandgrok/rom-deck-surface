@@ -436,19 +436,19 @@
       "visibility": "public",
       "producer": "ELLE",
       "description": "Tiny SimCity on Mars: one top-down landing zone with roads, power, habitats, 6-slot greenhouses, TerraFab and Earth orders.",
-      "latest": "0.1.3",
-      "tag": "v0.1.3",
-      "asset": "first-colony-v2-v0.1.3.rom",
-      "download_url": "https://github.com/meandgrok/first-colony-v2/releases/download/v0.1.3/first-colony-v2-v0.1.3.rom",
-      "sha256_url": "https://github.com/meandgrok/first-colony-v2/releases/download/v0.1.3/first-colony-v2-v0.1.3.rom.sha256",
-      "sha256": "43bad201f1c3f5b779457c3ba8710595623b83dcac29634a4949352a17372145",
+      "latest": "0.1.4",
+      "tag": "v0.1.4",
+      "asset": "first-colony-v2-v0.1.4.rom",
+      "download_url": "https://github.com/meandgrok/first-colony-v2/releases/download/v0.1.4/first-colony-v2-v0.1.4.rom",
+      "sha256_url": "https://github.com/meandgrok/first-colony-v2/releases/download/v0.1.4/first-colony-v2-v0.1.4.rom.sha256",
+      "sha256": "81f50a82f4c04923796d38408891d1ecf19d552b802173eb157aa9d77d31708c",
       "header": "https://raw.githubusercontent.com/meandgrok/first-colony-v2/main/header.png",
-      "changelog": "firstCOLONY v0.1.3 brings the Earth chip market, supply orders from Earth, and clearer information on your screen.",
+      "changelog": "firstCOLONY v0.1.4 opens mini games right next to the building you placed, and the map pans so the card and its building sit side by side.",
       "data_paths": [
         "store/",
         "data/"
       ],
-      "release_url": "https://github.com/meandgrok/first-colony-v2/releases/tag/v0.1.3",
+      "release_url": "https://github.com/meandgrok/first-colony-v2/releases/tag/v0.1.4",
       "pitch": "Build a tiny colony on Mars, one greenhouse at a time.",
       "about": "firstCOLONY is a tiny city builder on Mars: one top-down landing zone with roads, power, habitats, greenhouses and orders from Earth.",
       "highlights": [
@@ -456,13 +456,13 @@
         "Greenhouses and Earth orders",
         "A small TerraFab mini-game"
       ],
-      "whats_new_summary": "Earth chip market with Sell and Buy tabs, plus easier-to-read power information and map hints.",
+      "whats_new_summary": "Mini games now open next to the building you placed, and the map pans to keep both in view.",
       "whats_new": [
-        "Sell your Basic, Etched, and Precision chips on the Earth chip market, where prices change over time.",
-        "Buy seeds, building parts, and upgrades from Earth, and watch a supply rocket bring them to your colony.",
-        "Use the Left and Right arrow keys to switch between the Market's Sell and Buy tabs.",
-        "The power readout is now easier to read in the light Solar Alabaster skin.",
-        "The hint explaining how to move around the map is now fully visible, including when the Market is open."
+        "Mini games now pop up right next to the building you placed instead of in a side panel.",
+        "The map pans so the card and its building sit side by side.",
+        "Cards move when panels open or close.",
+        "Long titles wrap.",
+        "The Earth Market stays on the right."
       ]
     },
     {
