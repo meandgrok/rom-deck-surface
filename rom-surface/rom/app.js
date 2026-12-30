@@ -3806,6 +3806,40 @@
               (winDirty[id] && winDirty[id].dirty) || winCallerDirty[id]);
   }
 
+  var autosaveFlushSeq = 0;
+  function windowHasAutosave(w, reply) {
+    if (reply && reply.autosave === true) return true;
+    try {
+      var fw = w.frame && w.frame.contentWindow;
+      return !!(fw && fw.document.documentElement.dataset.autosave === "true");
+    } catch (e) { return false; }
+  }
+  function flushWindowAutosave(w) {
+    return new Promise(function (resolve) {
+      var frame = w.frame;
+      var target = frame && frame.contentWindow;
+      var origin = frame ? originOf(frame.src) : "";
+      if (!target || !origin) { resolve(false); return; }
+      var queryId = "flush-" + (++autosaveFlushSeq) + "-" + Date.now();
+      var timer = 0;
+      function finish(ok) {
+        clearTimeout(timer);
+        window.removeEventListener("message", onMessage);
+        resolve(ok);
+      }
+      function onMessage(e) {
+        var d = e.data;
+        if (!d || typeof d !== "object" || d.desk !== "cc.srf" || d.t !== "flush-autosave-done") return;
+        if (e.source !== target || e.origin !== origin || d.query_id !== queryId) return;
+        finish(d.dirty === false);
+      }
+      window.addEventListener("message", onMessage);
+      timer = setTimeout(function () { finish(false); }, 5000);
+      try { target.postMessage({ desk: "cc.srf", t: "flush-autosave", query_id: queryId }, origin); }
+      catch (e) { finish(false); }
+    });
+  }
+
   var closeRequests = new Map();
   var closeDialogQueue = Promise.resolve();
 
@@ -3829,6 +3863,19 @@
     var request = Promise.resolve(query).catch(function () { return null; }).then(function (reply) {
       if (wins[id] !== w) return false;
       if (!closeIsDirty(w, reply)) return closeNow();
+      if (windowHasAutosave(w, reply)) {
+        return flushWindowAutosave(w).then(function (saved) {
+          if (wins[id] !== w) return false;
+          if (saved && !driveMarkers(w).dirty && !winCallerDirty[id]) {
+            delete winDirty[id];
+            return closeNow();
+          }
+          return requestCloseQuestion();
+        });
+      }
+      return requestCloseQuestion();
+
+      function requestCloseQuestion() {
       var ask = function () {
         if (wins[id] !== w) return false;
         return window.RosewoodModal.confirm({
@@ -3844,6 +3891,7 @@
       var result = closeDialogQueue.then(ask);
       closeDialogQueue = result.catch(function () {});
       return result;
+      }
     });
     closeRequests.set(w, request);
     function release() { if (closeRequests.get(w) === request) closeRequests.delete(w); }

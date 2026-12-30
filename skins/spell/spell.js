@@ -279,6 +279,7 @@
       "border:1px solid var(--dex-role-toast-edge,var(--dex-role-menu-edge,var(--dex-menu-rule,var(--dex-cap-rule,rgba(120,140,200,.3)))));" +
       "border-radius:10px;box-shadow:var(--dex-role-menu-shadow,var(--dex-menu-shadow,0 12px 32px rgba(0,0,0,.55)));" +
       "font:12px/1.25 var(--dex-role-menu-font,var(--dex-font,system-ui,sans-serif));text-align:left;user-select:none}" +
+      ".dsc-spell-menu[popover]{inset:auto;margin:0;width:auto;height:auto;overflow:visible;box-sizing:border-box;}" +
       ".dsc-spell-menu button{display:flex;align-items:center;justify-content:flex-start;gap:9px;width:100%;box-sizing:border-box;" +
       "height:27px;min-height:27px;padding:0 10px 0 8px;border:0;border-radius:6px;box-shadow:none;background:transparent;color:inherit;font:inherit;font-size:12px;line-height:1.25;text-align:left;cursor:pointer;white-space:nowrap}" +
       ".dsc-spell-menu button:hover:not(:disabled),.dsc-spell-menu button.is-on{background:var(--dex-role-menu-hover,var(--dex-hover,rgba(90,138,176,.15)));color:var(--dex-role-menu-hover-ink,inherit);outline:none}" +
@@ -383,7 +384,17 @@
       var wasShown = shown;
       if (shown) { if (!res || res.known) return; menu.textContent = ""; }
       fill(menu, spellItems(spot, res).concat(base));
-      if (!wasShown) document.body.appendChild(menu);
+      if (!wasShown) {
+        // Modal dialogs live in the top layer and make the rest of the page inert.
+        var dlg = f.closest && f.closest("dialog[open]");
+        (dlg || document.body).appendChild(menu);
+        if (typeof menu.showPopover === "function") {
+          try {
+            menu.setAttribute("popover", "manual");
+            menu.showPopover();
+          } catch (err) { menu.removeAttribute("popover"); }
+        }
+      }
       place(menu, x, y);
       shown = true;
       hilite(-1);

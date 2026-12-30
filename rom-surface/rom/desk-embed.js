@@ -208,7 +208,7 @@
         else dirty = false;
       } catch (err) { dirty = null; }
       if (dirty !== null) {
-        try { window.parent.postMessage({ desk: "cc.srf", t: "dirty-state", query_id: d.query_id, dirty: dirty, title: document.title || "" }, DESK); } catch (err) {}
+        try { window.parent.postMessage({ desk: "cc.srf", t: "dirty-state", query_id: d.query_id, dirty: dirty, autosave: document.documentElement.dataset.autosave === "true", title: document.title || "" }, DESK); } catch (err) {}
       }
       return;
     }
