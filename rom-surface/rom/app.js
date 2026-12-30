@@ -813,9 +813,12 @@
     if (w.frame) w.frame.src = "about:blank";
     setTimeout(function () { setFrameSrc(w, url); }, 0);
   }
-  function restartWin(w) {
+  function restartWin(w, checked) {
     var rid = romOwnerId(w);
     if (!rid || !w || w._restarting) return;
+    if (checked !== true && w.spec && wins[w.spec.id] === w) {
+      return requestCloseWin(w, null, true);
+    }
     w._restarting = true;
     logAct("Restarted " + winName(w), winName(w));
     // a restart from the header on a healthy rom keeps the footer button hidden (the shade shows progress);
@@ -3843,14 +3846,46 @@
   var closeRequests = new Map();
   var closeDialogQueue = Promise.resolve();
 
-  function requestCloseWin(w, after) {
+  function discardWindowAutosave(w) {
+    return new Promise(function (resolve) {
+      var frame = w.frame;
+      var target = frame && frame.contentWindow;
+      var origin = frame ? originOf(frame.src) : "";
+      if (!target || !origin) { resolve(); return; }
+      var queryId = "discard-" + (++autosaveFlushSeq) + "-" + Date.now();
+      var timer = setTimeout(finish, 500);
+      function finish() {
+        clearTimeout(timer);
+        window.removeEventListener("message", onMessage);
+        resolve();
+      }
+      function onMessage(e) {
+        var d = e.data;
+        if (!d || typeof d !== "object" || d.desk !== "cc.srf" || d.t !== "discard-autosave-done") return;
+        if (e.source !== target || e.origin !== origin || d.query_id !== queryId) return;
+        finish();
+      }
+      window.addEventListener("message", onMessage);
+      try {
+        target.postMessage({ desk: "cc.srf", t: "discard-autosave", query_id: queryId }, origin);
+      } catch (e) { finish(); }
+    });
+  }
+
+  function requestCloseWin(w, after, restarting) {
     if (!w || !w.spec) return Promise.resolve(false);
     var id = w.spec.id;
     if (wins[id] !== w) return Promise.resolve(false);
     if (closeRequests.has(w)) return closeRequests.get(w);
 
+    var closeReply = null;
     function closeNow() {
       if (wins[id] !== w) return false;
+      if (restarting) {
+        delete winDirty[id];
+        restartWin(w, true);
+        return true;
+      }
       if (taken === w) exitTakeover();
       closeWin(w);
       if (after) after();
@@ -3862,6 +3897,7 @@
     catch (e) { query = Promise.resolve(null); }
     var request = Promise.resolve(query).catch(function () { return null; }).then(function (reply) {
       if (wins[id] !== w) return false;
+      closeReply = reply;
       if (!closeIsDirty(w, reply)) return closeNow();
       if (windowHasAutosave(w, reply)) {
         return flushWindowAutosave(w).then(function (saved) {
@@ -3879,13 +3915,18 @@
       var ask = function () {
         if (wins[id] !== w) return false;
         return window.RosewoodModal.confirm({
-          title: "Close " + winName(w) + " without saving?",
-          message: "This window has unsaved edits. Closing it will discard them.",
+          title: (restarting ? "Restart " : "Close ") + winName(w) + " without saving?",
+          message: "This window has unsaved edits. " + (restarting ? "Restarting" : "Closing") + " it will discard them.",
           cancel: "Stay",
           ok: "Close without saving",
           danger: true
         }).then(function (leave) {
-          return leave ? closeNow() : false;
+          if (!leave) return false;
+          if (wins[id] !== w) return false;
+          if (windowHasAutosave(w, closeReply)) {
+            return discardWindowAutosave(w).then(closeNow);
+          }
+          return closeNow();
         });
       };
       var result = closeDialogQueue.then(ask);
