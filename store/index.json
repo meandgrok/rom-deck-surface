@@ -182,18 +182,18 @@
       "visibility": "public",
       "producer": "CC",
       "description": "A pocket sketchbook. One good pen with pressure and smoothing, themed paper and ink, SVG and PNG export. This computer only.",
-      "latest": "0.1.2",
-      "tag": "v0.1.2",
-      "asset": "sketchbook-studio-v0.1.2.rom",
-      "download_url": "https://github.com/meandgrok/sketchbook-studio/releases/download/v0.1.2/sketchbook-studio-v0.1.2.rom",
-      "sha256_url": "https://github.com/meandgrok/sketchbook-studio/releases/download/v0.1.2/sketchbook-studio-v0.1.2.rom.sha256",
-      "sha256": "731e07d209525f47feaf42cfce3d227e242a116b8cb861e287f475e3dd169039",
+      "latest": "0.1.4",
+      "tag": "v0.1.4",
+      "asset": "sketchbook-studio-v0.1.4.rom",
+      "download_url": "https://github.com/meandgrok/sketchbook-studio/releases/download/v0.1.4/sketchbook-studio-v0.1.4.rom",
+      "sha256_url": "https://github.com/meandgrok/sketchbook-studio/releases/download/v0.1.4/sketchbook-studio-v0.1.4.rom.sha256",
+      "sha256": "5d22b581384af3a9918f2329b55b756716caf26559163769fd2c379475079bd4",
       "header": "https://raw.githubusercontent.com/meandgrok/sketchbook-studio/main/header.png",
-      "changelog": "roseIMG v0.1.2 brings roseIMG's notices onto the Rosewood desktop.",
+      "changelog": "roseIMG v0.1.4 keeps your newest stroke safe when you close, and polishes the canvas, sidebar, export list and title bar.",
       "data_paths": [
         "data/"
       ],
-      "release_url": "https://github.com/meandgrok/sketchbook-studio/releases/tag/v0.1.2",
+      "release_url": "https://github.com/meandgrok/sketchbook-studio/releases/tag/v0.1.4",
       "pitch": "A pocket sketchbook with one good pen and lovely paper.",
       "about": "roseIMG is a pocket sketchbook with one good pen, pressure and smoothing, and themed paper and ink. Export your sketches as SVG or PNG.",
       "highlights": [
@@ -201,9 +201,14 @@
         "Themed paper and ink",
         "SVG and PNG export"
       ],
-      "whats_new_summary": "Notices from roseIMG now appear on the Rosewood desktop.",
+      "whats_new_summary": "Your newest stroke is never lost when you close roseIMG, plus fixes for the spelling menu, canvas frame, sidebar, export list and title bar.",
       "whats_new": [
-        "When roseIMG is open in a Rosewood window, its notices now appear at the top center of the Rosewood desktop and are recorded in Mira Terminal, instead of staying inside the roseIMG window.",
+        "Your newest stroke is never lost when you close roseIMG.",
+        "The spelling menu no longer hides behind the Rename dialog.",
+        "No more empty frame around the canvas.",
+        "A collapsed sidebar keeps its strip for reopening it.",
+        "Right-click works on the export list.",
+        "The title bar is taller in the standalone window.",
         "Your sketches and exports are kept when updating."
       ]
     },
