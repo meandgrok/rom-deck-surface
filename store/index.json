@@ -512,21 +512,21 @@
       "visibility": "public",
       "producer": "ELLE",
       "description": "Run a casino floor: buy, place and rotate cabinets, set RTP and bets, run the day, read the KPIs.",
-      "latest": "0.1.1",
-      "tag": "v0.1.1",
-      "asset": "casino-tycoon-game-v0.1.1.rom",
-      "download_url": "https://github.com/meandgrok/casino-tycoon-game/releases/download/v0.1.1/casino-tycoon-game-v0.1.1.rom",
-      "sha256_url": "https://github.com/meandgrok/casino-tycoon-game/releases/download/v0.1.1/casino-tycoon-game-v0.1.1.rom.sha256",
-      "sha256": "624b4df987d419ed8cfcb12099529748128509b7997b65f184f49e0964333696",
+      "latest": "0.2.0",
+      "tag": "v0.2.0",
+      "asset": "casino-tycoon-game-v0.2.0.rom",
+      "download_url": "https://github.com/meandgrok/casino-tycoon-game/releases/download/v0.2.0/casino-tycoon-game-v0.2.0.rom",
+      "sha256_url": "https://github.com/meandgrok/casino-tycoon-game/releases/download/v0.2.0/casino-tycoon-game-v0.2.0.rom.sha256",
+      "sha256": "6a5fd7f9ee21cf14f5c87f8187d97bd965380e1df2246a5f986ceb8c6fa8cb7c",
       "header": "https://raw.githubusercontent.com/meandgrok/casino-tycoon-game/main/header.png",
-      "changelog": "casinoTYCOON v0.1.1 gives the casino a polished Rosewood look around the game, while the casino itself plays exactly as before.",
+      "changelog": "casinoTYCOON v0.2.0 gives the casino a new front-facing floor with fixed banks of machines, lively patrons, and burgundy-and-gold controls. Old saves convert automatically after a backup is made.",
       "data_paths": [
         "prod/cty_sys/saves/",
         "saves/",
         "exports/",
         "custom-art/"
       ],
-      "release_url": "https://github.com/meandgrok/casino-tycoon-game/releases/tag/v0.1.1",
+      "release_url": "https://github.com/meandgrok/casino-tycoon-game/releases/tag/v0.2.0",
       "pitch": "Run your own casino floor, from placing cabinets to reading the day.",
       "about": "casinoTYCOON lets you run your own casino floor: buy, place and rotate cabinets, set the odds and bets, run the day, and read how it went.",
       "highlights": [
@@ -534,13 +534,17 @@
         "Set odds and bets",
         "Run the day and read the results"
       ],
-      "whats_new_summary": "A polished Rosewood title bar when casinoTYCOON is opened on its own.",
+      "whats_new_summary": "A new teal and gold casino where every machine faces you, with cute patrons and burgundy-and-gold controls.",
       "whats_new": [
-        "When you open casinoTYCOON on its own, its title bar now has the calm Rosewood style, with its cartridge icon and the name casinoTYCOON.",
-        "Inside a Rosewood window, that extra bar stays hidden, so you see just one title bar.",
-        "Hover tips on the title bar match the Rosewood style.",
-        "The casino floor, menus, and play are unchanged.",
-        "Your saves, exports, and custom art are kept when updating."
+        "A new dressed-up look: a straight-on casino floor with a teal and gold room, chandeliers, and burgundy carpet.",
+        "Machines come in banks on fixed spots: rows, end-cap pairs, a progressive bank under a live jackpot ticker, a carousel with a jackpot marquee, and double rows with an aisle.",
+        "Everything faces you.",
+        "Cute patrons sit at machines and show mood bubbles.",
+        "Locked spots open as the room grows.",
+        "The controls are restyled in burgundy and gold.",
+        "Old saves convert into banks automatically, and your original save is backed up first. Extra machines become stored banks that you can place on open spots.",
+        "Selling a bank asks you to confirm.",
+        "The game works in small windows."
       ]
     },
     {
