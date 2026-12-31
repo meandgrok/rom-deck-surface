@@ -398,19 +398,19 @@
       "visibility": "public",
       "producer": "",
       "description": "EMS Voynich bench. Yale MS 408 folios and the ZL EVA transcription are read; notes and vellum drawings are ours.",
-      "latest": "0.1.2",
-      "tag": "v0.1.2",
-      "asset": "ems-voynich-bench-v0.1.2.rom",
-      "download_url": "https://github.com/meandgrok/ems-voynich-bench/releases/download/v0.1.2/ems-voynich-bench-v0.1.2.rom",
-      "sha256_url": "https://github.com/meandgrok/ems-voynich-bench/releases/download/v0.1.2/ems-voynich-bench-v0.1.2.rom.sha256",
-      "sha256": "55abccf0affa365654857649ed76ceb1b868e909968c4729b805be81629004d0",
+      "latest": "0.1.3",
+      "tag": "v0.1.3",
+      "asset": "ems-voynich-bench-v0.1.3.rom",
+      "download_url": "https://github.com/meandgrok/ems-voynich-bench/releases/download/v0.1.3/ems-voynich-bench-v0.1.3.rom",
+      "sha256_url": "https://github.com/meandgrok/ems-voynich-bench/releases/download/v0.1.3/ems-voynich-bench-v0.1.3.rom.sha256",
+      "sha256": "9d6e8b80b2783ea284ca48907eea6a3ae34b3003163a155e23a29149e94f64c2",
       "header": "https://raw.githubusercontent.com/meandgrok/ems-voynich-bench/main/header.png",
-      "changelog": "emsVOYNICH v0.1.2 lets you click a word on the vellum to highlight it on the page and in the EVA transcription, and to open its word note and concordance.",
+      "changelog": "emsVOYNICH v0.1.3 remembers the contrast and brightness you set for each page of the manuscript, including after you restart the ROM.",
       "data_paths": [
         "store/",
         "cache/"
       ],
-      "release_url": "https://github.com/meandgrok/ems-voynich-bench/releases/tag/v0.1.2",
+      "release_url": "https://github.com/meandgrok/ems-voynich-bench/releases/tag/v0.1.3",
       "pitch": "A reading bench for the Voynich manuscript and your notes.",
       "about": "emsVOYNICH is a reading bench for the Voynich manuscript. Browse the Yale MS 408 folios and the EVA transcription, and keep your notes and vellum drawings beside them.",
       "highlights": [
@@ -418,13 +418,11 @@
         "The EVA transcription beside each page",
         "Your notes and vellum drawings stay yours"
       ],
-      "whats_new_summary": "Clickable words on the vellum, linked to the EVA transcription, word notes, and the concordance.",
+      "whats_new_summary": "Each page of the manuscript remembers its own contrast and brightness.",
       "whats_new": [
-        "Click a word on the page to highlight every copy of it on that page and in the EVA transcription, and to open its word note and concordance.",
-        "Click a word in the EVA transcription to highlight the matching spot on the page.",
-        "Press W, or use the Word boxes button, to show or hide the word boxes.",
-        "While you are drawing on the vellum, drawing comes first, and clicking a word waits until drawing is turned off.",
-        "Pages with no word boxes hide the Word boxes button.",
+        "Each page of the manuscript now remembers its own contrast and brightness, so when you come back to a folio it looks the way you left it.",
+        "Your settings stay saved after you restart the ROM.",
+        "Reset in Image / Levels restores the defaults for the current page only.",
         "Your notes and vellum drawings are kept when updating."
       ]
     },
