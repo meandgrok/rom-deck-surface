@@ -549,19 +549,19 @@
       "visibility": "public",
       "producer": "ELLE",
       "description": "EM translation bench for Genesis. Their database is read; notes are ours.",
-      "latest": "0.1.2",
-      "tag": "v0.1.2",
-      "asset": "ems-tech-bench-v0.1.2.rom",
-      "download_url": "https://github.com/meandgrok/ems-tech-bench/releases/download/v0.1.2/ems-tech-bench-v0.1.2.rom",
-      "sha256_url": "https://github.com/meandgrok/ems-tech-bench/releases/download/v0.1.2/ems-tech-bench-v0.1.2.rom.sha256",
-      "sha256": "5faa432b046b0cfd1933783498af79017cfa622ce8a7b253e97b0174dda33190",
+      "latest": "0.1.3",
+      "tag": "v0.1.3",
+      "asset": "ems-tech-bench-v0.1.3.rom",
+      "download_url": "https://github.com/meandgrok/ems-tech-bench/releases/download/v0.1.3/ems-tech-bench-v0.1.3.rom",
+      "sha256_url": "https://github.com/meandgrok/ems-tech-bench/releases/download/v0.1.3/ems-tech-bench-v0.1.3.rom.sha256",
+      "sha256": "95ed094943369d3e40040651be49f364504bf2cca52c9c2a3178cb517f37dbd7",
       "header": "https://raw.githubusercontent.com/meandgrok/ems-tech-bench/main/header.png",
-      "changelog": "emsGENESIS v0.1.2 saves notes on weak cards when you press add, shows a short message and keeps your words if a save fails, and keeps the card empty after you remove its last note.",
+      "changelog": "emsGENESIS v0.1.3 shows the notes you write on weak cards in Weak's book, adds each card's first translation or definition headline to the list, and updates the book right away when you change a card's notes.",
       "data_paths": [
         "store/",
         "paper/"
       ],
-      "release_url": "https://github.com/meandgrok/ems-tech-bench/releases/tag/v0.1.2",
+      "release_url": "https://github.com/meandgrok/ems-tech-bench/releases/tag/v0.1.3",
       "pitch": "A translation bench for Genesis, with your notes beside the text.",
       "about": "emsGENESIS is a translation bench for Genesis. Read the Hebrew and Strong's references, and keep your notes beside the text.",
       "highlights": [
@@ -569,11 +569,10 @@
         "Strong's references to read",
         "Your notes stay beside the text"
       ],
-      "whats_new_summary": "Notes on weak cards now save reliably, and failed saves keep your words.",
+      "whats_new_summary": "Weak's book now shows your weak card notes and updates right away when you change them.",
       "whats_new": [
-        "Notes on a weak card now save when you press add.",
-        "If a save ever fails, you'll see a short message and your words stay put.",
-        "Removing the last note on a card now sticks."
+        "Weak's book now shows the notes you write on each weak card, and each row shows its first translation or definition headline.",
+        "The book updates right away when you add, edit, or remove a card's notes."
       ]
     },
     {
