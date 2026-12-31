@@ -764,18 +764,18 @@
       "visibility": "public",
       "producer": "CC",
       "description": "A nightly diary and a shelf for all your journals.",
-      "latest": "0.1.0",
-      "tag": "v0.1.0",
-      "asset": "diary-tool-v0.1.0.rom",
-      "download_url": "https://github.com/meandgrok/diary-tool/releases/download/v0.1.0/diary-tool-v0.1.0.rom",
-      "sha256_url": "https://github.com/meandgrok/diary-tool/releases/download/v0.1.0/diary-tool-v0.1.0.rom.sha256",
-      "sha256": "d40b4d2f2e7c2be3a7c5d0d9462b87a82c9fe07500452454509185328ea81053",
+      "latest": "0.1.1",
+      "tag": "v0.1.1",
+      "asset": "diary-tool-v0.1.1.rom",
+      "download_url": "https://github.com/meandgrok/diary-tool/releases/download/v0.1.1/diary-tool-v0.1.1.rom",
+      "sha256_url": "https://github.com/meandgrok/diary-tool/releases/download/v0.1.1/diary-tool-v0.1.1.rom.sha256",
+      "sha256": "c6e4eceac1b40886964daafc8a3434aed3ad6657db927dd93a28814a64c7d73f",
       "header": "https://raw.githubusercontent.com/meandgrok/diary-tool/main/header.png",
-      "changelog": "The first release of roseDIARY for Rosewood OS. The clasp keeps your pages out of sight in Rosewood, but it does not encrypt them.",
+      "changelog": "roseDIARY v0.1.1 moves the diary to its own port (43196), so it can run at the same time as FIND.",
       "data_paths": [
         "store/"
       ],
-      "release_url": "https://github.com/meandgrok/diary-tool/releases/tag/v0.1.0",
+      "release_url": "https://github.com/meandgrok/diary-tool/releases/tag/v0.1.1",
       "pitch": "A quiet place to write down the day.",
       "about": "roseDIARY is a nightly diary with a shelf for your newer entries and your older paper journals, running from oldest to newest and opening on tonight. Add photos of handwritten pages or write with a Moon prompt from Grok. The clasp keeps your pages out of sight in Rosewood, but it does not encrypt them. Anyone who can open the files on your computer can read them.",
       "highlights": [
@@ -784,12 +784,11 @@
         "All your journals on one shelf",
         "The clasp hides pages in Rosewood; it does not encrypt them"
       ],
-      "whats_new_summary": "The first release of roseDIARY for Rosewood OS.",
+      "whats_new_summary": "roseDIARY and FIND can now be open at the same time.",
       "whats_new": [
-        "Write tonight's entry with a Moon prompt from Grok, shaped by your day.",
-        "Add photos of handwritten pages and keep all your journals on one shelf.",
-        "The diary closes its clasp after 10 minutes without use and warns you before leaving unsaved text.",
-        "The clasp keeps your pages out of sight in Rosewood, but it does not encrypt them. Anyone who can open the files on your computer can read them."
+        "roseDIARY now has its own address, so it no longer fights with FIND when both are open.",
+        "Update Rosewood OS first so the diary can move to its new address.",
+        "Your existing diary entries are kept when updating."
       ]
     }
   ]
