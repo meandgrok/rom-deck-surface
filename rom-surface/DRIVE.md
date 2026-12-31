@@ -113,7 +113,7 @@ If the connection check fails with `503` or refuses connection, confirm the host
 
 | Command | HTTP API | Effect | Duplicate-safe? | Moves view? |
 |---|---|---|---|---|
-| `drive set-grokchat <url>` | `POST /api/drive/grokchat` `{url, actor}` | Save the page grokCHAT opens to. Only `https://grok.com/` addresses are accepted; other addresses return an error and change nothing. | Yes | No |
+| `drive set-grokchat <url>` | `POST /api/drive/grokchat` `{url, actor}` | Save the page grokCHAT opens to. Only `https://grok.com/` addresses are accepted; other addresses return an error and change nothing. An empty or whitespace-only value resets it to the default, as in Settings. Guests see only the default page. | Yes | No |
 | `drive reset-grokchat` | `POST /api/drive/grokchat` `{url: "", actor}` | Clear the saved page and return to the default behavior. | Yes | No |
 
 Read `drive grokchat --json` first. Change or reset the page only when the owner requests it, then read it back. An invalid stored address falls back to the default.
@@ -210,3 +210,13 @@ Report: *"Stopped before closing roseDOC because it has unsaved edits in chapter
   - If no desk is connected, `close` updates the saved `layout.json`, refusing only when the server already knows the window is dirty, because there is no live window to ask.
   - `say` is a deterministic regex mapper for common desktop commands, not a general natural-language parser.
   - When `connected_clients` is `0` (no browser desk open), commands update `layout.json` on disk and take effect when the desk next loads.
+
+## Rosewood OS updates and restarts
+
+The owner applies a Rosewood OS update from the Store or System Update controls. After a successful update, Rosewood restarts its Surface server and the ROM servers it started. The desktop app also restarts if its own code changed. The desk shows **Restarting Rosewood…** and reloads only when \`/api/health\` reports a new \`boot_id\`. If the server does not come back, the desk says that the restart did not finish.
+
+- \`GET /api/health\` reports the running server's \`boot_id\`, \`version\`, and whether \`restart_required\`.
+- \`POST /api/surface/update-apply\` applies the update and restarts Rosewood. Only the owner can apply an update.
+- \`POST /api/surface/restart\` restarts Rosewood to finish an update. Only the owner can restart it from the desk.
+
+Updates and restarts remain the owner's choice. Never restart Rosewood remotely. If an open window has unsaved edits, the desk asks before applying an update.

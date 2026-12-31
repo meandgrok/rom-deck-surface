@@ -44,6 +44,7 @@ import deskstyle  # deskstyle-p1: per-mindset design tokens (self-contained modu
 import tints  # mindset-tint 20261120: per-mindset colorway overrides (data/tints.json)
 import mira_sessions
 import mira_cli  # Mira Terminal sandboxed ROM CLI bridge (same folder)
+import surface_restart  # full process restart after an update
 import grokchat_settings  # per-install grokCHAT opening page
 import drive_surface  # Rosewood OS Drive-with-Grok host surface (loopback-only)
 import colorpick_favs  # colorpick-s1: read-only CLR CAT favorites for the desk-style picker
@@ -1295,6 +1296,30 @@ def surface_update_apply() -> tuple[int, dict[str, Any]]:
                  "help_synced": bool(help_res.get("ok")),
                  "message": summary + " Restart Rosewood OS to run the new version."}
 
+BOOT_VERSION = surface_restart.read_git_version(_DECK) or ABOUT.get("commit", "")
+
+
+def surface_health(owner: bool = False) -> dict[str, Any]:
+    disk = surface_restart.read_git_version(_DECK)
+    stale = bool(BOOT_VERSION and disk and not (
+        BOOT_VERSION.startswith(disk) or disk.startswith(BOOT_VERSION)))
+    out: dict[str, Any] = {"ok": True, "sku": SKU, "service": "rom-surface",
+                           "boot_id": surface_restart.BOOT_ID, "version": BOOT_VERSION,
+                           "restart_required": stale or bool(surface_restart.STATE.get("feed_changed")),
+                           "restarting": bool(surface_restart.STATE["pending"])}
+    if owner:
+        out["owner"] = True
+        if surface_restart.STATE["error"]:
+            out["restart_error"] = surface_restart.STATE["error"]
+    return out
+
+
+def public_grokchat_start(handler: Any) -> dict[str, Any]:
+    if getattr(handler, "role", "owner") == "owner":
+        return grokchat_settings.read(DATA, True)
+    return grokchat_settings.hidden()
+
+
 def _kept_data_paths(folder: Path) -> list[str]:
     """User-data folders to keep on uninstall: the package's data_paths plus store/ (always treated as saved data)."""
     paths: list[str] = ["store/"]
@@ -2248,7 +2273,7 @@ _CSSURL_RE = re.compile(
     rb"""(url\(\s*["']?)/(?!/|skins/|fonts/|mypi/|__desk/|__lan/)""",
     re.I,
 )
-HOST_ONLY_POST = {"/api/settings/grokchat", "/api/install", "/api/store/install", "/api/store/uninstall", "/api/link", "/api/release", "/api/own-window", "/api/bye", "/api/grok", "/api/update/check", "/api/update/apply", "/api/surface/update-apply", "/api/window/leave-fullscreen"}
+HOST_ONLY_POST = {"/api/settings/grokchat", "/api/install", "/api/store/install", "/api/store/uninstall", "/api/link", "/api/release", "/api/own-window", "/api/bye", "/api/grok", "/api/update/check", "/api/update/apply", "/api/surface/update-apply", "/api/surface/restart", "/api/surface/desktop-shell", "/api/window/leave-fullscreen"}
 HOST_ONLY_RE = re.compile(r"^/api/rom/[^/]+/(restart|focus)$")
 
 
@@ -2674,9 +2699,16 @@ class Handler(SimpleHTTPRequestHandler):
             return
         if what == "apply":
             res["restarting"] = bool(res.get("changed"))
+            res["boot_id"] = surface_restart.BOOT_ID
             _log(f"update: {res.get('changed')} files, build {str(res.get('build'))[:12]}")
+            if res.get("changed") and not s["restart_cmd"].strip():
+                surface_restart.STATE["feed_changed"] = True
+                _, restart = surface_restart.schedule(sys.modules[__name__], delay=1.5)
+                res["restarting"] = bool(restart.get("restarting"))
+                if not res["restarting"]:
+                    res["restart_error"] = restart.get("error") or "Rosewood did not restart."
         self._json(200, res)
-        if what == "apply" and res.get("changed"):
+        if what == "apply" and res.get("changed") and s["restart_cmd"].strip():
             updater.restart(s)
 
     def _other(self) -> None:
@@ -2785,7 +2817,7 @@ class Handler(SimpleHTTPRequestHandler):
             self._json(200, {"ok": True, "path": str(folder_registry_path()), "connectors": rows, "removed": removed})
             return
         if path == "/api/health":
-            self._json(200, {"ok": True, "sku": SKU, "service": "rom-surface"})
+            self._json(200, surface_health(getattr(self, "role", "owner") == "owner"))
             return
         if path == "/api/ready":
             # cartridge boot: the window asks here until the rom's page answers healthy
@@ -2890,13 +2922,13 @@ class Handler(SimpleHTTPRequestHandler):
             return
         if path == "/api/layout":
             self._json(200, {"ok": True, **read_layout(self.who),
-                             "grokchatStart": grokchat_settings.read(DATA, getattr(self, "role", "owner") == "owner")})
+                             "grokchatStart": public_grokchat_start(self)})
             return
         if path == "/api/settings/grokchat":
             if not mira_cli.origin_ok(self.headers):
                 self._json(403, {"ok": False, "error": "This setting answers only the desk's own page."})
                 return
-            self._json(200, grokchat_settings.read(DATA, getattr(self, "role", "owner") == "owner"))
+            self._json(200, public_grokchat_start(self))
             return
         if path == "/api/events":
             self._events()
@@ -3107,7 +3139,7 @@ class Handler(SimpleHTTPRequestHandler):
         if not self._drive_allowed():
             return
         if path == "/api/drive/grokchat":
-            self._json(200, grokchat_settings.read(DATA, getattr(self, "role", "owner") == "owner"))
+            self._json(200, public_grokchat_start(self))
             return
         roms = self._drive_roms_list()
         if path == "/api/drive/status":
@@ -3544,8 +3576,44 @@ class Handler(SimpleHTTPRequestHandler):
             self._json(200, {"ok": True})
             return
         if path == "/api/surface/update-apply":  # ARS-240: host-only, fast-forward only
+            if not mira_cli.origin_ok(self.headers):
+                self._json(403, {"ok": False, "error": "This update answers only the desk's own page."})
+                return
             code, res = surface_update_apply()
+            health = surface_health(True)
+            res["boot_id"] = surface_restart.BOOT_ID
+            if code == 200 and res.get("ok") and (res.get("changed") or health["restart_required"]):
+                res["restart_required"] = True
+                if data.get("defer_restart") is True:
+                    res["restarting"] = False
+                else:
+                    _, restart = surface_restart.schedule(sys.modules[__name__])
+                    res["restarting"] = bool(restart.get("restarting"))
+                    if not res["restarting"]:
+                        res["restart_error"] = restart.get("error") or "Rosewood did not restart."
+                    else:
+                        res["message"] = str(res.get("summary") or "Rosewood OS updated.") + " Restarting Rosewood…"
             self._json(code, res)
+            return
+        if path == "/api/surface/restart":
+            if getattr(self, "role", "owner") != "owner" or not mira_cli.origin_ok(self.headers):
+                self._json(403, {"ok": False, "restarting": False, "error": "Only the owner can restart Rosewood."})
+                return
+            requested = data.get("boot_id")
+            if requested and requested != surface_restart.BOOT_ID:
+                self._json(409, {"ok": False, "restarting": False, "already_restarted": True,
+                                 "error": "Rosewood has already restarted."})
+                return
+            code, res = surface_restart.schedule(sys.modules[__name__])
+            self._json(code, res)
+            return
+        if path == "/api/surface/desktop-shell":
+            if (getattr(self, "role", "owner") != "owner" or not lan_gate.is_local(self)
+                    or not mira_cli.origin_ok(self.headers) or self.headers.get("Origin")):
+                self._json(403, {"ok": False, "error": "this desktop app only"})
+                return
+            ok = surface_restart.register_shell(sys.modules[__name__], str(data.get("folder") or ""))
+            self._json(200 if ok else 400, {"ok": ok})
             return
         if path in ("/api/update/check", "/api/update/apply"):
             self._update(path.rsplit("/", 1)[1])
@@ -3628,6 +3696,9 @@ def main() -> int:
     # surface-fix: on Windows SO_REUSEADDR lets a second desk bind the same port silently
     ThreadingHTTPServer.allow_reuse_address = sys.platform != "win32"
     httpd = ThreadingHTTPServer((BIND, port), Handler)
+    surface_restart.HTTPD = httpd
+    surface_restart.STATE["active"] = True
+    surface_restart.finish_handoff(DATA, port)
     threading.Thread(target=_watchdog, daemon=True).start()
     dictation.prewarm()  # role server/client: load the local model in the background
     print(f"ROM Surface Desk · {SKU} · http://{HOST}:{port}/", flush=True)
@@ -3636,6 +3707,10 @@ def main() -> int:
         print(f"  LAN on (lan.local): bound {BIND}:{port}, {door} for other devices", flush=True)
     try:
         httpd.serve_forever()
+        if surface_restart.STATE["pending"]:
+            # The restart thread owns the process now; do not let main exit before it replaces it.
+            while surface_restart.STATE["pending"]:
+                time.sleep(0.1)
     except KeyboardInterrupt:
         print("\nstop", flush=True)
         shutdown("keyboard interrupt")

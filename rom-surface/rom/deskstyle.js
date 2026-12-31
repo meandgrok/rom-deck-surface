@@ -470,7 +470,12 @@
 
   // Settings dialog button
   var sb = document.getElementById("setDeskStyle");
-  if (sb) sb.addEventListener("click", function () { var s = document.getElementById("settings"); if (s && s.open) s.close(); open(); });
+  if (sb) sb.addEventListener("click", function () {
+    var s = document.getElementById("settings");
+    if (s && s.open && window.RosewoodSettingsLeave) { window.RosewoodSettingsLeave(open); return; }
+    if (s && s.open) s.close();
+    open();
+  });
 
   // first paint: this mindset's saved style
   api("/api/deskstyle").then(function (d) {

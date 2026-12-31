@@ -3343,10 +3343,6 @@
   });
   // desk zoom slider (log scale) + % reset
   // Surface System Update (lives inside the unified ROM Store & Updates dialog; no browser confirm())
-  function waitForDesk(tries) {
-    fetch("/api/health", { cache: "no-store" }).then(function (r) { if (!r.ok) throw 0; reloadDesk(); })
-      .catch(function () { if (tries > 0) setTimeout(function () { waitForDesk(tries - 1); }, 1000); else say("Surface did not come back. Reload this page."); });
-  }
   var sysCheckBtn = $("#storeSysCheck"), sysApplyBtn = $("#storeSysApply"), sysNoteEl = $("#storeSysNote");
   if (sysCheckBtn) sysCheckBtn.addEventListener("click", function () {
     if (sysCheckBtn.disabled) return;
@@ -3366,6 +3362,15 @@
   });
   if (sysApplyBtn) sysApplyBtn.addEventListener("click", function () {
     if (sysApplyBtn.disabled) return;
+    if (!sysApplyBtn.restartApproved) {
+      window.RosewoodRestart.beforeUpdate().then(function (go) {
+        if (!go) return;
+        sysApplyBtn.restartApproved = true;
+        sysApplyBtn.click();
+      });
+      return;
+    }
+    sysApplyBtn.restartApproved = false;
     sysApplyBtn.disabled = true;
     if (sysCheckBtn) sysCheckBtn.disabled = true;
     if (sysNoteEl) sysNoteEl.textContent = "Applying update & restarting Surface\u2026";
@@ -3376,15 +3381,14 @@
         if (sysCheckBtn) sysCheckBtn.disabled = false;
         return;
       }
+      if (r.restart_error) { window.RosewoodRestart.applied(r); return; }
       if (!r.restarting) {
         if (sysNoteEl) sysNoteEl.textContent = "Surface is up to date.";
         sysApplyBtn.hidden = true; sysApplyBtn.disabled = false;
         if (sysCheckBtn) sysCheckBtn.disabled = false;
         return;
       }
-      say("updated " + r.changed + " files, restarting Surface\u2026");
-      if (window.SRF_DOWN) window.SRF_DOWN.hush(90000);
-      setTimeout(function () { waitForDesk(60); }, 3000);
+      window.RosewoodRestart.applied(r);
     }).catch(function () {
       if (sysNoteEl) sysNoteEl.textContent = "Update failed.";
       sysApplyBtn.disabled = false;
@@ -4293,6 +4297,20 @@
     });
   }
   window.RosewoodReloadDesk = reloadDesk;
+  window.RosewoodHasUnsavedWork = dirtyWindowNames;
+  window.RosewoodConfirmRestart = function () {
+    return dirtyWindowNames().then(function (names) {
+      if (!names.length) return true;
+      return window.RosewoodModal.confirm({
+        title: "Restart Rosewood with unsaved work?",
+        message: (names.length === 1 ? names[0] + " has" : names.join(", ") + " have") + " unsaved edits. Restarting Rosewood will discard them.",
+        cancel: "Stay",
+        ok: "Restart anyway",
+        danger: true
+      }).then(function (go) { return !!go; });
+    });
+  };
+  window.RosewoodReloadAfterRestart = function () { reloadAllowed = true; location.reload(); };
   window.addEventListener("beforeunload", function (e) {
     if (reloadAllowed) return;
     var dirty = Object.keys(wins).some(function (k) {
@@ -5974,6 +5992,15 @@
   });
   if (osApplyBtn) osApplyBtn.addEventListener("click", function () {
     if (osBusy) return;
+    if (!osApplyBtn.restartApproved) {
+      window.RosewoodRestart.beforeUpdate().then(function (go) {
+        if (!go) return;
+        osApplyBtn.restartApproved = true;
+        osApplyBtn.click();
+      });
+      return;
+    }
+    osApplyBtn.restartApproved = false;
     osBusy = true; osApplyBtn.disabled = true; if (osCheckBtn) osCheckBtn.disabled = true;
     osPill("Updating\u2026", "busy");
     if (osNoteEl) osNoteEl.textContent = "Updating Rosewood OS (fast-forward only)\u2026";
@@ -5989,11 +6016,11 @@
         }
         osApplyBtn.hidden = true;
         if (osShaEl && j.current_sha) osShaEl.textContent = j.current_sha;
-        if (!j.changed) { osPill("Up to date", "ok"); if (osNoteEl) osNoteEl.textContent = j.message || "Rosewood OS is already up to date."; return; }
+        if (!j.changed && !j.restart_required) { osPill("Up to date", "ok"); if (osNoteEl) osNoteEl.textContent = j.message || "Rosewood OS is already up to date."; return; }
         osPill("Updated", "ok");
         osCommits(j.commits || []);
-        if (osNoteEl) osNoteEl.textContent = (j.summary || "Rosewood OS updated.") + " Restart Rosewood OS to run the new version, then reload this page.";
-        if (osReloadBtn) osReloadBtn.hidden = false;
+        if (osNoteEl) osNoteEl.textContent = (j.summary || "Rosewood OS updated.") + (j.restarting ? " Restarting Rosewood…" : " Rosewood needs a full restart to finish updating.");
+        window.RosewoodRestart.applied(j);
         paintStore(true);
       })
       .catch(function () {

@@ -48,6 +48,11 @@ def read(data_dir: Path, editable: bool = True) -> dict[str, Any]:
     return {"ok": True, "url": saved, "effective": saved or DEFAULT, "default": DEFAULT, "editable": editable}
 
 
+def hidden() -> dict[str, Any]:
+    """Guests get the public default and never learn the owner's saved address."""
+    return {"ok": True, "url": "", "effective": DEFAULT, "default": DEFAULT, "editable": False}
+
+
 def write(data_dir: Path, value: Any) -> tuple[int, dict[str, Any]]:
     if not isinstance(value, str):
         return 400, {"ok": False, "error": ERROR}

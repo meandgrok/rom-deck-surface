@@ -732,18 +732,27 @@
           render();
           return false;
         }
-        return !!j.changed;
+        state.osApplyResult = j;
+        return !!(j.changed || j.restart_required);
       })
       .catch(function () { state.osBusy = false; if (!quiet) toast("Couldn’t update Rosewood OS right now. Please try again in a moment.", true); render(); return false; });
   }
 
   function restartDesk() {
-    if (window.SRF_DOWN && typeof window.SRF_DOWN.hush === "function") window.SRF_DOWN.hush(5000);
-    if (window.RosewoodReloadDesk) window.RosewoodReloadDesk(); else location.reload();
+    window.RosewoodRestart.applied(state.osApplyResult);
   }
 
+  var allApproved = false;
   function updateAll() {
     if (state.allBusy) return;
+    if (!allApproved && osReady() && !osPaused()) {
+      window.RosewoodRestart.beforeUpdate().then(function (go) {
+        if (!go) return;
+        allApproved = true;
+        try { updateAll(); } finally { allApproved = false; }
+      });
+      return;
+    }
     state.allBusy = true;
     var list = pendingRoms();
     var i = 0, failed = 0;
@@ -768,7 +777,7 @@
       if (failed) toast(failed === 1 ? "One ROM couldn’t be updated right now." : failed + " ROMs couldn’t be updated right now.", true);
       else if (!osChanged) toast("Everything is up to date.");
       render();
-      if (osChanged) { toast("Rosewood OS updated. Restarting…"); setTimeout(restartDesk, 900); }
+      if (osChanged) restartDesk();
     });
   }
 
@@ -875,8 +884,8 @@
       if (a === "check") { checkAgain(); return; }
       if (a === "update-all") { updateAll(); return; }
       if (a === "os-update") {
-        applyOs(false).then(function (changed) {
-          if (changed) { toast("Rosewood OS updated. Restarting…"); setTimeout(restartDesk, 900); }
+        window.RosewoodRestart.beforeUpdate().then(function (go) { return go ? applyOs(false) : false; }).then(function (changed) {
+          if (changed) restartDesk();
           else loadOs(false).then(render);
         });
         return;
