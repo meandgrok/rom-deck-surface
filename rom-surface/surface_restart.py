@@ -349,7 +349,7 @@ def file_hash(p: Path) -> str:
 
 
 def sync_shell(source: Path, target: Path, baseline: dict[str, str] | None = None,
-               root: Path | None = None) -> list[str]:
+               root: Path | None = None, dry_run: bool = False) -> list[str]:
     """Update a separate shell copy, preserving its launcher and browser profile.
     All files are checked before any are written; local edits block the copy."""
     if source.resolve() == target.resolve():
@@ -375,6 +375,8 @@ def sync_shell(source: Path, target: Path, baseline: dict[str, str] | None = Non
         changes.append((name, old, new))
     if not changes:
         return []
+    if dry_run:
+        return [name for name, _, _ in changes]
     backup = target / ".rosewood-shell-backup"
     backup.mkdir(exist_ok=True)
     written = []
@@ -956,6 +958,8 @@ subprocess.Popen(args, cwd=d["folder"], stdin=subprocess.DEVNULL, stdout=subproc
 
 def migrate_legacy_shells(s: Any, already_listening: bool = False) -> None:
     root = Path(s.__file__).resolve().parent.parent
+    has_display = bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
+    skipped = False
     for item in running_legacy_shells(s.DESK_PORT):
         target = item["folder"]
         if target.resolve() == (root / "desktop-shell").resolve():
@@ -966,7 +970,11 @@ def migrate_legacy_shells(s: Any, already_listening: bool = False) -> None:
                 digest = file_hash(target / name)
                 if digest in LEGACY_SHELL.get(name, set()):
                     baseline[name] = digest
-            changed = sync_shell(root / "desktop-shell", target, baseline, root)
+            changed = sync_shell(root / "desktop-shell", target, baseline, root, dry_run=not has_display)
+            if changed and not has_display:
+                # Electron erases its environment, so a replacement needs the server's display.
+                skipped = True
+                continue
             if not changed:
                 continue
             register_shell(s, str(target))
@@ -985,6 +993,9 @@ def migrate_legacy_shells(s: Any, already_listening: bool = False) -> None:
             s._log("older desktop shell updated; restarting it with its existing profile")
         except (OSError, ValueError) as exc:
             s._log("older desktop shell kept as installed: " + str(exc))
+    STATE["shell_migration_skipped"] = skipped
+    if skipped:
+        s._log("shell migration skipped: no display")
 
 
 

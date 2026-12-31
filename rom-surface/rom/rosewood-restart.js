@@ -252,9 +252,10 @@
   function stale(status) {
     return getHealth().then(function (h) {
       var changed = initialBoot && h.boot_id && initialBoot !== h.boot_id;
-      var needs = !!h.restart_required || !!changed || (!h.boot_id && (status === 404 || status === 405));
+      var needs = !!h.restart_required || !!h.shell_restart_required || !!changed || (!h.boot_id && (status === 404 || status === 405));
       if (!h.boot_id && status === undefined) needs = true;
-      return { needs: needs, canRestart: !!h.boot_id, owner: !!h.owner || (!h.boot_id && isLocal()) };
+      var shellOnly = !!h.shell_restart_required && !h.restart_required && !changed;
+    return { needs: needs, canRestart: !!h.boot_id, owner: !!h.owner || (!h.boot_id && isLocal()), shellOnly: shellOnly };
     }).catch(function () {
       return { needs: status === 404, canRestart: false, owner: isLocal() };
     });
@@ -275,7 +276,13 @@
     p.textContent = "Rosewood needs a full restart to finish updating";
     warning.appendChild(p);
     var host = document.getElementById("settings");
-    if (info.owner && info.canRestart) {
+    if (info.shellOnly) {
+      var shellNote = document.createElement("small");
+      shellNote.textContent = info.owner
+        ? "Close Rosewood and start it again from your desktop with its launcher. Your current desktop window is still open."
+        : "Ask the owner of this Rosewood to restart it.";
+      warning.appendChild(shellNote);
+    } else if (info.owner && info.canRestart) {
       warning.appendChild(button("Restart Rosewood", function () { restart(); }));
     } else {
       var note = document.createElement("small");
@@ -332,7 +339,7 @@
 
   function init() {
     ready.then(function (h) {
-      if (h && (!h.boot_id || h.restart_required)) checkStale();
+      if (h && (!h.boot_id || h.restart_required || h.shell_restart_required)) checkStale();
     });
     setInterval(function () {
       if (!document.hidden && !active) checkStale();

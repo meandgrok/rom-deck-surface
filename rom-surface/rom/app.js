@@ -2913,22 +2913,23 @@
     "cc.web": { shelf: "Catalogs, Media & Skins", alice: "roseWEB", order: 7, role: "browser" },
     "cc.grk": { shelf: "Catalogs, Media & Skins", alice: "grokCHAT", order: 8, role: "grok" },
     // 5. Studios
-    "smh.kd1": { shelf: "Studios", alice: "clueSTUDIO", order: 1, role: "detective" },
+    "smh.kd1": { shelf: "Studios", alice: "clueSTUDIO", order: 1, role: "story studio" },
     "build-a-book": { shelf: "Studios", alice: "bookSTUDIO", order: 2, role: "books" },
     "elle.chp": { shelf: "Studios", alice: "zineSTUDIO", order: 3, role: "zines" },
     "mem-deck-tech": { shelf: "Studios", alice: "deckSTUDIO", order: 4, role: "decks" },
     "world-builder-studio": { shelf: "Studios", alice: "worldSTUDIO", order: 5, role: "worlds" },
     // 6. Toys & Games
-    "elle.fco": { shelf: "Toys & Games", alice: "firstCOLONY", order: 1, role: "colony" },
-    "elle.fc2": { shelf: "Toys & Games", alice: "firstCOLONY", order: 1, role: "colony" },
-    "elle.cty": { shelf: "Toys & Games", alice: "casinoTYCOON", order: 2, role: "casino" },
+    "elle.fco": { shelf: "Toys & Games", alice: "firstCOLONY", order: 1, role: "farm sim" },
+    "elle.fc2": { shelf: "Toys & Games", alice: "firstCOLONY", order: 1, role: "farm sim" },
+    "elle.cty": { shelf: "Toys & Games", alice: "casinoTYCOON", order: 2, role: "tycoon sim" },
     "despair": { shelf: "Toys & Games", alice: "playDESPAIR", order: 3, role: "office" },
     "elle.kde": { shelf: "Toys & Games", alice: "storyCHORDS", order: 4, role: "chords" },
     "the-terminal-cross": { shelf: "Toys & Games", alice: "jaxCROSS", order: 5, role: "mystery" },
     // 7. Research
-    "elle.evb": { shelf: "Research", alice: "emsVOYNICH", order: 1, role: "voynich" },
-    "ems-voynich-bench": { shelf: "Research", alice: "emsVOYNICH", order: 1, role: "voynich" },
-    "ems-tech-bench": { shelf: "Research", alice: "emsGENESIS", order: 2, role: "genesis" },
+    "elle.evb": { shelf: "Research", alice: "emsVOYNICH", order: 1, role: "bench" },
+    "ems-voynich-bench": { shelf: "Research", alice: "emsVOYNICH", order: 1, role: "bench" },
+    "edde.ems": { shelf: "Research", alice: "emsGENESIS", order: 2, role: "bench" },
+    "ems-tech-bench": { shelf: "Research", alice: "emsGENESIS", order: 2, role: "bench" },
     "elle.gls": { shelf: "Research", alice: "dataFORESTER", order: 3, role: "forest" }
   };
   function bmLookupKnown(t) {
@@ -3195,7 +3196,15 @@
     if (act === "rom") pickThen("rom", "Load a .rom cart", "/api/install").then(loadTiles);
     else if (act === "dev") pickThen("dev", "Point at a dev folder", "/api/link").then(loadTiles);
   });
-  document.addEventListener("pointerdown", function (e) { if (!dmenu.hidden && !e.target.closest(".srf-dock-left")) shutDock(); });
+  window.RosewoodDismiss.register({
+    panel: function () { return dmenu; },
+    opener: function () { return [burger]; },
+    extra: ".srf-who-menu",
+    isOpen: function () { return !!dmenu && !dmenu.hidden; },
+    close: function (restoreFocus) { shutDock(); if (restoreFocus) burger.focus(); },
+    escapeInside: function () { return !!document.querySelector(".srf-who-menu"); },
+    deferChildEscape: true
+  });
   function paintSettings() { var box = $("#setEdge"); if (box) box.checked = !!settings.edgeScroll; }
   function readSettings(m) {
     var edge = true;

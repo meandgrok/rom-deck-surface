@@ -490,11 +490,19 @@
   }
 
   function featuredRom(list) {
-    var spot = null;
-    list.forEach(function (r) { if (r.id === "cc.spt") spot = r; });
-    if (spot) return spot;
-    var upd = list.filter(hasUpdate)[0];
-    return upd || list[0] || null;
+    var published = list.filter(function (r) {
+      return r && r.id && r.latest && r.visibility === "public" &&
+        (r.download_url || r.asset_path) && r.published !== false;
+    });
+    if (!published.length) return null;
+    for (var i = 0; i < published.length; i++) {
+      if (published[i].id === state.featured) return published[i];
+    }
+    var choices = published.filter(function (r) { return r.id !== state.previousFeatured; });
+    if (!choices.length) choices = published;
+    var chosen = choices[Math.floor(Math.random() * choices.length)];
+    state.featured = chosen.id;
+    return chosen;
   }
   function heroArt(rom) {
     var c = copyOf(rom);
@@ -920,25 +928,32 @@
     if (prod) { openProduct(prod.getAttribute("data-product")); }
   });
 
-  // Clicking outside the Store window (on its backdrop) closes it. Both press and release
-  // must land on the backdrop, so a drag that starts inside the Store never closes it.
-  var storeBackdropDown = false;
-  function onStoreBackdrop(e) {
-    if (e.target !== dlg) return false;
-    var rc = win.getBoundingClientRect();
-    return !(e.clientX >= rc.left && e.clientX <= rc.right && e.clientY >= rc.top && e.clientY <= rc.bottom);
-  }
-  dlg.addEventListener("pointerdown", function (e) { storeBackdropDown = e.button === 0 && onStoreBackdrop(e); });
-  dlg.addEventListener("click", function (e) {
-    var outside = storeBackdropDown && onStoreBackdrop(e);
-    storeBackdropDown = false;
-    if (!outside) return;
-    var back = dlg.querySelector("#rwStoreModal");
-    if (back && !back.hidden) { back.hidden = true; return; }
-    var un = document.getElementById("uninstallAsk");
-    if (un && un.open) return;
-    closeMenus();
-    dlg.close();
+  // The same outside-click and Escape handling is used by the Start Menu.
+  // Both press and release must land outside, so a drag from inside never closes it.
+  window.RosewoodDismiss.register({
+    panel: function () { return win; },
+    dialog: function () { return dlg; },
+    opener: function () { return Array.prototype.slice.call(document.querySelectorAll('[data-act="store"], #storeBtn, #dockStore')); },
+    isOpen: function () { return !!dlg.open; },
+    close: function (restoreFocus) {
+      closeMenus();
+      dlg.close();
+      if (restoreFocus) {
+        var opener = document.getElementById("dockBurger");
+        if (opener) opener.focus();
+      }
+    },
+    dismissInside: function () {
+      var back = dlg.querySelector("#rwStoreModal");
+      if (back && !back.hidden) { back.hidden = true; return true; }
+      return false;
+    },
+    escapeInside: function () {
+      if (!cartMenu.hidden || !moreMenu.hidden) { closeMenus(); return true; }
+      var back = dlg.querySelector("#rwStoreModal");
+      if (back && !back.hidden) { back.hidden = true; return true; }
+      return false;
+    }
   });
 
   dlg.addEventListener("keydown", function (e) {
@@ -973,6 +988,10 @@
   });
 
   function open(shelf) {
+    if (!dlg.open) {
+      state.previousFeatured = state.featured || state.previousFeatured || null;
+      state.featured = null;
+    }
     var map = { "Catalogs, Media & Skins": "Media & Skins" };
     var s = map[shelf] || shelf;
     state.shelf = (typeof s === "string" && SHELVES.indexOf(s) >= 0) ? s : "All";

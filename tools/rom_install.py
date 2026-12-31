@@ -534,6 +534,7 @@ def start_rom_server(
         "stdin": subprocess.DEVNULL,
         "close_fds": True,
     }
+    popen_kwargs["env"] = {**os.environ, "ROSEWOOD_ROM_OWNER": "folder:" + str(rom_dir.resolve())}
     if os.name == "nt":
         popen_kwargs["creationflags"] = (
             getattr(subprocess, "DETACHED_PROCESS", 0)
@@ -995,6 +996,332 @@ def port_conflict_warnings(library_dirs: list[Path], man: dict[str, Any], target
     return [f"{own} and {n} both use the same port. Only one of them can run at a time." for n in names]
 
 
+import shutil
+import threading
+
+_DUPLICATE_LOCK = threading.RLock()
+
+
+def _json_object(path: Path) -> dict[str, Any]:
+    try:
+        obj = json.loads(Path(path).read_text(encoding="utf-8-sig"))
+        return obj if isinstance(obj, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def previous_package_info(folder: Path) -> dict[str, Any] | None:
+    """Install record, or the package list retained by an older manual install."""
+    rec = read_installed(folder)
+    if rec:
+        return rec
+    pkg = _json_object(Path(folder) / "rom-package.json")
+    if pkg and isinstance(pkg.get("files"), dict):
+        return pkg
+    return None
+
+
+def _folder_aliases(folder: Path) -> set[str]:
+    man = _json_object(Path(folder) / "rom.manifest")
+    ident = man.get("id") or man.get("sku")
+    if not ident:
+        ident = (read_installed(folder) or {}).get("id")
+    return {x.lower() for x in rom_aliases({"id": str(ident)})} if ident else set()
+
+
+def installed_copies(libraries: list[Path], rid: str) -> list[Path]:
+    want = {x.lower() for x in rom_aliases({"id": str(rid)})}
+    out: list[Path] = []
+    seen: set[Path] = set()
+    for lib in libraries:
+        lib = Path(lib)
+        try:
+            children = sorted(lib.iterdir(), key=lambda p: p.name.lower())
+        except OSError:
+            continue
+        for child in children:
+            if child.name.startswith((".", "_")) or child.is_symlink() or not child.is_dir():
+                continue
+            resolved = child.resolve()
+            if resolved not in seen and want & _folder_aliases(child):
+                seen.add(resolved)
+                out.append(child)
+    return out
+
+
+def _installed_version(folder: Path) -> str:
+    rec = read_installed(folder) or {}
+    man = _json_object(Path(folder) / "rom.manifest")
+    pkg = _json_object(Path(folder) / "rom-package.json")
+    return str(rec.get("version") or man.get("version") or pkg.get("version") or "")
+
+
+def _version_key(version: str) -> tuple[int, ...]:
+    main = re.split(r"[-+]", str(version or "").lstrip("vV"), maxsplit=1)[0]
+    nums = [int(x) for x in re.findall(r"\d+", main)]
+    nums = (nums + [0, 0, 0, 0])[:max(4, len(nums))]
+    return tuple(nums)
+
+
+def _copy_user_files(folder: Path) -> list[Path]:
+    """Data and user-added files, excluding the code that shipped in this copy."""
+    info = previous_package_info(folder) or {}
+    known = info.get("files") if isinstance(info.get("files"), dict) else {}
+    data_paths = normalize_data_paths([str(x) for x in (info.get("data_paths") or [])] + ["store/", "data/"])
+    out: list[Path] = []
+    for root, dirs, files in os.walk(folder):
+        dirs[:] = [d for d in dirs if d not in ("__pycache__", ".git", "node_modules")]
+        for name in files:
+            p = Path(root) / name
+            rel = p.relative_to(folder).as_posix()
+            if rel in ("rom.manifest", "rom-package.json", ".rom-installed.json", "desk-server.log"):
+                continue
+            if rel.endswith(".pyc"):
+                continue
+            if is_under_data_paths(rel, data_paths) is not None:
+                out.append(Path(rel))
+            elif known:
+                if rel not in known:
+                    out.append(Path(rel))
+            else:
+                suffix = p.suffix.lower()
+                if suffix in (".db", ".sqlite", ".sqlite3") or _check_blocked_path(rel) is not None:
+                    out.append(Path(rel))
+    return out
+
+
+def _processes_in_copy(folder: Path, include_ports: bool = True) -> set[int]:
+    folder = Path(folder).resolve()
+    pids: set[int] = set()
+    if sys.platform.startswith("linux"):
+        for entry in Path("/proc").iterdir():
+            if not entry.name.isdigit():
+                continue
+            pid = int(entry.name)
+            if pid in (1, os.getpid()):
+                continue
+            try:
+                cwd = Path(os.readlink(entry / "cwd")).resolve()
+                if cwd == folder or folder in cwd.parents:
+                    stat_fields = (entry / "stat").read_text().rsplit(")", 1)[1].split()
+                    if stat_fields[0] != "Z":
+                        pids.add(pid)
+            except (OSError, IndexError):
+                continue
+        # Include only processes that are servers or were launched as ROM servers.
+        servers: set[int] = set()
+        for port in _copy_ports(folder):
+            servers.update(p for p in _pids_listening_on_port(port) if p in pids)
+        for pid in pids:
+            try:
+                args = (Path("/proc") / str(pid) / "cmdline").read_bytes().split(b"\0")
+                if any(a.endswith(b".py") and (Path(os.fsdecode(a)).is_absolute() and folder in Path(os.fsdecode(a)).resolve().parents
+                       or not Path(os.fsdecode(a)).is_absolute()) for a in args[1:3]):
+                    servers.add(pid)
+            except (OSError, ValueError):
+                pass
+        return servers
+    for port in _copy_ports(folder):
+        for pid in _pids_listening_on_port(port):
+            if pid == os.getpid():
+                continue
+            if os.name == "nt":
+                try:
+                    out = subprocess.run(
+                        ["powershell", "-NoProfile", "-Command",
+                         f"(Get-CimInstance Win32_Process -Filter \"ProcessId={int(pid)}\").CommandLine"],
+                        capture_output=True, text=True, timeout=10,
+                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
+                    if str(folder).lower() + os.sep in out.lower():
+                        pids.add(pid)
+                except (OSError, subprocess.SubprocessError):
+                    pass
+    return pids
+
+
+def _copy_ports(folder: Path) -> set[int]:
+    man = _json_object(Path(folder) / "rom.manifest")
+    rec = read_installed(folder) or {}
+    return {p for p in (as_port(man.get("port")), as_port(rec.get("port")),
+                        installed_server_port(Path(folder), man)) if p}
+
+
+def _stop_copy_processes(copies: list[Path]) -> bool:
+    pids: set[int] = set()
+    for folder in copies:
+        pids |= _processes_in_copy(folder)
+    for pid in pids:
+        try:
+            if os.name == "nt":
+                subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True,
+                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            else:
+                os.kill(pid, signal.SIGTERM)
+        except OSError:
+            pass
+    deadline = time.monotonic() + 3
+    while pids and time.monotonic() < deadline:
+        alive: set[int] = set()
+        for folder in copies:
+            alive |= _processes_in_copy(folder) & pids
+        if not alive:
+            break
+        time.sleep(0.05)
+    return bool(pids)
+
+
+def _same_file(a: Path, b: Path) -> bool:
+    if a.is_symlink() or b.is_symlink():
+        return a.is_symlink() and b.is_symlink() and os.readlink(a) == os.readlink(b)
+    try:
+        return a.is_file() and b.is_file() and _sha256_file(a) == _sha256_file(b)
+    except OSError:
+        return False
+
+
+def repair_duplicate_installs(libraries: list[Path], rid: str | None = None,
+                              auto_restart: bool = True, owner_pids: dict[int, str] | None = None) -> list[dict[str, Any]]:
+    """Merge copies of the same installed ROM into the newest copy.
+
+    Other copies are moved, intact, into a hidden recovery folder. Nothing is deleted.
+    """
+    with _DUPLICATE_LOCK:
+        groups: dict[str, str] = {}
+        if rid:
+            groups[str(rid).lower()] = str(rid)
+        else:
+            for lib in libraries:
+                try:
+                    children = sorted(Path(lib).iterdir(), key=lambda p: p.name.lower())
+                except OSError:
+                    continue
+                for child in children:
+                    if child.name.startswith((".", "_")) or child.is_symlink() or not child.is_dir():
+                        continue
+                    aliases = sorted(_folder_aliases(child))
+                    if aliases and not any(a in groups for a in aliases):
+                        for a in aliases:
+                            groups[a] = aliases[0]
+        done: set[Path] = set()
+        results: list[dict[str, Any]] = []
+        for ident in dict.fromkeys(groups.values()):
+            copies = installed_copies(libraries, ident)
+            if len(copies) < 2 or copies[0].resolve() in done:
+                continue
+            done.update(c.resolve() for c in copies)
+
+            def rank(folder: Path) -> tuple:
+                rec = read_installed(folder) or {}
+                try:
+                    modified = (folder / "rom.manifest").stat().st_mtime
+                except OSError:
+                    modified = 0
+                return (_version_key(_installed_version(folder)), str(rec.get("installed_at") or ""), modified)
+
+            winner = max(copies, key=rank)
+            active = copies[0]
+            man = _json_object(winner / "rom.manifest")
+            rom_id = str(man.get("id") or man.get("sku") or ident)
+            library = winner.parent
+
+            host_owned = False
+            was_running = _stop_copy_processes(copies)
+            if owner_pids and os.name == "nt":
+                for pid, owner in owner_pids.items():
+                    if {x.lower() for x in rom_aliases({"id": owner})} & _folder_aliases(winner):
+                        r = subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True,
+                                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                        host_owned = host_owned or r.returncode == 0
+            was_running = was_running or host_owned
+
+            archive_root = library / ".retired-duplicates"
+            archive_root.mkdir(parents=True, exist_ok=True)
+            import tempfile
+            archive = Path(tempfile.mkdtemp(prefix=re.sub(r"[^A-Za-z0-9._-]", "-", rom_id) + "-",
+                                            dir=str(archive_root)))
+
+            # The copy the desk was already showing comes first; newer edits win a conflict.
+            ordered = [active] + [c for c in copies if c != active]
+            chosen: dict[Path, Path] = {}
+            conflicts: list[Path] = []
+            for folder in ordered:
+                for rel in _copy_user_files(folder):
+                    src = folder / rel
+                    if rel not in chosen:
+                        chosen[rel] = src
+                        continue
+                    prev = chosen[rel]
+                    if not _same_file(prev, src):
+                        if rel not in conflicts:
+                            conflicts.append(rel)
+                        try:
+                            if src.lstat().st_mtime > prev.lstat().st_mtime:
+                                chosen[rel] = src
+                        except OSError:
+                            pass
+
+            for rel, src in chosen.items():
+                dest = winner / rel
+                if src == dest or _same_file(src, dest):
+                    continue
+                # Refuse to write through a symbolic-link directory.
+                blocked = False
+                for parent in [dest, *dest.parents]:
+                    if parent == winner:
+                        break
+                    if parent.is_symlink() and parent != dest:
+                        blocked = True
+                if blocked:
+                    raise InstallError(f"Could not merge ROM data through a linked folder: {rel.as_posix()}")
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                if dest.exists() or dest.is_symlink():
+                    saved = archive / "_conflicts" / winner.name / rel
+                    saved.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.move(str(dest), str(saved))
+                shutil.copy2(str(src), str(dest), follow_symlinks=False)
+
+            retired: list[str] = []
+            for folder in copies:
+                if folder == winner:
+                    continue
+                dest_dir = archive / folder.name
+                shutil.move(str(folder), str(dest_dir))
+                retired.append(str(dest_dir))
+
+            # Make the remaining copy a normal managed install, like a Store update.
+            info = previous_package_info(winner)
+            if info and not read_installed(winner):
+                paths: list[str] = []
+                for archived in [winner, *[Path(p) for p in retired]]:
+                    other = previous_package_info(archived) or {}
+                    paths.extend(str(x) for x in (other.get("data_paths") or []))
+                rec = {
+                    "rom_format": ROM_FORMAT,
+                    "id": rom_id,
+                    "repo": info.get("repo", man.get("repo", "")),
+                    "version": _installed_version(winner),
+                    "commit": info.get("commit", ""),
+                    "data_paths": normalize_data_paths(paths),
+                    "files": info.get("files") or {},
+                    "changelog": info.get("changelog", ""),
+                    "port": as_port(man.get("port")),
+                    "backup_path": None,
+                    "installed_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                }
+                _atomic_write_bytes(winner / ".rom-installed.json",
+                                    (json.dumps(rec, indent=2, sort_keys=True, ensure_ascii=False) + "\n").encode("utf-8"), False)
+            man = repair_installed_port(winner) or man
+            port = as_port(man.get("port"))
+            restarted_pid = None
+            if was_running and auto_restart and port:
+                _, restarted_pid, _ = start_rom_server(winner, port, logs_dir=library / "_logs", rom_id=rom_id)
+            results.append({"id": rom_id, "folder": str(winner), "version": _installed_version(winner),
+                            "port": port, "retired": retired, "archive": str(archive),
+                            "was_running": was_running, "restarted_pid": restarted_pid,
+                            "conflicts": [p.as_posix() for p in conflicts]})
+        return results
+
+
 def install_rom(
     rom_path: Path,
     library_dir: Path,
@@ -1027,9 +1354,11 @@ def install_rom(
                     peek = json.loads(zf.read("rom-package.json").decode("utf-8"))
                     pid = str(peek.get("id") or "").strip()
                     if pid and ID_RE.fullmatch(pid):
-                        prev = read_installed(library_dir / pid)
-                        if prev and isinstance(prev.get("data_paths"), list):
-                            existing_data_paths = [str(x) for x in prev["data_paths"]]
+                        candidates = installed_copies([library_dir], pid) or [library_dir / pid]
+                        for candidate in candidates:
+                            prev = previous_package_info(candidate)
+                            if prev and isinstance(prev.get("data_paths"), list):
+                                existing_data_paths.extend(str(x) for x in prev["data_paths"])
         except (OSError, ValueError, zipfile.BadZipFile):
             pass
 
@@ -1045,9 +1374,14 @@ def install_rom(
     pkg_data_paths = normalize_data_paths(meta.get("data_paths") or [])
     protected = normalize_data_paths(pkg_data_paths + existing_data_paths)
 
-    target_dir = library_dir / rom_id
+    copies = installed_copies([library_dir], rom_id)
+    repaired_duplicates = []
+    if len(copies) > 1:
+        repaired_duplicates = repair_duplicate_installs([library_dir], rom_id, auto_restart=auto_restart)
+        copies = installed_copies([library_dir], rom_id)
+    target_dir = copies[0] if copies else library_dir / rom_id
     existed_before = target_dir.is_dir()
-    old_installed = read_installed(target_dir) if existed_before else None
+    old_installed = previous_package_info(target_dir) if existed_before else None
     old_version = str((old_installed or {}).get("version") or "unmanaged")
 
     new_manifest_obj = json.loads(blobs["rom.manifest"][0].decode("utf-8-sig"))
@@ -1192,6 +1526,8 @@ def install_rom(
         "package_sha256": rom_sha256,
         "changelog": meta.get("changelog", ""),
     }
+    if repaired_duplicates:
+        result["repaired_duplicates"] = repaired_duplicates
     warnings = port_conflict_warnings([library_dir], new_manifest_obj, target_dir)
     if warnings:
         result["warnings"] = warnings

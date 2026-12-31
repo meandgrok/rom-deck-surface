@@ -226,6 +226,92 @@ class LegacyShellDetection(unittest.TestCase):
         self.assertEqual(self.find(self.port + 1), [])
 
 
+    def migration_fixture(self):
+        from types import SimpleNamespace
+        source = self.tmp / "repo" / "desktop-shell"
+        host = self.tmp / "repo" / "rom-surface"
+        source.mkdir(parents=True)
+        host.mkdir()
+        (source / "main.js").write_text("// new shell")
+        data = self.tmp / "data"
+        logs = []
+        server = SimpleNamespace(__file__=str(host / "server.py"), DESK_PORT=self.port,
+                                 DATA=data, _log=logs.append)
+        item = {"pid": 100, "folder": self.shell, "exe": str(self.exe),
+                "argv": [str(self.exe), str(self.shell)], "env": dict(os.environ),
+                "profile": str(self.profile)}
+        legacy = {"main.js": {sr.file_hash(self.shell / "main.js")}}
+        for patcher in (
+            mock.patch.object(sr, "running_legacy_shells", return_value=[item]),
+            mock.patch.object(sr, "LEGACY_SHELL", legacy),
+            mock.patch.dict(sr.STATE, sr.STATE.copy()),
+        ):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        popen = mock.patch.object(sr.subprocess, "Popen")
+        launched = popen.start()
+        self.addCleanup(popen.stop)
+        return server, logs, launched
+
+    def health(self, server):
+        # Exercise the actual health function without starting a second host.
+        import ast
+        tree = ast.parse((HERE.parent / "server.py").read_text(encoding="utf-8"))
+        node = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "surface_health")
+        from typing import Any
+        scope = {"Any": Any, "surface_restart": sr, "_DECK": self.tmp,
+                 "BOOT_VERSION": "", "SKU": "cc.srf"}
+        exec(compile(ast.Module(body=[node], type_ignores=[]), "server.py", "exec"), scope)
+        return scope["surface_health"](owner=True)
+
+    def test_no_display_keeps_legacy_shell_and_requests_full_restart(self):
+        server, logs, launched = self.migration_fixture()
+        for values in ({}, {"DISPLAY": "", "WAYLAND_DISPLAY": ""}):
+            with self.subTest(environment=values), mock.patch.dict(os.environ, {}, clear=False):
+                os.environ.pop("DISPLAY", None)
+                os.environ.pop("WAYLAND_DISPLAY", None)
+                os.environ.update(values)
+                logs.clear()
+                with mock.patch.object(sr.os, "kill") as kill:
+                    sr.migrate_legacy_shells(server, already_listening=True)
+                kill.assert_not_called()
+                launched.assert_not_called()
+                self.assertEqual((self.shell / "main.js").read_text(), "// shell")
+                self.assertFalse((self.shell / ".rosewood-shell-backup").exists())
+                self.assertFalse(sr.registry_path(server).exists())
+                self.assertEqual(logs, ["shell migration skipped: no display"])
+                health = self.health(server)
+                self.assertTrue(health["shell_restart_required"])
+                # The new server is up, so the desk can finish reconnecting and then show the notice.
+                self.assertFalse(health["restart_required"])
+
+    def test_display_or_wayland_allows_legacy_migration(self):
+        for key, value in (("DISPLAY", ":137"), ("WAYLAND_DISPLAY", "wayland-0")):
+            with self.subTest(display=key):
+                (self.shell / "main.js").write_text("// shell")
+                if (self.tmp / "repo").exists():
+                    shutil.rmtree(self.tmp / "repo")
+                server, logs, launched = self.migration_fixture()
+                os.environ.pop("DISPLAY", None)
+                os.environ.pop("WAYLAND_DISPLAY", None)
+                os.environ[key] = value
+                sr.STATE["shell_migration_skipped"] = True
+                sr.migrate_legacy_shells(server, already_listening=True)
+                launched.assert_called_once()
+                self.assertEqual((self.shell / "main.js").read_text(), "// new shell")
+                self.assertNotIn("shell migration skipped: no display", logs)
+                self.assertFalse(self.health(server).get("shell_restart_required", False))
+
+    def test_no_display_without_legacy_shell_needs_no_notice(self):
+        server, logs, launched = self.migration_fixture()
+        os.environ.pop("DISPLAY", None)
+        os.environ.pop("WAYLAND_DISPLAY", None)
+        with mock.patch.object(sr, "running_legacy_shells", return_value=[]):
+            sr.migrate_legacy_shells(server, already_listening=True)
+        launched.assert_not_called()
+        self.assertEqual(logs, [])
+        self.assertFalse(self.health(server).get("shell_restart_required", False))
+
 class LegacyShellPlatforms(unittest.TestCase):
     def test_non_linux_does_not_scan_proc(self):
         with mock.patch.object(sr.sys, "platform", "win32"):
