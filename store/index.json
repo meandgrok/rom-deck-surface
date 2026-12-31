@@ -182,18 +182,18 @@
       "visibility": "public",
       "producer": "CC",
       "description": "A pocket sketchbook. One good pen with pressure and smoothing, themed paper and ink, SVG and PNG export. This computer only.",
-      "latest": "0.1.4",
-      "tag": "v0.1.4",
-      "asset": "sketchbook-studio-v0.1.4.rom",
-      "download_url": "https://github.com/meandgrok/sketchbook-studio/releases/download/v0.1.4/sketchbook-studio-v0.1.4.rom",
-      "sha256_url": "https://github.com/meandgrok/sketchbook-studio/releases/download/v0.1.4/sketchbook-studio-v0.1.4.rom.sha256",
-      "sha256": "5d22b581384af3a9918f2329b55b756716caf26559163769fd2c379475079bd4",
+      "latest": "0.1.5",
+      "tag": "v0.1.5",
+      "asset": "sketchbook-studio-v0.1.5.rom",
+      "download_url": "https://github.com/meandgrok/sketchbook-studio/releases/download/v0.1.5/sketchbook-studio-v0.1.5.rom",
+      "sha256_url": "https://github.com/meandgrok/sketchbook-studio/releases/download/v0.1.5/sketchbook-studio-v0.1.5.rom.sha256",
+      "sha256": "3a298a99fc390bb1ee918c5d67caf4951a4785bc858da9977f8be50c9f1cb6fb",
       "header": "https://raw.githubusercontent.com/meandgrok/sketchbook-studio/main/header.png",
-      "changelog": "roseIMG v0.1.4 keeps your newest stroke safe when you close, and polishes the canvas, sidebar, export list and title bar.",
+      "changelog": "roseIMG v0.1.5 adds a clrCAT panel that offers every colour and pack you've filed in clrCAT.",
       "data_paths": [
         "data/"
       ],
-      "release_url": "https://github.com/meandgrok/sketchbook-studio/releases/tag/v0.1.4",
+      "release_url": "https://github.com/meandgrok/sketchbook-studio/releases/tag/v0.1.5",
       "pitch": "A pocket sketchbook with one good pen and lovely paper.",
       "about": "roseIMG is a pocket sketchbook with one good pen, pressure and smoothing, and themed paper and ink. Export your sketches as SVG or PNG.",
       "highlights": [
@@ -201,15 +201,11 @@
         "Themed paper and ink",
         "SVG and PNG export"
       ],
-      "whats_new_summary": "Your newest stroke is never lost when you close roseIMG, plus fixes for the spelling menu, canvas frame, sidebar, export list and title bar.",
+      "whats_new_summary": "Use every colour and pack you've filed in clrCAT right in roseIMG.",
       "whats_new": [
-        "Your newest stroke is never lost when you close roseIMG.",
-        "The spelling menu no longer hides behind the Rename dialog.",
-        "No more empty frame around the canvas.",
-        "A collapsed sidebar keeps its strip for reopening it.",
-        "Right-click works on the export list.",
-        "The title bar is taller in the standalone window.",
-        "Your sketches and exports are kept when updating."
+        "A new clrCAT panel offers every colour and pack you've filed in clrCAT.",
+        "Pick a filed colour, including see-through colours, and draw with it straight away.",
+        "Your existing sketches and exports are kept when updating."
       ]
     },
     {
@@ -728,20 +724,20 @@
       "visibility": "public",
       "producer": "CC",
       "description": "A pocket color box. Pick, copy and file colors, and sample one off the desktop.",
-      "latest": "0.1.0",
-      "tag": "v0.1.0",
-      "asset": "clr-cat-tool-v0.1.0.rom",
-      "download_url": "https://github.com/meandgrok/clr-cat-tool/releases/download/v0.1.0/clr-cat-tool-v0.1.0.rom",
-      "sha256_url": "https://github.com/meandgrok/clr-cat-tool/releases/download/v0.1.0/clr-cat-tool-v0.1.0.rom.sha256",
-      "sha256": "5364ffacc151341484d03acff1bd133ece5d77cbd577380917e062e1558aaeef",
+      "latest": "0.1.1",
+      "tag": "v0.1.1",
+      "asset": "clr-cat-tool-v0.1.1.rom",
+      "download_url": "https://github.com/meandgrok/clr-cat-tool/releases/download/v0.1.1/clr-cat-tool-v0.1.1.rom",
+      "sha256_url": "https://github.com/meandgrok/clr-cat-tool/releases/download/v0.1.1/clr-cat-tool-v0.1.1.rom.sha256",
+      "sha256": "4281588abff60cef2289a487ffd2d5b27f7804f870b8aeb32b491669d8a0f91c",
       "header": "https://raw.githubusercontent.com/meandgrok/clr-cat-tool/main/header.png",
-      "changelog": "The first release of clrCAT for Rosewood OS.",
+      "changelog": "clrCAT v0.1.1 adds a slim mode where the sidebar folds into a narrow strip when the window is dragged narrow.",
       "data_paths": [
         "store/",
         "data/",
         "cache/"
       ],
-      "release_url": "https://github.com/meandgrok/clr-cat-tool/releases/tag/v0.1.0",
+      "release_url": "https://github.com/meandgrok/clr-cat-tool/releases/tag/v0.1.1",
       "pitch": "A pocket box for the colors you love.",
       "about": "clrCAT helps you find a color, copy it, and keep it for later. Choose one in the color square or pick one from your desktop, then give it a name and tags. Ready-made palettes, from soft pastels to earthy tones, are there whenever you need a starting point.",
       "highlights": [
@@ -749,11 +745,12 @@
         "Save favorite colors with names and tags",
         "Built-in palettes in many moods"
       ],
-      "whats_new_summary": "The first release of clrCAT for Rosewood OS.",
+      "whats_new_summary": "Slim mode folds the sidebar into a narrow strip when you make the window smaller.",
       "whats_new": [
-        "Pick colors in the color square or from your desktop, using Pick from desktop in the right-click menu.",
-        "Copy Hex and RGBA values, and file your favorite colors with names and tags.",
-        "Follows Rosewood's light and dark skins as you switch between them."
+        "Slim mode folds the sidebar into a narrow strip when you drag the window narrow.",
+        "Every colour collection is still one click away in the narrow strip.",
+        "Make the window wider and the full sidebar comes back.",
+        "Your existing colours are kept when updating."
       ]
     },
     {
