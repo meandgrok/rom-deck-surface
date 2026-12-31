@@ -764,18 +764,18 @@
       "visibility": "public",
       "producer": "CC",
       "description": "A nightly diary and a shelf for all your journals.",
-      "latest": "0.1.1",
-      "tag": "v0.1.1",
-      "asset": "diary-tool-v0.1.1.rom",
-      "download_url": "https://github.com/meandgrok/diary-tool/releases/download/v0.1.1/diary-tool-v0.1.1.rom",
-      "sha256_url": "https://github.com/meandgrok/diary-tool/releases/download/v0.1.1/diary-tool-v0.1.1.rom.sha256",
-      "sha256": "c6e4eceac1b40886964daafc8a3434aed3ad6657db927dd93a28814a64c7d73f",
+      "latest": "0.1.2",
+      "tag": "v0.1.2",
+      "asset": "diary-tool-v0.1.2.rom",
+      "download_url": "https://github.com/meandgrok/diary-tool/releases/download/v0.1.2/diary-tool-v0.1.2.rom",
+      "sha256_url": "https://github.com/meandgrok/diary-tool/releases/download/v0.1.2/diary-tool-v0.1.2.rom.sha256",
+      "sha256": "c761aaaa8ce3c8be98843636c07e8e0c9357c49cd4f157dbf9023cbbb00cb679",
       "header": "https://raw.githubusercontent.com/meandgrok/diary-tool/main/header.png",
-      "changelog": "roseDIARY v0.1.1 moves the diary to its own port (43196), so it can run at the same time as FIND.",
+      "changelog": "roseDIARY v0.1.2 fixes false autosave conflicts and keeps your cursor in the writing area while saving. Real conflicts between windows still keep both versions. Scrollbars match both Rosewood skins, and the narrow pop-out no longer scrolls sideways.",
       "data_paths": [
         "store/"
       ],
-      "release_url": "https://github.com/meandgrok/diary-tool/releases/tag/v0.1.1",
+      "release_url": "https://github.com/meandgrok/diary-tool/releases/tag/v0.1.2",
       "pitch": "A quiet place to write down the day.",
       "about": "roseDIARY is a nightly diary with a shelf for your newer entries and your older paper journals, running from oldest to newest and opening on tonight. Add photos of handwritten pages or write with a Moon prompt from Grok. The clasp keeps your pages out of sight in Rosewood, but it does not encrypt them. Anyone who can open the files on your computer can read them.",
       "highlights": [
@@ -784,10 +784,13 @@
         "All your journals on one shelf",
         "The clasp hides pages in Rosewood; it does not encrypt them"
       ],
-      "whats_new_summary": "roseDIARY and FIND can now be open at the same time.",
+      "whats_new_summary": "Keep writing while your diary saves, without interruptions.",
       "whats_new": [
-        "roseDIARY now has its own address, so it no longer fights with FIND when both are open.",
-        "Update Rosewood OS first so the diary can move to its new address.",
+        "You can keep typing while your diary saves. Autosave no longer says the page was changed in another window when it wasn't, and your cursor stays where you are writing.",
+        "If you really do change the same page in two windows, the diary still shows both versions and keeps both.",
+        "Saving recovers if the diary doesn't receive confirmation of a save.",
+        "Scrollbars now match Orbital Obsidian and Solar Alabaster.",
+        "The diary fits in a narrow popped-out window without scrolling sideways.",
         "Your existing diary entries are kept when updating."
       ]
     }
