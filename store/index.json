@@ -549,19 +549,19 @@
       "visibility": "public",
       "producer": "ELLE",
       "description": "EM translation bench for Genesis. Their database is read; notes are ours.",
-      "latest": "0.1.1",
-      "tag": "v0.1.1",
-      "asset": "ems-tech-bench-v0.1.1.rom",
-      "download_url": "https://github.com/meandgrok/ems-tech-bench/releases/download/v0.1.1/ems-tech-bench-v0.1.1.rom",
-      "sha256_url": "https://github.com/meandgrok/ems-tech-bench/releases/download/v0.1.1/ems-tech-bench-v0.1.1.rom.sha256",
-      "sha256": "21f355f485926c304bb6b605e31e890079bf226362f1c704465636c768fc37ce",
+      "latest": "0.1.2",
+      "tag": "v0.1.2",
+      "asset": "ems-tech-bench-v0.1.2.rom",
+      "download_url": "https://github.com/meandgrok/ems-tech-bench/releases/download/v0.1.2/ems-tech-bench-v0.1.2.rom",
+      "sha256_url": "https://github.com/meandgrok/ems-tech-bench/releases/download/v0.1.2/ems-tech-bench-v0.1.2.rom.sha256",
+      "sha256": "5faa432b046b0cfd1933783498af79017cfa622ce8a7b253e97b0174dda33190",
       "header": "https://raw.githubusercontent.com/meandgrok/ems-tech-bench/main/header.png",
-      "changelog": "emsGENESIS v0.1.1 gives the research bench a calmer, more spacious Rosewood look, with simple icons, a title that follows the chapter in front, and layouts that fit small windows.",
+      "changelog": "emsGENESIS v0.1.2 saves notes on weak cards when you press add, shows a short message and keeps your words if a save fails, and keeps the card empty after you remove its last note.",
       "data_paths": [
         "store/",
         "paper/"
       ],
-      "release_url": "https://github.com/meandgrok/ems-tech-bench/releases/tag/v0.1.1",
+      "release_url": "https://github.com/meandgrok/ems-tech-bench/releases/tag/v0.1.2",
       "pitch": "A translation bench for Genesis, with your notes beside the text.",
       "about": "emsGENESIS is a translation bench for Genesis. Read the Hebrew and Strong's references, and keep your notes beside the text.",
       "highlights": [
@@ -569,14 +569,11 @@
         "Strong's references to read",
         "Your notes stay beside the text"
       ],
-      "whats_new_summary": "A spacious Rosewood research-bench look, a title that follows the chapter in front, and layouts that fit small windows.",
+      "whats_new_summary": "Notes on weak cards now save reliably, and failed saves keep your words.",
       "whats_new": [
-        "The research bench has a calmer, more spacious Rosewood look, with simple icons in place of crowded buttons.",
-        "Every research tool is still here: Open Genesis, the Strong's book, the Weak's book, the Journal, and the Hebrew keyboard.",
-        "The title bar and heading now follow the chapter in front, so Genesis 2 shows as emsGENESIS \u00b7 Genesis 2.",
-        "Small windows now fit cleanly, and the heading no longer runs into the book buttons.",
-        "Placeholder text is easier to read in both Rosewood skins.",
-        "Your notes are kept when updating."
+        "Notes on a weak card now save when you press add.",
+        "If a save ever fails, you'll see a short message and your words stay put.",
+        "Removing the last note on a card now sticks."
       ]
     },
     {
