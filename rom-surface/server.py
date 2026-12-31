@@ -274,7 +274,7 @@ _HOP = {
     "connection", "keep-alive", "proxy-authenticate", "proxy-authorization",
     "te", "trailers", "transfer-encoding", "upgrade", "content-length",
 }
-PROXIES: dict[int, int] = {}  # rom port -> desk proxy port
+PROXIES: dict[tuple[int, str], int] = {}  # (rom port, rom id) -> desk proxy port
 _PROXY_LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
 
 
@@ -304,8 +304,9 @@ def proxy_for(target: int, rid: str) -> int:
     """A same-root reverse proxy for a port-served rom (paths stay as-is),
     so the desk can add its embed shim to HTML pages without touching the rom."""
     with LOCK:
-        if target in PROXIES:
-            return PROXIES[target]
+        key = (target, L.slugify(rid))
+        if key in PROXIES:
+            return PROXIES[key]
         up_host = f"{HOST}:{target}"
 
         class Proxy(BaseHTTPRequestHandler):
@@ -337,6 +338,18 @@ def proxy_for(target: int, rid: str) -> int:
                     hdrs[k] = v
                 hdrs["Host"] = up_host
                 hdrs["Accept-Encoding"] = "identity"
+                conflict = rom_port_conflict(rid, target)
+                if conflict:
+                    data, ctype = _conflict_body(conflict["error"], "text/html" in str(self.headers.get("Accept") or ""))
+                    self.send_response(409, "Conflict")
+                    self.send_header("Content-Type", ctype)
+                    self.send_header("Content-Length", str(len(data)))
+                    self.send_header("Cache-Control", "no-store")
+                    self.end_headers()
+                    if self.command != "HEAD":
+                        self.wfile.write(data)
+                    self.close_connection = True
+                    return
                 conn = http.client.HTTPConnection(HOST, target, timeout=300)
                 try:
                     conn.request(self.command, self.path, body=body, headers=hdrs)
@@ -384,8 +397,8 @@ def proxy_for(target: int, rid: str) -> int:
         srv = ThreadingHTTPServer((HOST, 0), Proxy)
         srv.daemon_threads = True
         threading.Thread(target=srv.serve_forever, daemon=True).start()
-        PROXIES[target] = srv.server_address[1]
-        return PROXIES[target]
+        PROXIES[key] = srv.server_address[1]
+        return PROXIES[key]
 
 
 def load_json(path: Path) -> dict[str, Any]:
@@ -1450,6 +1463,10 @@ def _store_uninstall(rid: str, keep_data: bool = True) -> dict[str, Any]:
 
 
 def _store_install_by_id(rid: str) -> dict[str, Any]:
+    return _with_install_warnings(_store_install_package(rid))
+
+
+def _store_install_package(rid: str) -> dict[str, Any]:
     if _rom_install is None:
         return {"ok": False, "error": "tools/rom_install.py is not available."}
     cat = _store_catalog(fresh=True)
@@ -1766,6 +1783,309 @@ def open_external(rid: str, folder: Path, man: dict[str, Any]) -> dict[str, Any]
     return {"ok": True, "id": rid, "external": True, "title": title, "launched": bool(pid), "pid": pid}
 
 
+
+# ---------- ROM identity and port conflicts ----------
+STARTED_ROM_PIDS: dict[int, str] = {}
+
+
+class _NoHealthRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def _port_inventory() -> list[tuple[Path, dict[str, Any]]]:
+    out: list[tuple[Path, dict[str, Any]]] = []
+    try:
+        for folder, man in L.iter_seated():
+            out.append((Path(folder), man))
+    except Exception:
+        pass
+    try:
+        s = _find_server()
+        if s is not None:
+            f = s.parent.parent
+            man = L._manifest_in(f) or {}
+            out.append((f, {**man, "id": man.get("id") or "cc.fnd"}))
+        c = _cab_server()
+        if c is not None:
+            f = c.parent.parent
+            man = L._manifest_in(f) or {}
+            out.append((f, {**man, "id": man.get("id") or "cc.cab"}))
+    except Exception:
+        pass
+    return out
+
+
+def _aliases(man: dict[str, Any], fallback: str = "") -> set[str]:
+    if _rom_install is not None:
+        return {L.slugify(x) for x in _rom_install.rom_aliases(man, fallback)}
+    return {L.slugify(str(x)) for x in (man.get("id"), man.get("sku"), fallback) if x}
+
+
+def _display(man: dict[str, Any], fallback: str = "") -> str:
+    if _rom_install is not None:
+        return _rom_install.rom_display_name(man, fallback)
+    return str(man.get("title") or fallback)
+
+
+def _port_is_listening(port: int) -> bool:
+    try:
+        with socket.create_connection((HOST, int(port)), timeout=0.25):
+            return True
+    except (OSError, ValueError, OverflowError):
+        return False
+
+
+def _health_identity(port: int) -> tuple[set[str], dict[str, Any]]:
+    try:
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoHealthRedirect())
+        with opener.open(f"http://{HOST}:{int(port)}/api/health", timeout=0.6) as resp:
+            data = json.loads(resp.read(65536).decode("utf-8"))
+    except Exception:
+        return set(), {}
+    if not isinstance(data, dict):
+        return set(), {}
+    ids: set[str] = set()
+    for key in ("rom", "sku", "id", "rom_id"):
+        v = data.get(key)
+        if isinstance(v, str) and v.strip():
+            ids.add(L.slugify(v.strip()))
+            if key in ("rom", "sku"):
+                # Keep collecting other explicit identity fields.
+                continue
+    return ids, data
+
+
+def _listener_pids(port: int) -> set[int]:
+    try:
+        import rom_restart as rr
+        return set(rr.listeners(int(port)))
+    except Exception:
+        try:
+            return set(_rom_install._pids_listening_on_port(int(port))) if _rom_install else set()
+        except Exception:
+            return set()
+
+
+def _pid_chain(pid: int) -> list[int]:
+    chain = [pid]
+    cur = pid
+    for _ in range(12):
+        try:
+            stat = Path(f"/proc/{cur}/stat").read_text()
+            parent = int(stat.rsplit(")", 1)[1].split()[1])
+        except (OSError, ValueError, IndexError):
+            break
+        if parent <= 1 or parent in chain:
+            break
+        chain.append(parent)
+        cur = parent
+    return chain
+
+
+def _owner_of_pid(pid: int, inventory: list[tuple[Path, dict[str, Any]]]) -> tuple[Path | None, dict[str, Any] | None]:
+    chain = _pid_chain(pid)
+    for p in chain:
+        rid = STARTED_ROM_PIDS.get(p)
+        if rid:
+            for folder, man in inventory:
+                if L.slugify(rid) in _aliases(man, folder.name):
+                    return folder, man
+            return None, {"id": rid}
+    paths: list[Path] = []
+    for p in chain[:2]:
+        try:
+            args = [a.decode("utf-8", "replace") for a in Path(f"/proc/{p}/cmdline").read_bytes().split(b"\0") if a]
+        except OSError:
+            args = []
+        try:
+            cwd = Path(os.readlink(f"/proc/{p}/cwd")).resolve()
+        except OSError:
+            cwd = None
+        for a in args[:3]:
+            if a.endswith(".py"):
+                ap = Path(a)
+                if not ap.is_absolute() and cwd is not None:
+                    ap = cwd / ap
+                try:
+                    paths.append(ap.resolve())
+                except OSError:
+                    pass
+        if cwd is not None:
+            paths.append(cwd)
+        if paths:
+            break
+    best: tuple[int, Path, dict[str, Any]] | None = None
+    for folder, man in inventory:
+        try:
+            f = folder.resolve()
+        except OSError:
+            continue
+        for p in paths:
+            if p == f or f in p.parents:
+                score = len(f.parts)
+                if best is None or score > best[0]:
+                    best = (score, folder, man)
+    if best:
+        return best[1], best[2]
+    for p in paths:
+        cur = p if p.is_dir() else p.parent
+        for candidate in list((cur, *cur.parents))[:4]:
+            man = L._manifest_in(candidate)
+            if man:
+                return candidate, man
+    return None, None
+
+
+def _conflict_message(rid: str, requested: dict[str, Any], owner: dict[str, Any] | None, owner_id: str = "") -> str:
+    own = _display(requested, rid)
+    other = _display(owner or {}, owner_id) if (owner or owner_id) else ""
+    if not other or other == "This ROM":
+        other = "another program"
+    return f"{own} can't open because {other} is using the same port."
+
+
+def rom_port_conflict(rid: str, port: int) -> dict[str, Any] | None:
+    """Return a refusal when the port is occupied by something other than this ROM."""
+    if not port or _rom_install is None:
+        return None
+    rid = L.slugify(rid)
+    if not _port_is_listening(port):
+        return None
+    inventory = _port_inventory()
+    requested: dict[str, Any] = {}
+    own_folders: list[Path] = []
+    mine = _aliases({}, rid)
+    for folder, man in inventory:
+        aliases = _aliases(man, folder.name if not man.get("id") else "")
+        if rid in aliases or aliases & mine:
+            if not requested:
+                requested = man
+            mine |= aliases
+            own_folders.append(Path(folder))
+
+    desk = int(globals().get("DESK_PORT") or 0)
+    if port == desk:
+        return {"ok": False, "conflict": True, "id": rid, "port": port,
+                "error": _conflict_message(rid, requested, {"title": "Rosewood"})}
+
+    identities, health = _health_identity(port)
+    if identities & mine:
+        return None
+
+    known_other: tuple[str, dict[str, Any]] | None = None
+    for ident in identities:
+        for folder, man in inventory:
+            if ident in _aliases(man):
+                known_other = (ident, man)
+                break
+        if known_other:
+            break
+        if ident in _rom_install.DISPLAY_NAMES:
+            known_other = (ident, {"id": ident})
+            break
+
+    def refusal(owner: dict[str, Any] | None, owner_id: str = "") -> dict[str, Any]:
+        return {"ok": False, "conflict": True, "id": rid, "port": int(port),
+                "error": _conflict_message(rid, requested, owner, owner_id)}
+
+    if known_other:
+        return refusal(known_other[1], known_other[0])
+
+    pids = _listener_pids(port)
+    owned = False
+    for pid in pids:
+        folder, man = _owner_of_pid(pid, inventory)
+        if man is not None:
+            aliases = _aliases(man)
+            if aliases & mine:
+                owned = True
+                continue
+            return refusal(man, str(man.get("id") or ""))
+    if owned:
+        return None
+
+    # Some ROMs report a friendly name in /api/health instead of their id.
+    friendly = {str(requested.get(k) or "").strip().lower() for k in ("title", "name")}
+    if identities and any(i in {L.slugify(x) for x in friendly if x} for i in identities):
+        return None
+
+    # An unrecognised server: refuse if another installed ROM declares this port,
+    # or if the server explicitly identifies itself as a different ROM.
+    for folder, man in inventory:
+        if _aliases(man) & mine:
+            continue
+        if _rom_install.as_port(man.get("port")) == int(port):
+            return refusal(man)
+    if identities:
+        explicit = str(health.get("sku") or health.get("rom_id") or health.get("id") or "").strip()
+        if explicit and re.fullmatch(r"[A-Za-z0-9]+[.-][A-Za-z0-9._-]+", explicit):
+            return refusal({"id": explicit, "title": str(health.get("title") or "")} if health.get("title") else {"id": explicit}, explicit)
+    return None
+
+
+def _conflict_body(message: str, accept_html: bool) -> tuple[bytes, str]:
+    import html as _html
+    if accept_html:
+        body = ("<!doctype html><html><head><meta charset=\"utf-8\"><title>Can't open ROM</title>"
+                "<meta name=\"color-scheme\" content=\"light dark\"></head>"
+                "<body style=\"font:16px system-ui,sans-serif;display:grid;place-items:center;"
+                "min-height:90vh;margin:0\"><p role=\"alert\">" + _html.escape(message) + "</p></body></html>")
+        return body.encode("utf-8"), "text/html; charset=utf-8"
+    return json.dumps({"ok": False, "conflict": True, "error": message}).encode("utf-8"), "application/json; charset=utf-8"
+
+
+def _repair_for_launch(folder: Path) -> dict[str, Any]:
+    """Repair host-installed copies; leave linked development folders untouched."""
+    if _rom_install is None:
+        return {}
+    folder = Path(folder)
+    try:
+        managed = (folder / ".rom-installed.json").is_file()
+        shelves = {Path(p).resolve() for p in L.shelf_dirs()}
+        if not managed and folder.resolve().parent not in shelves:
+            return L._manifest_in(folder)
+        return _rom_install.repair_installed_port(folder)
+    except OSError as exc:
+        _log(f"port repair failed for {folder.name}: {exc}")
+        return L._manifest_in(folder)
+
+
+def _with_install_warnings(res: dict[str, Any]) -> dict[str, Any]:
+    if not res.get("ok") or _rom_install is None:
+        return res
+    rid = str(res.get("id") or "")
+    folder = res.get("install_dir") or res.get("folder")
+    man: dict[str, Any] = {}
+    inventory = _port_inventory()
+    if folder:
+        man = L._manifest_in(Path(str(folder))) or {}
+    if not man:
+        for f, m in inventory:
+            if L.slugify(rid) in _aliases(m):
+                folder, man = str(f), m
+                break
+    if not man:
+        return res
+    if not man.get("port") and res.get("port"):
+        man = {**man, "port": res.get("port")}
+    warnings = _rom_install.port_conflict_warnings(
+        [_store_library(), *L.shelf_dirs()], man, Path(str(folder)) if folder else None, extra=inventory)
+    if warnings:
+        res = {**res, "warnings": warnings, "warning": " ".join(warnings)}
+    if res.get("action") in ("install", "update"):
+        # Drop cached addresses for this ROM so the next launch uses its current port.
+        key = L.slugify(rid)
+        new_port = _rom_install.as_port(res.get("port"))
+        old = OPEN.get(key)
+        if old and new_port and old != new_port:
+            OPEN.pop(key, None)
+        rec = RECIPE.get(key)
+        if rec and new_port and rec[0] != new_port:
+            RECIPE.pop(key, None)
+    return res
+
+
 def open_spec(rid: str, start: bool = True) -> dict[str, Any]:
     """Where a rom lives on the surface: its server (started quietly if cold),
     its local URL and its normal deck-host window size."""
@@ -1806,11 +2126,29 @@ def open_spec(rid: str, start: bool = True) -> dict[str, Any]:
                 else:
                     return {"ok": False, "error": "this rom only opens in its own window", "own_window": True}
         port = port or man.get("port")
+        seated_update = L.find_seated(rid)
+        if seated_update and (Path(seated_update[0]) / ".rom-installed.json").is_file():
+            installed_folder, installed_man = seated_update
+            if _rom_install is not None:
+                installed_man = _repair_for_launch(installed_folder) or installed_man
+                # A saved recipe must not override the port of a Store-installed package.
+                if installed_man.get("port"):
+                    try:
+                        recipe_root = Path(script).resolve()
+                        base = Path(installed_folder).resolve()
+                        if base in recipe_root.parents:
+                            port = installed_man["port"]
+                    except OSError:
+                        pass
     else:
         seated = L.find_seated(rid)
         if not seated:
             return {"ok": False, "error": "no such rom on this deck"}
         folder, man = seated
+        original_port = man.get("port")
+        repaired = _repair_for_launch(folder)
+        if repaired and repaired.get("port") and repaired.get("port") != original_port:
+            man = {**man, "port": repaired["port"]}
         if str(man.get("window") or "").lower() == "external":
             return open_external(rid, folder, man) if start else {"ok": False, "error": "external window rom"}
         man = L._launch_view(folder, man)
@@ -1849,10 +2187,14 @@ def open_spec(rid: str, start: bool = True) -> dict[str, Any]:
         started = None
         if spawn:
             RECIPE[rid] = (port_i, list(spawn), Path(cwd or HERE))
+        conflict = rom_port_conflict(rid, port_i)
+        if conflict:
+            return {**conflict, "title": conflict["error"].split(" can't open", 1)[0], "width": w, "height": h}
         if start and not L.health_up(port_i):
             started = _start_quiet(spawn, cwd or HERE, title)
             if started:
                 STARTED[port_i] = started
+                STARTED_ROM_PIDS[started] = rid
         if LAN_ON:  # lan-p1: one door; every rom window goes through /rom/<id>/ on the desk port
             url = f"/rom/{rid}/"
             health = url + "api/health"
@@ -1887,6 +2229,9 @@ def rom_ready(rid: str) -> dict[str, Any]:
     502, and a refused connection is not ready either. Never starts the rom."""
     # ARS-233: the dock's FIND window loads FIND_PORT's proxy, so check that page, not a seated copy's port
     if L.slugify(rid) == L.slugify("cc.fnd"):
+        conflict = rom_port_conflict(L.slugify(rid), FIND_PORT)
+        if conflict:
+            return {**conflict, "ready": False}
         target = (f"http://{HOST}:{DESK_PORT}/rom/{L.slugify(rid)}/" if LAN_ON
                   else f"http://{HOST}:{proxy_for(FIND_PORT, L.slugify(rid))}/")
         status: int | None = None
@@ -2351,6 +2696,19 @@ def forward(h: Any, port: int, upath: str, rid: str | None) -> None:
         hdrs[k] = v
     hdrs["Host"] = up_host
     hdrs["Accept-Encoding"] = "identity"
+    if rid:
+        conflict = rom_port_conflict(rid, port)
+        if conflict:
+            data, ctype = _conflict_body(conflict["error"], "text/html" in str(h.headers.get("Accept") or ""))
+            h.send_response(409, "Conflict")
+            h.send_header("Content-Type", ctype)
+            h.send_header("Content-Length", str(len(data)))
+            h.send_header("Cache-Control", "no-store")
+            h.end_headers()
+            if h.command != "HEAD":
+                h.wfile.write(data)
+            h.close_connection = True
+            return
     ident = getattr(h, "ident", None)
     if ACCOUNTS_ON and SESS_SECRET and ident is not None:
         hdrs.update(accounts.signed_headers(ident.account, ident.profile, ident.role, SESS_SECRET))
@@ -2864,10 +3222,16 @@ class Handler(SimpleHTTPRequestHandler):
             if not self._rom_ok(rid):
                 self._json(200, {"ok": False, "blocked": True, "id": rid, "error": "cab is not on this desk's rom list"})
                 return
+            conflict = rom_port_conflict(rid, CAB_PORT)
+            if conflict:
+                self._json(200, conflict)
+                return
             up = bool(L.health_up(CAB_PORT))
             cab_srv = _cab_server()  # ARS-235: sibling checkout or seated sideCAB cartridge
             if not up and self.role == "owner" and cab_srv is not None:
-                _start_quiet([sys.executable, "server.py"], cab_srv, "CAB")
+                pid = _start_quiet([sys.executable, "server.py"], cab_srv, "CAB")
+                if pid:
+                    STARTED_ROM_PIDS[pid] = rid
             if not up and cab_srv is None:
                 # CAB_MISSING 20261219: nothing to load; the desk shows a friendly note instead of a 502 page
                 self._json(200, {"ok": True, "id": rid, "installed": False, "up": False})
@@ -2882,6 +3246,10 @@ class Handler(SimpleHTTPRequestHandler):
             if not self._rom_ok(rid):
                 self._json(200, {"ok": False, "blocked": True, "id": rid, "error": "FIND is not on this desk's rom list"})
                 return
+            conflict = rom_port_conflict(rid, FIND_PORT)
+            if conflict:
+                self._json(200, conflict)
+                return
             up = bool(L.health_up(FIND_PORT))
             # ARS-233: fileFIND not on this desk -> say so; the desk shows an install note instead of a 502 page
             if not up and _find_server() is None and _find_seated_dir() is None:
@@ -2889,7 +3257,9 @@ class Handler(SimpleHTTPRequestHandler):
                 return
             srv = _find_server()
             if not up and self.role == "owner" and srv is not None:
-                _start_quiet([sys.executable, "server.py"], srv, "FIND")
+                pid = _start_quiet([sys.executable, "server.py"], srv, "FIND")
+                if pid:
+                    STARTED_ROM_PIDS[pid] = rid
             url = f"/rom/{rid}/" if LAN_ON else f"http://{HOST}:{proxy_for(FIND_PORT, rid)}/"
             self._json(200, {"ok": True, "id": rid, "url": url, "up": up, "installed": True})
             return
@@ -3552,12 +3922,17 @@ class Handler(SimpleHTTPRequestHandler):
                 self._json(400, {"ok": False, "old_pids": [], "new_pid": None, "message": f"{rid}: {msg}"})
                 return
             port, spawn, cwd = rec
+            conflict = rom_port_conflict(rid, port)
+            if conflict:
+                self._json(409, {**conflict, "old_pids": [], "new_pid": None, "message": conflict["error"]})
+                return
             res = rom_restart.restart(port, spawn, cwd, f"http://{HOST}:{port}/", title=str(spec.get("title") or rid),
                                      env=_rom_env())
             proc = res.pop("proc", None)
             if res.get("ok") and proc is not None:
                 with LOCK:
                     STARTED[port] = proc.pid
+                    STARTED_ROM_PIDS[proc.pid] = rid
                     STAMP[rid] = time.time()
                 res["stamp"] = STAMP[rid]
             _log(res.get("message") or "")
@@ -3656,14 +4031,14 @@ class Handler(SimpleHTTPRequestHandler):
             return
         if path == "/api/install":
             raw = str(data.get("path") or "").strip()
-            res = L.install_cart(Path(raw)) if raw else {"ok": False, "error": "path required"}
+            res = _with_install_warnings(L.install_cart(Path(raw))) if raw else {"ok": False, "error": "path required"}
             _sync_help_quietly()  # ARS-238
             sync_folder_registry()
             self._json(200 if res.get("ok") else 400, res)
             return
         if path == "/api/link":
             raw = str(data.get("path") or "").strip()
-            res = L.link_cart(Path(raw)) if raw else {"ok": False, "error": "path required"}
+            res = _with_install_warnings(L.link_cart(Path(raw))) if raw else {"ok": False, "error": "path required"}
             _sync_help_quietly()  # ARS-238
             sync_folder_registry()
             self._json(200 if res.get("ok") else 400, res)

@@ -7,7 +7,8 @@ Algorithm (never calls shutil.rmtree on the ROM folder, never creates slug-2 cop
      duplicate entries, zip bombs, and any entry inside data_paths or blocked patterns.
   3. Parse rom-package.json (rom_format == 1) and verify EVERY archive file matches
      its declared SHA256 and no unmanifested files exist.
-  4. Stop running ROM server cleanly if listening on its manifest port (keep port unchanged).
+  4. Stop this ROM's running server cleanly. Use the port declared by the incoming ROM;
+   keep an automatically assigned port only when the ROM declares none.
   5. Back up existing code files (from previous .rom-installed.json or non-data files on adopt)
      into <library>/_backups/<id>-<old_ver>-<timestamp>.zip.
   6. Overlay new code files atomically (temp file in destination dir + os.replace).
@@ -22,6 +23,7 @@ Algorithm (never calls shutil.rmtree on the ROM folder, never creates slug-2 cop
 from __future__ import annotations
 
 import argparse
+import ast
 import fnmatch
 import hashlib
 import json
@@ -381,6 +383,30 @@ def _pid_belongs_to_library(pid: int, library_dir: Path | None, rom_dir: Path | 
     return False
 
 
+def _pid_in_sibling_rom(pid: int, library_dir: Path | None, rom_dir: Path | None) -> bool:
+    """True when the process belongs to another ROM in the same library."""
+    if library_dir is None or rom_dir is None:
+        return False
+    cwd = _pid_cwd(pid)
+    if cwd is None:
+        return False
+    try:
+        lib = Path(library_dir).resolve()
+        own = Path(rom_dir).resolve()
+        if cwd == own or own in cwd.parents:
+            return False
+        if lib not in cwd.parents:
+            return False
+        cur = cwd
+        while cur != lib and lib in cur.parents:
+            if (cur / "rom.manifest").is_file():
+                return True
+            cur = cur.parent
+    except OSError:
+        return False
+    return False
+
+
 def stop_rom_server(port: int, rom_dir: Path | None = None, timeout: float = 5.0,
                     library_dir: Path | None = None, left_running: list[int] | None = None) -> list[int]:
     """Cleanly stop this Rosewood's own ROM server listening on port.
@@ -394,7 +420,7 @@ def stop_rom_server(port: int, rom_dir: Path | None = None, timeout: float = 5.0
     stopped: list[int] = []
     pids = []
     for pid in _pids_listening_on_port(port):
-        if _pid_belongs_to_library(pid, library_dir, rom_dir):
+        if _pid_belongs_to_library(pid, library_dir, rom_dir) and not _pid_in_sibling_rom(pid, library_dir, rom_dir):
             pids.append(pid)
         elif left_running is not None and pid not in left_running:
             left_running.append(pid)
@@ -417,7 +443,7 @@ def stop_rom_server(port: int, rom_dir: Path | None = None, timeout: float = 5.0
         time.sleep(0.1)
     if _port_open(port) and os.name != "nt":
         for pid in _pids_listening_on_port(port):
-            if not _pid_belongs_to_library(pid, library_dir, rom_dir):
+            if not _pid_belongs_to_library(pid, library_dir, rom_dir) or _pid_in_sibling_rom(pid, library_dir, rom_dir):
                 if left_running is not None and pid not in left_running:
                     left_running.append(pid)
                 continue
@@ -716,6 +742,259 @@ def _rollback_from_backup(
                 _atomic_write_bytes(target_dir / rel, zf.read(info), is_exec=bool(unix_mode & 0o111))
 
 
+
+DISPLAY_NAMES = {
+    "cc.tfc": "fileCAB", "cc.cab": "sideCAB", "cc.fnd": "fileFIND",
+    "cc.rdm": "roseDOC", "cc.sht": "roseCELL", "cc.skb": "roseIMG",
+    "cc.dbx": "datBOX", "bb.gtd": "planBIN", "bb.grm": "roadMAP",
+    "cc.rom": "romCAT", "rom-cat": "romCAT", "cc.spt": "callSPOT",
+    "elle.evb": "emsVOYNICH", "elle.fc2": "firstCOLONY", "smh.kd1": "clueSTUDIO",
+    "elle.cty": "casinoTYCOON", "edde.ems": "emsGENESIS", "cc.dry": "roseDIARY",
+    "cc.web": "roseWEB", "cc.grk": "grokCHAT", "bb.rqp": "bugBAY",
+    "mira.ide": "miraIDE", "cc.clr": "clrCAT", "cc-clr": "clrCAT",
+}
+
+
+def as_port(value: Any) -> int:
+    if isinstance(value, bool):
+        return 0
+    try:
+        p = int(value or 0)
+    except (TypeError, ValueError):
+        return 0
+    return p if 0 < p <= 65535 else 0
+
+
+def rom_display_name(man: dict[str, Any], fallback: str = "") -> str:
+    for key in ("id", "sku"):
+        v = str(man.get(key) or "")
+        if v in DISPLAY_NAMES:
+            return DISPLAY_NAMES[v]
+    if fallback in DISPLAY_NAMES:
+        return DISPLAY_NAMES[fallback]
+    return str(man.get("title") or man.get("name") or man.get("id") or fallback or "This ROM")
+
+
+def rom_aliases(man: dict[str, Any], fallback: str = "") -> set[str]:
+    vals = {str(man.get(k)).strip().lower() for k in ("id", "sku") if man.get(k)}
+    if fallback:
+        vals.add(str(fallback).strip().lower())
+    if vals & {"cc.rom", "rom-cat"}:
+        vals |= {"cc.rom", "rom-cat"}
+    if vals & {"cc.clr", "cc-clr"}:
+        vals |= {"cc.clr", "cc-clr"}
+    return vals
+
+
+def _literal_port(node: ast.AST | None, names: dict[str, ast.AST], depth: int = 0) -> int:
+    if node is None or depth > 30:
+        return 0
+    if isinstance(node, ast.Constant):
+        if isinstance(node.value, (int, str)) and not isinstance(node.value, bool):
+            s = str(node.value).strip()
+            if s.isdigit():
+                return as_port(s)
+        return 0
+    if isinstance(node, ast.Name):
+        return _literal_port(names.get(node.id), names, depth + 1) if node.id in names else 0
+    if isinstance(node, ast.Call):
+        fn = node.func
+        fname = fn.attr if isinstance(fn, ast.Attribute) else fn.id if isinstance(fn, ast.Name) else ""
+        if fname in ("get", "getenv"):
+            # The first argument is the environment variable's name.
+            return _literal_port(node.args[1], names, depth + 1) if len(node.args) > 1 else 0
+        if fname in ("strip",):
+            return _literal_port(fn.value, names, depth + 1) if isinstance(fn, ast.Attribute) else 0
+        if node.args:
+            return _literal_port(node.args[0], names, depth + 1)
+        return 0
+    if isinstance(node, ast.BoolOp):
+        for v in reversed(node.values):
+            p = _literal_port(v, names, depth + 1)
+            if p:
+                return p
+        return 0
+    if isinstance(node, ast.Subscript) and isinstance(node.value, ast.Attribute) and node.value.attr == "environ":
+        return 0
+    return 0
+
+
+def _ports_in_python(raw: bytes) -> int:
+    try:
+        text = raw.decode("utf-8-sig")
+        tree = ast.parse(text)
+    except (UnicodeDecodeError, SyntaxError, ValueError):
+        return 0
+    names: dict[str, ast.AST] = {}
+    declared: list[int] = []
+    args: list[int] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Assign):
+            for t in node.targets:
+                if isinstance(t, ast.Name):
+                    names[t.id] = node.value
+        elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name) and node.value is not None:
+            names[node.target.id] = node.value
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call):
+            fn = node.func
+            if isinstance(fn, ast.Attribute) and fn.attr == "add_argument" and node.args:
+                first = node.args[0]
+                if isinstance(first, ast.Constant) and first.value == "--port":
+                    for kw in node.keywords:
+                        if kw.arg == "default":
+                            p = _literal_port(kw.value, names)
+                            if p:
+                                args.append(p)
+    for name in ("PORT", "DEFAULT_PORT", "SERVER_PORT", "LISTEN_PORT"):
+        if name in names:
+            p = _literal_port(names[name], names)
+            if p:
+                declared.append(p)
+                break
+    found = set(args or declared)
+    if not found:
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call) and len(node.args) >= 1:
+                fn = node.func
+                fname = fn.attr if isinstance(fn, ast.Attribute) else fn.id if isinstance(fn, ast.Name) else ""
+                if fname in ("bind", "HTTPServer", "ThreadingHTTPServer"):
+                    addr = node.args[0]
+                    if isinstance(addr, ast.Tuple) and len(addr.elts) == 2:
+                        p = _literal_port(addr.elts[1], names)
+                        if p:
+                            found.add(p)
+    return next(iter(found)) if len(found) == 1 else 0
+
+
+def packaged_server_port(man: dict[str, Any], read_file: Any) -> int:
+    """Default port declared by the ROM's own launch command or server; 0 if unknown."""
+    try:
+        argv = _resolve_spawn_argv(man.get("spawn"), Path("."))
+    except ValueError:
+        argv = []
+    script_name = ""
+    for a in argv:
+        if a.replace("\\", "/").endswith(".py"):
+            script_name = a.replace("\\", "/")
+            break
+    if not script_name and man.get("run_script"):
+        script_name = str(man["run_script"]).replace("\\", "/")
+    for i, a in enumerate(argv):
+        if a == "--port" and i + 1 < len(argv):
+            return as_port(argv[i + 1])
+        if a.startswith("--port="):
+            return as_port(a.split("=", 1)[1])
+    if not script_name or script_name.startswith("/") or ".." in script_name.split("/"):
+        return 0
+    raw = read_file(script_name)
+    if raw is None:
+        return 0
+    p = _ports_in_python(raw)
+    if p:
+        return p
+    # Wrapper that launches prod/<sys>/server.py.
+    try:
+        text = raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return 0
+    m = re.search(r'^SYS\s*=\s*PROD\s*/\s*["\']([^"\']+)["\']', text, re.M)
+    if m:
+        child = posixpath.join(posixpath.dirname(script_name), m.group(1), "server.py")
+        if ".." not in child.split("/"):
+            sub = read_file(child)
+            if sub is not None:
+                return _ports_in_python(sub)
+    return 0
+
+
+def installed_server_port(folder: Path, man: dict[str, Any]) -> int:
+    folder = Path(folder)
+
+    def read_file(name: str) -> bytes | None:
+        p = folder / name
+        try:
+            if p.is_symlink() or not p.is_file() or p.stat().st_size > 5_000_000:
+                return None
+            return p.read_bytes()
+        except OSError:
+            return None
+
+    return packaged_server_port(man, read_file)
+
+
+def repair_installed_port(folder: Path, running_port: int = 0) -> dict[str, Any]:
+    """Make an installed package's manifest agree with its packaged server."""
+    folder = Path(folder)
+    path = folder / "rom.manifest"
+    try:
+        man = json.loads(path.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(man, dict):
+        return {}
+    rec = read_installed(folder)
+    if rec and rec.get("port_auto_assigned"):
+        return man
+    expected = installed_server_port(folder, man) or as_port(running_port)
+    if not expected:
+        return man
+    current = as_port(man.get("port"))
+    if current == expected and (not rec or as_port(rec.get("port")) in (0, expected)):
+        return man
+    if current != expected:
+        man["port"] = expected
+        _atomic_write_bytes(path, (json.dumps(man, indent=2, ensure_ascii=False) + "\n").encode("utf-8"), False)
+    if rec and as_port(rec.get("port")) != expected:
+        rec["port"] = expected
+        _atomic_write_bytes(folder / ".rom-installed.json",
+                            (json.dumps(rec, indent=2, sort_keys=True, ensure_ascii=False) + "\n").encode("utf-8"), False)
+    return man
+
+
+def port_conflict_warnings(library_dirs: list[Path], man: dict[str, Any], target: Path | None = None,
+                           extra: list[tuple[Path, dict[str, Any]]] | None = None) -> list[str]:
+    port = as_port(man.get("port"))
+    if not port:
+        return []
+    candidates: list[tuple[Path, dict[str, Any]]] = list(extra or [])
+    seen_dirs: set[Path] = set()
+    for root in library_dirs:
+        root = Path(root)
+        try:
+            children = sorted(root.iterdir())
+        except OSError:
+            continue
+        if root.resolve() in seen_dirs:
+            continue
+        seen_dirs.add(root.resolve())
+        for child in children:
+            if not child.is_dir() or child.name.startswith("_") or child.name.startswith("."):
+                continue
+            try:
+                other = json.loads((child / "rom.manifest").read_text(encoding="utf-8-sig"))
+            except (OSError, ValueError):
+                continue
+            if isinstance(other, dict):
+                candidates.append((child, other))
+    mine = rom_aliases(man)
+    names: list[str] = []
+    for child, other in candidates:
+        try:
+            if target is not None and Path(child).resolve() == Path(target).resolve():
+                continue
+        except OSError:
+            continue
+        if mine & rom_aliases(other, "" if other.get("id") or other.get("sku") else Path(child).name):
+            continue
+        if as_port(other.get("port")) == port:
+            n = rom_display_name(other, Path(child).name)
+            if n not in names:
+                names.append(n)
+    own = rom_display_name(man)
+    return [f"{own} and {n} both use the same port. Only one of them can run at a time." for n in names]
+
+
 def install_rom(
     rom_path: Path,
     library_dir: Path,
@@ -781,17 +1060,40 @@ def install_rom(
         except (OSError, ValueError):
             existing_port = 0
 
-    kept_port = existing_port or new_port
-    if existing_port and new_port and existing_port != new_port:
+    auto_assigned = False
+    if new_port:
+        kept_port = new_port
+    elif existing_port:
+        # The package declares no port: keep the one the launcher assigned.
+        kept_port = existing_port
+        auto_assigned = True
         new_manifest_obj["port"] = existing_port
         blobs["rom.manifest"] = (
             (json.dumps(new_manifest_obj, indent=2, ensure_ascii=False) + "\n").encode("utf-8"),
             blobs["rom.manifest"][1],
         )
+    else:
+        kept_port = 0
+        packaged = packaged_server_port(new_manifest_obj, lambda name: blobs[name][0] if name in blobs else None)
+        if packaged:
+            kept_port = packaged
+            new_manifest_obj["port"] = packaged
+            blobs["rom.manifest"] = (
+                (json.dumps(new_manifest_obj, indent=2, ensure_ascii=False) + "\n").encode("utf-8"),
+                blobs["rom.manifest"][1],
+            )
 
     stopped_pids: list[int] = []
     left_running: list[int] = []
-    for p in sorted({p for p in (existing_port, new_port) if p > 0}):
+    old_server_port = 0
+    if existed_before and (target_dir / "rom.manifest").is_file():
+        try:
+            _old = json.loads((target_dir / "rom.manifest").read_text(encoding="utf-8-sig"))
+            if isinstance(_old, dict):
+                old_server_port = installed_server_port(target_dir, _old)
+        except (OSError, ValueError):
+            pass
+    for p in sorted({p for p in (existing_port, new_port, old_server_port) if p > 0}):
         stopped_pids.extend(stop_rom_server(p, target_dir, library_dir=library_dir, left_running=left_running))
     was_running = bool(stopped_pids)
 
@@ -833,6 +1135,7 @@ def install_rom(
             "files": meta["files"],
             "changelog": meta.get("changelog", ""),
             "port": kept_port,
+            **({"port_auto_assigned": True} if auto_assigned else {}),
             "package_sha256": rom_sha256,
             "backup_path": str(backup_zip) if backup_zip else None,
             "installed_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -889,6 +1192,10 @@ def install_rom(
         "package_sha256": rom_sha256,
         "changelog": meta.get("changelog", ""),
     }
+    warnings = port_conflict_warnings([library_dir], new_manifest_obj, target_dir)
+    if warnings:
+        result["warnings"] = warnings
+        result["warning"] = " ".join(warnings)
     if left_running:
         result["note"] = (
             f"Port {kept_port} is in use by a program that does not belong to this Rosewood "

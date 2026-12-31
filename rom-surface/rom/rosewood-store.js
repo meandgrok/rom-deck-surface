@@ -682,6 +682,26 @@
     else osEl.innerHTML = "";
     var html = state.view === "installed" ? renderInstalled() : state.view === "updates" ? renderUpdates() : state.view === "product" ? renderProduct() : renderDiscover();
     canvas.innerHTML = html;
+    var portWarnings = state.portWarnings || {};
+    var warningIds = Object.keys(portWarnings);
+    if (warningIds.length) {
+      var notices = document.createElement("div");
+      notices.className = "rw-port-warnings";
+      warningIds.forEach(function (id) {
+        var row = document.createElement("div");
+        row.className = "srf-port-warning";
+        row.setAttribute("role", "alert");
+        var text = document.createElement("span");
+        text.textContent = portWarnings[id];
+        var dismiss = document.createElement("button");
+        dismiss.type = "button";
+        dismiss.textContent = "Dismiss";
+        dismiss.addEventListener("click", function () { delete portWarnings[id]; render(); });
+        row.appendChild(text); row.appendChild(dismiss);
+        notices.appendChild(row);
+      });
+      canvas.insertBefore(notices, canvas.firstChild);
+    }
     paintDockBadge();
   }
 
@@ -697,6 +717,9 @@
       .then(function (res) {
         delete state.busy[rom.id];
         if (res && res.ok) {
+          state.portWarnings = state.portWarnings || {};
+          if (res.warning) state.portWarnings[rom.id] = res.warning;
+          else delete state.portWarnings[rom.id];
           if (!quiet) toast(nameOf(rom) + (res.action === "update" || updating ? " updated." : " installed."));
           return refreshTiles().then(function () { return loadCatalog(false); }).then(function () { render(); return true; });
         }

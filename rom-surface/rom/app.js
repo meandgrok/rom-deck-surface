@@ -474,6 +474,7 @@
       Object.keys(wins).forEach(function (id) {
         var w = wins[id];
         if (w.spec && w.spec.native) return;
+        if (w._compactConflict && w._portConflict) { rememberPortPrevious(w); return; }
         var r = w.max || w;
         var layer = w.el.classList.contains("is-pin") || (w.spec && w.spec.layer === "pin") ? "pin"
           : w.el.classList.contains("is-back") || (w.spec && w.spec.layer === "bg") ? "bg" : "";
@@ -1014,6 +1015,7 @@
       return r.json().catch(function () { return { ready: false }; });
     }).then(function (j) {
       if (!bootAlive(spec, w, gen)) return;
+      if (j && j.conflict) { showPortConflict(w, j.error); return; }
       if (j && j.ready) {
         mountBootFrame(w, spec);
         watchRom(spec, w);
@@ -1101,7 +1103,7 @@
       else { front(wins[id]); seekWin(wins[id]); }
       return;
     }
-    var mem = memory.windows[id];
+    var mem = spec.portConflict ? null : memory.windows[id];
     var r = vp.getBoundingClientRect();
     var w = {
       // normal launch size = the rom's deck-host window (manifest / profile)
@@ -1230,7 +1232,12 @@
       if (w.displayTitle) tell(w, { t: "title", title: w.displayTitle });
       bootLoaded(w);
     });
+    if (spec.portConflict) {
+      w._compactConflict = true;
+      w._portPrevious = memory.windows[id] ? Object.assign({}, memory.windows[id]) : null;
+    }
     if (spec.findMissing) showFindMissing(w);
+    else if (spec.portConflict) showPortConflict(w, spec.portConflict);
     else waitWarm(spec, w, 0);
     remember();
     if (pendingSummon === id) { pendingSummon = ""; bringWinHere(w); }
@@ -1296,6 +1303,11 @@
       w.x = parent.x + parent.w * parent.wz + 24; w.y = parent.y; place(w);
     }
   }
+  function rememberPortPrevious(w) {
+    var id = w.spec.id;
+    if (w._portPrevious) memory.windows[id] = Object.assign({}, w._portPrevious, { open: false });
+    else delete memory.windows[id];
+  }
   function closeWin(w) {
     var id = w.spec.id;
     logAct("Closed " + winName(w), winName(w));
@@ -1319,6 +1331,8 @@
       var wr = w.max || w;
       memory.windows[id] = Object.assign({}, memory.windows[id] || {}, { x: wr.x, y: wr.y, w: wr.w, h: wr.h, wz: (w.max && w.max.wz) || w.wz },
         { open: false, min: false, url: w.pageUrl || "", pageZoom: w.pageZoom || 1 });
+    } else if (w._compactConflict && w._portConflict) {
+      rememberPortPrevious(w);
     } else if (w.frame && !(w.spec && w.spec.native)) {
       var org = scopeOf(w.frame.src), owner = w.spec.child ? w.spec.parent : id;
       var still = Object.keys(wins).some(function (k) { return wins[k].frame && scopeOf(wins[k].frame.src) === org; });
@@ -1894,6 +1908,106 @@
     var r = readRecent().filter(function (x) { return x !== id; }); r.unshift(id);
     try { localStorage.setItem("cc.srf.recent", JSON.stringify(r.slice(0, 8))); } catch (e) {}
   }
+  function showPortConflict(w, message) {
+    if (!w || !w.el) return;
+    w._portConflict = message;
+    w._bootPending = false;
+    w._bootMounted = false;
+    w._bootLoaded = true;
+    if (w._bootTimer) { clearTimeout(w._bootTimer); w._bootTimer = 0; }
+    w._bootGen = (w._bootGen || 0) + 1;
+    if (w.frame) { w.frame.removeAttribute("src"); w.frame.hidden = true; }
+    w.el.classList.remove("is-cold", "is-boot-fade", "is-boot-failed", "is-veiled");
+    var box = $(".srf-port-conflict", w.el);
+    if (box) box.remove();
+    box = document.createElement("div");
+    box.className = "srf-find-missing srf-port-conflict";
+    box.setAttribute("role", "alert");
+    var p = document.createElement("p");
+    p.textContent = message;
+    box.appendChild(p);
+    var acts = document.createElement("div");
+    acts.className = "srf-find-actions";
+    var retry = document.createElement("button");
+    retry.type = "button"; retry.textContent = "Try again";
+    var close = document.createElement("button");
+    close.type = "button"; close.textContent = "Close";
+    acts.appendChild(retry); acts.appendChild(close);
+    box.appendChild(acts);
+    w.el.appendChild(box);
+    retry.addEventListener("click", function (e) {
+      e.stopPropagation();
+      var child = w.spec.child, id = w.spec.id;
+      if (child && id === FIND_WIN) {
+        api("/api/finddock").then(function (j) {
+          if (wins[id] !== w) return;
+          if (j && j.ok && j.url) resumePortWindow(w, { url: j.url, health: "/api/ready?id=cc.fnd", width: 1000, height: 700 });
+          else if (j && j.conflict) showPortConflict(w, j.error);
+          else say((j && j.error) || "could not open");
+        }).catch(function () { say("could not open"); });
+      } else openRom(id);
+    });
+    close.addEventListener("click", function (e) {
+      e.stopPropagation();
+      requestCloseWin(w);
+    });
+  }
+
+  function resumePortWindow(w, spec) {
+    var box = $(".srf-port-conflict", w.el);
+    if (box) box.remove();
+    w._portConflict = "";
+    var keep = w.spec;
+    w.spec = keep.child ? Object.assign({}, keep, spec, { portConflict: "" }) : spec;
+    var previous = w._compactConflict ? w._portPrevious : null;
+    var compact = w._compactConflict;
+    w._compactConflict = false;
+    if (previous && previous.w && previous.h && !w.max) {
+      w.x = previous.x; w.y = previous.y; w.w = previous.w; w.h = previous.h;
+      if (+previous.wz) w.wz = +previous.wz;
+      place(w);
+    } else if (compact && spec.width && spec.height && !w.max) {
+      var cx = w.x + w.w / 2, cy = w.y + w.h / 2;
+      var vd = visibleDesk();
+      w.w = Math.max(280, Math.min(spec.width, vd.x1 - vd.x0 - 24));
+      w.h = Math.max(200, Math.min(spec.height, vd.y1 - vd.y0 - 24));
+      w.x = cx - w.w / 2; w.y = cy - w.h / 2;
+      place(w);
+    }
+    w.frame.hidden = false;
+    w._down = false;
+    w.el.classList.add("is-cold");
+    front(w);
+    waitWarm(w.spec, w, 0);
+    remember();
+  }
+  function portConflictWindow(j, id) {
+    var wid = j.id || id;
+    var existing = wins[wid];
+    if (existing) { front(existing); showPortConflict(existing, j.error); return; }
+    var title = j.title || (tileById[wid] ? bmDisplayName(tileById[wid]) : "") || wid;
+    spawnWindow({ id: wid, url: "", health: "", portConflict: j.error, title: title,
+                  width: 560, height: 340 });
+    // spawnWindow keeps existing windows; make sure a newly created one shows the message.
+    if (wins[wid]) showPortConflict(wins[wid], j.error);
+  }
+
+  function showDeskPortWarning(message) {
+    var old = document.getElementById("srf-desk-port-warning");
+    if (old) old.remove();
+    var box = document.createElement("div");
+    box.id = "srf-desk-port-warning";
+    box.className = "srf-port-warning srf-port-warning-desk";
+    box.setAttribute("role", "alert");
+    var p = document.createElement("span");
+    p.textContent = message;
+    var close = document.createElement("button");
+    close.type = "button"; close.textContent = "Dismiss";
+    close.addEventListener("click", function () { box.remove(); });
+    box.appendChild(p); box.appendChild(close);
+    document.body.appendChild(box);
+  }
+
   function openRom(id) {
     if (isWebWinId(id)) { // roseWEB / grokCHAT live on the desk itself (rosewood-web.js)
       noteRecent(id);
@@ -1903,7 +2017,16 @@
     noteRecent(id);
     say("opening " + id + "\u2026");
     return api("/api/open", { id: id }).then(function (j) {
-      if (!j.ok) { say(j.error || "could not open"); if (pendingSummon === id) pendingSummon = ""; return; }
+      if (!j.ok) {
+        if (j.conflict) { say(""); portConflictWindow(j, id); }
+        else say(j.error || "could not open");
+        if (pendingSummon === id) pendingSummon = "";
+        return;
+      }
+      if (wins[j.id] && wins[j.id]._portConflict && !j.external) {
+        say(""); if (pendingSummon === j.id) pendingSummon = "";
+        resumePortWindow(wins[j.id], j); return;
+      }
       // external roms (manifest window: external) open as their own Deck Host window, not a tile
       if (j.external) { say(j.focused ? "" : j.title + " opening in its own window\u2026"); ext[id] = true; drawDock(); setTimeout(pollExt, 4000); return; }
       say(""); spawnWindow(j);
@@ -1958,6 +2081,7 @@
       return api(endpoint, { path: p }).then(function (j) {
         if (!j.ok) { say(j.error || "not loaded"); return; }
         say(j.message || "loaded");
+        if (j.warning) showDeskPortWarning(j.warning);
         loadTiles();
         if (j.id) openRom(j.id);
       });
@@ -2213,6 +2337,11 @@
       var j = res[0], t = res[1];
       findOpening = false;
       if (wins[FIND_WIN]) return;
+      if (j && j.conflict) {
+        spawnWindow({ id: FIND_WIN, child: true, parent: "cc.fnd", url: "", health: "", portConflict: j.error,
+          title: "fileFIND", chip: "cc.fnd", width: 560, height: 340 });
+        return;
+      }
       if (!j || !j.ok) { if (j && j.blocked) findBtn.hidden = true; return; }
       if (j.installed === false) { openFindMissing(); return; }
       if (t && t.ok && !j.up && !findIsOnDeskList(t.tiles) && j.installed !== true) { openFindMissing(); return; }
@@ -3110,6 +3239,7 @@
     if (cabLoading) return cabLoading;
     cabLoading = api("/api/cabdock").then(function (j) {
       cabLoading = null;
+      if (j && j.conflict) { showDeskPortWarning(j.error); return; }
       if (j && j.blocked) { cabBlocked = true; cabEl.hidden = true; cabTab.hidden = true; return; }
       if (!j || !j.ok) return;
       if (j.installed === false) { showCabMissing(); return; } // CAB_MISSING 20261219
@@ -5790,6 +5920,7 @@
                       noteEl.textContent = (res.action === "update" ? "Updated " : "Installed ") + rom.title + " v" + res.version +
                         (res.backup_path ? " (backup saved)" : "") + ".";
                     }
+                    if (res.warning && noteEl) noteEl.textContent += " " + res.warning;
                     if (typeof loadTiles === "function") loadTiles();
                     if ((rom.id === "cc.cab" || rom.tile_id === "cc.cab") && cabMissing) resetCabDock();
                     paintStore(false);
