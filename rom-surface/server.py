@@ -3699,6 +3699,7 @@ def main() -> int:
     surface_restart.HTTPD = httpd
     surface_restart.STATE["active"] = True
     surface_restart.finish_handoff(DATA, port)
+    surface_restart.start_legacy_migration(sys.modules[__name__])
     threading.Thread(target=_watchdog, daemon=True).start()
     dictation.prewarm()  # role server/client: load the local model in the background
     print(f"ROM Surface Desk · {SKU} · http://{HOST}:{port}/", flush=True)

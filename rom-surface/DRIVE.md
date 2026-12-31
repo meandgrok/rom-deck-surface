@@ -219,4 +219,6 @@ The owner applies a Rosewood OS update from the Store or System Update controls.
 - \`POST /api/surface/update-apply\` applies the update and restarts Rosewood. Only the owner can apply an update.
 - \`POST /api/surface/restart\` restarts Rosewood to finish an update. Only the owner can restart it from the desk.
 
+On Linux, an update or the first start of the updated server replaces a running older separate desktop app with the current one, keeping its browser profile. Local edits to that desktop app prevent the replacement.
+
 Updates and restarts remain the owner's choice. Never restart Rosewood remotely. If an open window has unsaved edits, the desk asks before applying an update.
