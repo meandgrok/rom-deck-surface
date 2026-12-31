@@ -10,18 +10,18 @@
       "visibility": "public",
       "producer": "CC",
       "description": "A cabinet of folder connectors. Open a folder, preview a file, pop it onto the desk.",
-      "latest": "0.1.8",
-      "tag": "v0.1.8",
-      "asset": "file-cabinet-tool-v0.1.8.rom",
-      "download_url": "https://github.com/meandgrok/file-cabinet-tool/releases/download/v0.1.8/file-cabinet-tool-v0.1.8.rom",
-      "sha256_url": "https://github.com/meandgrok/file-cabinet-tool/releases/download/v0.1.8/file-cabinet-tool-v0.1.8.rom.sha256",
-      "sha256": "102cd632dba9026f3d1fe4ddf83e37f1b123c5d5ce900a05f00a72dda75d6174",
+      "latest": "0.1.9",
+      "tag": "v0.1.9",
+      "asset": "file-cabinet-tool-v0.1.9.rom",
+      "download_url": "https://github.com/meandgrok/file-cabinet-tool/releases/download/v0.1.9/file-cabinet-tool-v0.1.9.rom",
+      "sha256_url": "https://github.com/meandgrok/file-cabinet-tool/releases/download/v0.1.9/file-cabinet-tool-v0.1.9.rom.sha256",
+      "sha256": "4e1c5b2411791829c7259ecb7a58fe7d9715d8e1709f4609c77ef9fe41a55a7f",
       "header": "https://raw.githubusercontent.com/meandgrok/file-cabinet-tool/main/header.png",
-      "changelog": "fileCAB v0.1.8 shows every app's files folder in the file cabinet automatically and keeps clasped diaries private.",
+      "changelog": "fileCAB v0.1.9 shows every file in your folders and previews images, Markdown, rose files, text, code and PDFs.",
       "data_paths": [
         "store/"
       ],
-      "release_url": "https://github.com/meandgrok/file-cabinet-tool/releases/tag/v0.1.8",
+      "release_url": "https://github.com/meandgrok/file-cabinet-tool/releases/tag/v0.1.9",
       "pitch": "Your files, letters and books in one quiet cabinet.",
       "about": "fileCAB keeps your files, letters and books in one quiet cabinet. Follow folder connections, preview a file, and pop it onto the desk beside your work.",
       "highlights": [
@@ -29,12 +29,12 @@
         "Quick previews and pop-out reading",
         "A calm place for letters and books"
       ],
-      "whats_new_summary": "Every app's files folder now shows up in the file cabinet automatically.",
+      "whats_new_summary": "See every file in your folders and preview more file types inside the file cabinet.",
       "whats_new": [
-        "Every app's files folder now shows up in the file cabinet by itself. You don't need to connect each one.",
-        "Folders you remove stay removed, even after restarting. Removing a folder doesn't delete any files in it.",
-        "A clasped diary stays private: its entries and photos don't appear in fileCAB.",
-        "Your existing folders, names, colors, and stars carry over when you update."
+        "The file cabinet now shows every file in your folders, not just documents, including Mira.ide's .sky files. Images, Markdown, rose files, text and code preview right inside it, and anything it can't preview gets a little card with its type, size and date.",
+        "PDFs also preview inside the file cabinet.",
+        "Clapsed diary entries stay private.",
+        "Your existing folders carry over when you update."
       ]
     },
     {
