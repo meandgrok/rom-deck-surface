@@ -44,6 +44,7 @@ import deskstyle  # deskstyle-p1: per-mindset design tokens (self-contained modu
 import tints  # mindset-tint 20261120: per-mindset colorway overrides (data/tints.json)
 import mira_sessions
 import mira_cli  # Mira Terminal sandboxed ROM CLI bridge (same folder)
+import grokchat_settings  # per-install grokCHAT opening page
 import drive_surface  # Rosewood OS Drive-with-Grok host surface (loopback-only)
 import colorpick_favs  # colorpick-s1: read-only CLR CAT favorites for the desk-style picker
 
@@ -2247,7 +2248,7 @@ _CSSURL_RE = re.compile(
     rb"""(url\(\s*["']?)/(?!/|skins/|fonts/|mypi/|__desk/|__lan/)""",
     re.I,
 )
-HOST_ONLY_POST = {"/api/install", "/api/store/install", "/api/store/uninstall", "/api/link", "/api/release", "/api/own-window", "/api/bye", "/api/grok", "/api/update/check", "/api/update/apply", "/api/surface/update-apply", "/api/window/leave-fullscreen"}
+HOST_ONLY_POST = {"/api/settings/grokchat", "/api/install", "/api/store/install", "/api/store/uninstall", "/api/link", "/api/release", "/api/own-window", "/api/bye", "/api/grok", "/api/update/check", "/api/update/apply", "/api/surface/update-apply", "/api/window/leave-fullscreen"}
 HOST_ONLY_RE = re.compile(r"^/api/rom/[^/]+/(restart|focus)$")
 
 
@@ -2888,7 +2889,14 @@ class Handler(SimpleHTTPRequestHandler):
             self._json(200, {"ok": True})
             return
         if path == "/api/layout":
-            self._json(200, {"ok": True, **read_layout(self.who)})
+            self._json(200, {"ok": True, **read_layout(self.who),
+                             "grokchatStart": grokchat_settings.read(DATA, getattr(self, "role", "owner") == "owner")})
+            return
+        if path == "/api/settings/grokchat":
+            if not mira_cli.origin_ok(self.headers):
+                self._json(403, {"ok": False, "error": "This setting answers only the desk's own page."})
+                return
+            self._json(200, grokchat_settings.read(DATA, getattr(self, "role", "owner") == "owner"))
             return
         if path == "/api/events":
             self._events()
@@ -3086,8 +3094,20 @@ class Handler(SimpleHTTPRequestHandler):
             return False
         return True
 
+    def _set_grokchat_start(self, data: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+        code, res = grokchat_settings.write(DATA, data.get("url"))
+        if code == 200:
+            msg = json.dumps({"src": "host-settings", "ops": [{"t": "grokchat-start"}]}, ensure_ascii=False)
+            with SUBS_LOCK:
+                for _, q in SUBS:
+                    q.put(msg)
+        return code, res
+
     def _drive_get(self, path: str) -> None:
         if not self._drive_allowed():
+            return
+        if path == "/api/drive/grokchat":
+            self._json(200, grokchat_settings.read(DATA, getattr(self, "role", "owner") == "owner"))
             return
         roms = self._drive_roms_list()
         if path == "/api/drive/status":
@@ -3359,6 +3379,21 @@ class Handler(SimpleHTTPRequestHandler):
                                           "reason": entry["reason"], "caller_note": entry.get("caller_note", "")}])
             self._json(200, {"ok": True, **entry})
             return
+        if path == "/api/drive/grokchat":
+            if getattr(self, "role", "owner") != "owner":
+                self._json(403, {"ok": False, "error": "Only the owner can change the grokCHAT opening page."})
+                return
+            if mira_cli.writes_locked(DATA):
+                self._json(423, {"ok": False, "blocked": True, "error": mira_cli.LOCKED_MSG})
+                return
+            code, res = self._set_grokchat_start(data)
+            if code == 200:
+                actor = str(data.get("actor") or "Grok").strip() or "Grok"
+                message = ("grokCHAT opens to " + res["url"]) if res["url"] else "grokCHAT opening page reset to the default"
+                drive_surface.log_drive_action(DATA, actor, message, kind="info", broadcast_fn=broadcast, who=self.who)
+                res["message"] = message
+            self._json(code, res)
+            return
         if path == "/api/drive/op":
             code, res = self._drive_exec_op(data)
             self._json(code, res)
@@ -3452,6 +3487,13 @@ class Handler(SimpleHTTPRequestHandler):
         if dictation.handle_local(self, path):  # before _body: the clip is WAV, not JSON
             return
         data = self._body()
+        if path == "/api/settings/grokchat":
+            if getattr(self, "role", "owner") != "owner" or not mira_cli.origin_ok(self.headers):
+                self._json(403, {"ok": False, "error": "Only the owner can change the grokCHAT opening page."})
+                return
+            code, res = self._set_grokchat_start(data)
+            self._json(code, res)
+            return
         if fragments.handle(self, "POST", path, data, self.who):
             return
         if self._style("POST", path, data):

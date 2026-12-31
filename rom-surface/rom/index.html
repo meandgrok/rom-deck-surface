@@ -147,6 +147,15 @@
       <input type="checkbox" id="setPlainGrid">
       <span><b>Plain grid</b><small>Show the plain grid desk under every skin instead of the skin's own desk.</small></span>
     </label>
+    <div class="srf-grok-start" id="setGrokRow">
+      <label for="setGrokStart"><b>grokCHAT opens to</b></label>
+      <input type="text" id="setGrokStart" inputmode="url" spellcheck="true" autocomplete="off" autocapitalize="off" maxlength="2048" placeholder="https://grok.com/" aria-describedby="setGrokMsg">
+      <div class="srf-grok-start-actions" id="setGrokActions" hidden>
+        <button type="button" class="srf-ghost" id="setGrokReset" hidden>Use default</button>
+        <button type="button" class="srf-ghost" id="setGrokSave" hidden>Save</button>
+      </div>
+      <p class="srf-grok-start-msg" id="setGrokMsg" role="status" aria-live="polite" hidden></p>
+    </div>
     <div class="srf-set srf-set-hint">
       <span><b>Mira Terminal</b><small>Press <kbd>~</kbd> to open or close the terminal and its live session log.</small></span>
     </div>
@@ -199,9 +208,9 @@
 </dialog>
 <script src="rosewood-ui.js?v=20261227-oscore"></script>
 <script src="cart-art.js?v=20261224-cartart"></script>
-<link rel="stylesheet" href="rosewood-web.css?v=20261227-web1">
-<script src="app.js?v=20261227-oscore"></script>
-<script src="rosewood-web.js?v=20261227-web1"></script>
+<link rel="stylesheet" href="rosewood-web.css?v=20261230-grokstart">
+<script src="app.js?v=20261230-grokstart"></script>
+<script src="rosewood-web.js?v=20261230-grokstart"></script>
 <script src="rosewood-store.js?v=20261227-oscore"></script>
 <script src="fragments.js?v=20261227-oscore"></script>
 <script src="profiles.js?v=20261227-oscore"></script>

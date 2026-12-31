@@ -163,7 +163,7 @@ def discover(roms: list[tuple[str, Path]], app_data: Path | None = None,
                     "description": "Drive Rosewood OS windows, ROMs, layout, and manuals",
                     "usage": "drive status · drive roms · drive fullscreen <rom> · drive tile <a> <b>",
                     "kind": "host",
-                    "reads": ["status", "roms", "manual", "help"],
+                    "reads": ["status", "roms", "manual", "grokchat", "help"],
                 }
         except OSError:
             pass

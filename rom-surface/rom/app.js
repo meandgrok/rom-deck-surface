@@ -1299,7 +1299,13 @@
   function closeWin(w) {
     var id = w.spec.id;
     logAct("Closed " + winName(w), winName(w));
-    w.el.remove(); delete wins[id]; delete sel[id]; untray(id);
+    var keptLive = false;
+    if (id === "cc.grk" && w.spec && w.spec.web && window.RosewoodWeb && window.RosewoodWeb.park) {
+      if (taken === w) exitTakeover();
+      keptLive = window.RosewoodWeb.park(w);
+    }
+    if (!keptLive) w.el.remove();
+    delete wins[id]; delete sel[id]; untray(id);
     if (cabActive) delete cabActive[id];
     if (winDirty) delete winDirty[id];
     delete winCallerDirty[id];
@@ -2498,6 +2504,7 @@
   // grouptabs: dock pills of roms in a surface group sit together under a tab named after it
   function tabFolds() { try { return JSON.parse(localStorage.getItem("cc.srf.tabfold") || "{}") || {}; } catch (e) { return {}; } }
   function drawDock() {
+    if (hello) hello.hidden = Object.keys(wins).length > 0;
     if (!pillsEl) return;
     paintGrok(); // the dock Grok button shows grokCHAT as running however it was opened
     pillsEl.innerHTML = "";
@@ -3629,6 +3636,9 @@
       }
       delete memory.windows[GROK_WIN_ID];
     })();
+    if (m.grokchatStart) {
+      document.dispatchEvent(new CustomEvent("rosewood:grokchat-start", { detail: m.grokchatStart }));
+    }
     readSettings(memory);
     pins = (m.dock || []).slice(); loadTiles().then(pollExt);
     var mv = m.view;
@@ -4314,6 +4324,10 @@
 
   function applyOp(op) {
     if (!op) return;
+    if (op.t === "grokchat-start") {
+      document.dispatchEvent(new CustomEvent("rosewood:grokchat-start", { detail: "refresh" }));
+      return;
+    }
     if (op.t === "drive") { showDrivingSign(op.actor); applyDriveOp(op); return; }
     if (op.t === "drive-log") {
       showDrivingSign(op.actor);
@@ -4344,6 +4358,7 @@
     var es = new EventSource("/api/events");
     es.onopen = function () {
       if (esOpened) {  // reconnected: catch up on anything missed
+        document.dispatchEvent(new CustomEvent("rosewood:grokchat-start", { detail: "refresh" }));
         api("/api/layout").then(function (m) {
           if (!m || !m.ok) return;
           Object.keys(m.windows || {}).forEach(function (id) {

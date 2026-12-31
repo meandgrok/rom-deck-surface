@@ -37,6 +37,10 @@ ROSEWOOD_URL=http://127.0.0.1:8787 ./desktop-shell/run.sh
 
 The profile folder holds the persistent `persist:rosewood` session (cookies and sign-ins for roseWEB and grokCHAT). It lives outside the repository.
 
+**Start Menu → Settings → grokCHAT opens to** saves a per-install opening page. Only `https://grok.com/` addresses are accepted. When saved, this page takes priority over the remembered last page. Without a saved page, grokCHAT remembers its last page and otherwise uses `--grok-url` / `ROSEWOOD_GROK_URL`, falling back to `https://grok.com/`. **Use default** clears the saved page.
+
+Closing grokCHAT hides it and keeps its live page while Rosewood is running. Reopening it shows the same page without reloading, unless the opening-page setting changed. Refresh, zoom, and **Open in your browser** remain available.
+
 ## Keyboard and pointer
 
 - **F11** toggles true fullscreen, even while focus is inside a roseWEB or grokCHAT page.

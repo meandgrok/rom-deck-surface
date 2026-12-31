@@ -30,6 +30,9 @@ Verbs:
   restore <rom>                 Restore a minimized, maximized, or full-screen ROM
   tile <rom1> <rom2> [...]      Tile ROMs side by side (alias: arrange)
   close <rom> [--force]         Close a ROM (refuses unsaved edits unless --force)
+  grokchat                      Show the page grokCHAT opens to
+  set-grokchat <url>            Set the page grokCHAT opens to (https://grok.com/ only)
+  reset-grokchat                Clear the saved grokCHAT opening page
   manual <rom>                  Print a ROM's Drive manual (use 'host' for Rosewood OS)
   say "<phrase>"                Map a natural phrase deterministically to a drive verb
 
@@ -191,6 +194,17 @@ def main(argv: list[str] | None = None) -> int:
         code, res = _request(base, "GET", "/api/drive/status")
     elif verb == "roms":
         code, res = _request(base, "GET", "/api/drive/roms")
+    elif verb == "grokchat":
+        if args:
+            code, res = 400, {"ok": False, "error": "grokchat takes no arguments; use set-grokchat <url> to change it"}
+        else:
+            code, res = _request(base, "GET", "/api/drive/grokchat")
+    elif verb in ("set-grokchat", "reset-grokchat"):
+        if (verb == "set-grokchat" and (len(args) != 1 or not args[0].strip())) or (verb == "reset-grokchat" and args):
+            code, res = 400, {"ok": False, "error": "use set-grokchat <url> or reset-grokchat"}
+        else:
+            code, res = _request(base, "POST", "/api/drive/grokchat",
+                                 {"url": args[0] if args else "", "actor": actor})
     elif verb == "manual":
         if not args:
             code, res = 400, {"ok": False, "error": "manual requires a ROM name or id (e.g. drive manual datBOX)"}
@@ -269,6 +283,8 @@ def main(argv: list[str] | None = None) -> int:
         print(_fmt_status(res))
     elif verb == "roms" or (verb == "say" and res.get("action") == "roms"):
         print(_fmt_roms(res))
+    elif verb == "grokchat":
+        print("grokCHAT opens to " + str(res.get("url") or (str(res.get("default")) + " (default)")))
     elif verb == "manual" or (verb == "say" and res.get("action") == "manual"):
         print(res.get("content") or "")
     else:

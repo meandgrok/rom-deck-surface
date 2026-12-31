@@ -27,6 +27,122 @@
     return (s && s.browserHome) || WEB_HOME;
   }
 
+  // ---------- persisted grokCHAT opening page ----------
+  var startSaved = "", startEditable = true, startLoaded = false, startParked = null;
+  var startSeq = 0, startSaving = null;
+  var startInput = document.getElementById("setGrokStart");
+  var startRow = document.getElementById("setGrokRow");
+  var startSaveBtn = document.getElementById("setGrokSave");
+  var startResetBtn = document.getElementById("setGrokReset");
+  var startActions = document.getElementById("setGrokActions");
+  var startMsg = document.getElementById("setGrokMsg");
+  var startDialog = document.getElementById("settings");
+
+  function validGrokStart(value) {
+    if (typeof value !== "string") return "";
+    var s = value.trim();
+    if (!s || s.length > 2048 || /[\\\u0000-\u0020\u007f]/.test(s)) return "";
+    if (!/^https:\/\/grok\.com(?::443)?(?:[\/?#]|$)/i.test(s)) return "";
+    try {
+      var u = new URL(s);
+      if (u.protocol !== "https:" || u.hostname !== "grok.com" || u.username || u.password || (u.port && u.port !== "443")) return "";
+      return s;
+    } catch (e) { return ""; }
+  }
+  function startMessage(text, error) {
+    if (!startMsg) return;
+    startMsg.textContent = text || "";
+    startMsg.hidden = !text;
+    startMsg.classList.toggle("is-error", !!error);
+    if (startInput) {
+      if (error) startInput.setAttribute("aria-invalid", "true");
+      else startInput.removeAttribute("aria-invalid");
+    }
+  }
+  function startDirty() {
+    return !!startInput && startInput.value.trim() !== startSaved;
+  }
+  function paintStartControls() {
+    if (!startInput) return;
+    startRow.hidden = !startEditable;
+    var dirty = startDirty();
+    startSaveBtn.hidden = !dirty;
+    startResetBtn.hidden = !startSaved;
+    startActions.hidden = !dirty && !startSaved;
+  }
+  function acceptStart(st, resetInput) {
+    if (!st || !st.ok) return;
+    var dirty = startDirty();
+    startSaved = validGrokStart(st.url);
+    startEditable = st.editable !== false;
+    startLoaded = true;
+    if (startInput && (resetInput || !dirty)) startInput.value = startSaved;
+    paintStartControls();
+  }
+  function loadStart() {
+    var seq = ++startSeq;
+    return fetch("/api/settings/grokchat", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (st) {
+      if (seq === startSeq) acceptStart(st, false);
+    }).catch(function () {}).then(function () { startLoaded = true; });
+  }
+  var startReady = loadStart();
+  document.addEventListener("rosewood:grokchat-start", function (e) {
+    var d = e.detail;
+    if (d === "refresh") { loadStart(); return; }
+    if (d && d.ok) { ++startSeq; acceptStart(d, !startDialog || !startDialog.open); }
+  });
+
+  function saveStart(value) {
+    if (startSaving) return startSaving;
+    var v = String(value || "").trim();
+    if (v && !validGrokStart(v)) {
+      startMessage("Enter an https://grok.com/ address, or leave this empty to use the default.", true);
+      startInput.focus();
+      return Promise.resolve(false);
+    }
+    ++startSeq;
+    startSaving = fetch("/api/settings/grokchat", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: v })
+    }).then(function (r) { return r.json(); }).then(function (st) {
+      if (!st || !st.ok) throw new Error((st && st.error) || "");
+      ++startSeq;
+      acceptStart(st, true);
+      startMessage("Saved.", false);
+      if (window.RosewoodLog) window.RosewoodLog.add(startSaved ? "Changed the grokCHAT opening page" : "Reset the grokCHAT opening page", { source: "Rosewood OS" });
+      return true;
+    }).catch(function () {
+      startMessage("Couldn't save the grokCHAT opening page. Please try again.", true);
+      return false;
+    }).then(function (ok) { startSaving = null; return ok; });
+    return startSaving;
+  }
+  if (startInput && startDialog) {
+    startInput.addEventListener("input", function () { startMessage("", false); paintStartControls(); });
+    startInput.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s")) {
+        e.preventDefault(); e.stopPropagation();
+        if (startDirty()) saveStart(startInput.value);
+      }
+    });
+    startSaveBtn.addEventListener("click", function () { saveStart(startInput.value); });
+    startResetBtn.addEventListener("click", function () { saveStart(""); });
+    new MutationObserver(function (list) {
+      if (startDialog.open && list.some(function (m) { return m.oldValue === null; })) {
+        startMessage("", false);
+        startInput.value = startSaved;
+        paintStartControls();
+        loadStart();
+      }
+    }).observe(startDialog, { attributes: true, attributeFilter: ["open"], attributeOldValue: true });
+    // Closing Settings with Done keeps an address the person just pasted in.
+    var startForm = startDialog.querySelector("form");
+    if (startForm) startForm.addEventListener("submit", function (e) {
+      if (!startEditable || (!startDirty() && !startSaving)) return;
+      e.preventDefault();
+      saveStart(startInput.value).then(function (ok) { if (ok && startDialog.open) startDialog.close(); });
+    });
+  }
+
   function h(tag, attrs, html) {
     var el = document.createElement(tag);
     if (attrs) Object.keys(attrs).forEach(function (k) {
@@ -141,7 +257,8 @@
     var kind = kindOf(id);
     var isGrok = kind === "grok";
     var mem = D.memoryRow(id) || {};
-    var url = safeUrl(opts.url || mem.url, kind);
+    var chosen = isGrok ? validGrokStart(startSaved) : "";
+    var url = chosen && !opts.url ? chosen : safeUrl(opts.url || mem.url, kind);
     var size = isGrok ? { w: 560, h: 720 } : { w: 980, h: 680 };
     var spec = { id: id, title: isGrok ? "grokCHAT" : "roseWEB", chip: id, web: true, width: size.w, height: size.h };
     var w = {
@@ -181,6 +298,7 @@
       '<div class="srf-win-grip" data-tip="Resize"></div>' +
       '<div class="srf-win-zoom" aria-hidden="true"><span class="srf-win-zoom-pct"></span></div>';
     w.el = el;
+    w.startSetting = chosen;
     w.titleEl = el.querySelector(".rw-win-title");
     w.urlInput = el.querySelector(".rws-url");
     w.zoomLabel = el.querySelector(".rws-zoom");
@@ -392,8 +510,52 @@
     if (D.paint) D.paint();
   }
 
+  var pendingStartOpen = null;
+  function park(w) {
+    if (!w || w.kind !== "grok") return false;
+    if (w.el.contains(document.activeElement)) {
+      try { document.activeElement.blur(); } catch (e) {}
+    }
+    // Keep the guest attached: moving or removing a <webview> destroys its webContents.
+    startParked = w;
+    w.el.hidden = true;
+    w.el.inert = true;
+    w.el.classList.remove("is-front", "is-sel");
+    return true;
+  }
+  function unpark(id) {
+    var w = startParked;
+    startParked = null;
+    if (!w.el.isConnected) D.world.appendChild(w.el);
+    D.wins[id] = w;
+    w.el.hidden = false;
+    w.el.inert = false;
+    var chosen = validGrokStart(startSaved);
+    if (chosen !== w.startSetting) {
+      w.startSetting = chosen;
+      w.pageTitle = "";
+      navigate(w, chosen || homeFor("grok"));
+    }
+    D.place(w);
+    D.front(w);
+    D.drawDock();
+    D.remember();
+    return w;
+  }
   function open(id, opts) {
     if (!D || !isWebId(id)) return null;
+    if (id === "cc.grk" && !startLoaded && !D.wins[id]) {
+      if (!pendingStartOpen) {
+        pendingStartOpen = true;
+        startReady.then(function () { pendingStartOpen = null; open(id, opts); });
+      }
+      return null;
+    }
+    if (id === "cc.grk" && !D.wins[id] && startParked) {
+      var kept = unpark(id);
+      if (opts && opts.url) navigate(kept, opts.url);
+      return kept;
+    }
     var w = D.wins[id];
     if (w) {
       if (w.el.hidden) D.restore(w); else D.front(w);
@@ -502,6 +664,7 @@
     bindShell();
     window.RosewoodWeb = {
       open: open,
+      park: park,
       isWebId: isWebId,
       navigate: function (id, url) { var w = D.wins[id]; if (w) navigate(w, url); },
       state: function () {
