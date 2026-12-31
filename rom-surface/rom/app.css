@@ -1098,6 +1098,7 @@ html.srf-veiling.srf-veil-out::after { animation: srf-veil-out .3s ease-in both;
   --dsc-hover: var(--dex-hover);
   --dsc-good: var(--dex-good, var(--dex-warm, #4cb87a));
   --dsc-warn: var(--dex-warn, #e0a63a);
+  --dsc-danger: var(--dex-danger, var(--dex-bad, var(--dex-ink)));
   --dsc-radius: var(--dex-radius, 10px);
   --dsc-shadow: var(--dex-win-shadow);
   --dsc-cap-bg: var(--dex-cap-bg);

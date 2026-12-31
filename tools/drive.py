@@ -31,7 +31,7 @@ Verbs:
   tile <rom1> <rom2> [...]      Tile ROMs side by side (alias: arrange)
   close <rom> [--force]         Close a ROM (refuses unsaved edits unless --force)
   grokchat                      Show the page grokCHAT opens to
-  set-grokchat <url>            Set the page grokCHAT opens to (https://grok.com/ only)
+  set-grokchat <url>            Set the page grokCHAT opens to (https://grok.com/ only); empty resets it
   reset-grokchat                Clear the saved grokCHAT opening page
   manual <rom>                  Print a ROM's Drive manual (use 'host' for Rosewood OS)
   say "<phrase>"                Map a natural phrase deterministically to a drive verb
@@ -200,7 +200,7 @@ def main(argv: list[str] | None = None) -> int:
         else:
             code, res = _request(base, "GET", "/api/drive/grokchat")
     elif verb in ("set-grokchat", "reset-grokchat"):
-        if (verb == "set-grokchat" and (len(args) != 1 or not args[0].strip())) or (verb == "reset-grokchat" and args):
+        if (verb == "set-grokchat" and len(args) > 1) or (verb == "reset-grokchat" and args):
             code, res = 400, {"ok": False, "error": "use set-grokchat <url> or reset-grokchat"}
         else:
             code, res = _request(base, "POST", "/api/drive/grokchat",

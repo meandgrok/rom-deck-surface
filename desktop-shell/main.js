@@ -26,6 +26,7 @@ const { spawn } = require("child_process");
 const http = require("http");
 const net = require("net");
 const fs = require("fs");
+const crypto = require("crypto");
 const path = require("path");
 
 const SHELL_VERSION = require("./package.json").version;
@@ -72,6 +73,17 @@ function chromeUA() {
 
 // ---------- Rosewood server discovery / spawn ----------
 let spawned = null;
+let shellQuitting = false;
+
+function shellFingerprint() {
+  const hash = crypto.createHash("sha256");
+  for (const name of ["main.js", "preload.js", "guest-preload.js", "icon.png"]) {
+    hash.update(name + "\0");
+    try { hash.update(fs.readFileSync(path.join(__dirname, name))); } catch (_) {}
+  }
+  return hash.digest("hex");
+}
+const START_SHELL_FINGERPRINT = shellFingerprint();
 
 function probe(url, timeoutMs = 1500) {
   return new Promise((resolve) => {
@@ -120,12 +132,21 @@ async function resolveRosewood() {
     while (!(await portFree(port))) port++;
   }
   const py = process.platform === "win32" ? "python" : "python3";
-  const env = Object.assign({}, process.env, { SURFACE_PORT: String(port) });
+  const env = Object.assign({}, process.env, { SURFACE_PORT: String(port), ROSEWOOD_SUPERVISOR: "desktop" });
   console.log("[rosewood-shell] starting Rosewood server: " + py + " server.py  (cwd " + serverDir + ", port " + port + ")");
-  spawned = spawn(py, ["server.py"], { cwd: serverDir, env, stdio: ["ignore", "pipe", "pipe"] });
-  spawned.stdout.on("data", (d) => process.stdout.write("[rosewood] " + d));
-  spawned.stderr.on("data", (d) => process.stderr.write("[rosewood] " + d));
-  spawned.on("exit", (code) => { console.log("[rosewood-shell] Rosewood server exited (" + code + ")"); spawned = null; });
+  function startServer(restart) {
+    const child = spawn(py, ["server.py"], { cwd: serverDir, env: restart ? Object.assign({}, env, { ROSEWOOD_RESTARTED: "1" }) : env, stdio: ["ignore", "pipe", "pipe"] });
+    spawned = child;
+    child.stdout.on("data", (d) => process.stdout.write("[rosewood] " + d));
+    child.stderr.on("data", (d) => process.stderr.write("[rosewood] " + d));
+    child.on("exit", (code) => {
+      if (spawned !== child) return;
+      console.log("[rosewood-shell] Rosewood server exited (" + code + ")");
+      spawned = null;
+      if (code === 75 && !shellQuitting) startServer(true);
+    });
+  }
+  startServer(false);
   const url = "http://127.0.0.1:" + port + "/";
   const t0 = Date.now();
   while (Date.now() - t0 < 30000) {
@@ -136,6 +157,7 @@ async function resolveRosewood() {
 }
 
 function stopSpawned() {
+  shellQuitting = true;
   if (!spawned) return;
   const child = spawned;
   spawned = null;
@@ -202,9 +224,31 @@ function wireGuest(contents, hostWindow) {
 }
 
 // ---------- window ----------
+function localServerPost(base, route, body) {
+  return new Promise((resolve) => {
+    try {
+      const u = new URL(route, base);
+      if (!/^https?:$/.test(u.protocol) || !["127.0.0.1", "localhost", "[::1]", "::1"].includes(u.hostname)) {
+        resolve(null); return;
+      }
+      const data = JSON.stringify(body || {});
+      const req = http.request(u, { method: "POST", headers: { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(data) } }, (res) => {
+        let text = "";
+        res.on("data", (c) => { text += c; });
+        res.on("end", () => { try { resolve({ status: res.statusCode, body: JSON.parse(text) }); } catch (_) { resolve(null); } });
+      });
+      req.setTimeout(5000, () => { req.destroy(); resolve(null); });
+      req.on("error", () => resolve(null));
+      req.end(data);
+    } catch (_) { resolve(null); }
+  });
+}
+
+let deskUrl = "";
 let deskWindow = null;
 
 async function createDesk(url) {
+  deskUrl = url;
   const ses = session.fromPartition(PARTITION);
   ses.setUserAgent(chromeUA());
   session.defaultSession.setUserAgent(chromeUA());
@@ -271,6 +315,41 @@ async function createDesk(url) {
     // Ctrl+scroll must never become Chromium page zoom of the desk itself.
     deskWindow.webContents.setVisualZoomLevelLimits(1, 1).catch(() => {});
     deskWindow.webContents.setZoomFactor(1);
+  });
+
+  deskWindow.webContents.on("did-finish-load", () => {
+    localServerPost(url, "/api/surface/desktop-shell", { folder: __dirname });
+  });
+  localServerPost(url, "/api/surface/desktop-shell", { folder: __dirname });
+
+  ipcMain.handle("rosewood-shell:restart-if-updated", async (event) => {
+    try {
+      if (!deskWindow || event.sender !== deskWindow.webContents ||
+          !event.senderFrame || event.senderFrame !== deskWindow.webContents.mainFrame ||
+          new URL(event.senderFrame.url).origin !== new URL(deskUrl).origin) {
+        return { ok: false, restarting: false };
+      }
+    } catch (_) { return { ok: false, restarting: false }; }
+    await localServerPost(deskUrl, "/api/surface/desktop-shell", { folder: __dirname });
+    if (shellFingerprint() === START_SHELL_FINGERPRINT) return { ok: true, restarting: false };
+    // Keep the same browser profile, including profiles stored beside a separate shell copy.
+    const nextArgs = process.argv.slice(1);
+    const clean = [];
+    for (let i = 0; i < nextArgs.length; i++) {
+      const a = nextArgs[i];
+      if (a === "--user-data") { i++; continue; }
+      if (a.startsWith("--user-data=")) continue;
+      clean.push(a);
+    }
+    clean.push("--user-data=" + app.getPath("userData"));
+    try {
+      // If this shell owns the server, the replacement starts its own server with the original options.
+      app.relaunch({ args: clean });
+      setTimeout(() => { stopSpawned(); app.exit(0); }, 150);
+      return { ok: true, restarting: true };
+    } catch (e) {
+      return { ok: false, restarting: false, error: "The Rosewood desktop app could not restart." };
+    }
   });
 
   await deskWindow.loadURL(url);

@@ -35,6 +35,7 @@ contextBridge.exposeInMainWorld("rosewoodShell", {
   onGuestPan: (cb) => {
     ipcRenderer.on("rosewood-shell:guest-pan", (_e, payload) => { try { cb(payload); } catch (err) { console.error(err); } });
   },
+  restartIfUpdated: () => ipcRenderer.invoke("rosewood-shell:restart-if-updated"),
   log: (msg) => ipcRenderer.send("rosewood-shell:log", String(msg))
 });
 

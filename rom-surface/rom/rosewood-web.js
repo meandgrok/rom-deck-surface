@@ -49,11 +49,14 @@
       return s;
     } catch (e) { return ""; }
   }
+  var startRestartBtn = null;
+  var LENGTH_ERROR = "This address is too long. Use 2,048 characters or fewer.";
   function startMessage(text, error) {
     if (!startMsg) return;
     startMsg.textContent = text || "";
     startMsg.hidden = !text;
     startMsg.classList.toggle("is-error", !!error);
+    if (startRestartBtn) startRestartBtn.hidden = true;
     if (startInput) {
       if (error) startInput.setAttribute("aria-invalid", "true");
       else startInput.removeAttribute("aria-invalid");
@@ -72,6 +75,9 @@
   }
   function acceptStart(st, resetInput) {
     if (!st || !st.ok) return;
+    if (st.editable === false) {
+      st = { ok: true, url: "", effective: GROK_HOME, editable: false };
+    }
     var dirty = startDirty();
     startSaved = validGrokStart(st.url);
     startEditable = st.editable !== false;
@@ -92,40 +98,170 @@
     if (d && d.ok) { ++startSeq; acceptStart(d, !startDialog || !startDialog.open); }
   });
 
-  function saveStart(value) {
-    if (startSaving) return startSaving;
+  var savingValue = null;
+  function restartNeeded() {
+    var R = window.RosewoodRestart;
+    if (!R) {
+      startMessage("Rosewood needs a full restart to finish updating", true);
+      return Promise.resolve(false);
+    }
+    return R.stale(404).then(function (info) {
+      startMessage(info.canRestart
+        ? "Rosewood needs a full restart to finish updating"
+        : "Rosewood needs a full restart to finish updating. Close and start Rosewood again with its launcher.", true);
+      if (info.canRestart && info.owner) {
+        if (!startRestartBtn) {
+          startRestartBtn = document.createElement("button");
+          startRestartBtn.type = "button";
+          startRestartBtn.id = "setGrokRestart";
+          startRestartBtn.className = "srf-ghost";
+          startRestartBtn.textContent = "Restart Rosewood";
+          startRestartBtn.addEventListener("click", function () { R.restart(); });
+          startMsg.insertAdjacentElement("afterend", startRestartBtn);
+        }
+        startRestartBtn.hidden = false;
+      }
+      return false;
+    });
+  }
+
+  function saveStart(value, quietFocus) {
     var v = String(value || "").trim();
-    if (v && !validGrokStart(v)) {
-      startMessage("Enter an https://grok.com/ address, or leave this empty to use the default.", true);
-      startInput.focus();
+    if (startSaving) {
+      if (savingValue === v) return startSaving;
+      return startSaving.then(function (ok) {
+        if (!ok) return false;
+        return saveStart(v, quietFocus);
+      });
+    }
+    if (v.length > 2048 || (v && !validGrokStart(v))) {
+      startMessage(v.length > 2048 ? LENGTH_ERROR : "Enter an https://grok.com/ address, or leave this empty to use the default.", true);
+      if (!quietFocus) startInput.focus();
       return Promise.resolve(false);
     }
     ++startSeq;
+    savingValue = v;
+    var beforeSave = startInput.value.trim();
     startSaving = fetch("/api/settings/grokchat", {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: v })
-    }).then(function (r) { return r.json(); }).then(function (st) {
-      if (!st || !st.ok) throw new Error((st && st.error) || "");
-      ++startSeq;
-      acceptStart(st, true);
-      startMessage("Saved.", false);
-      if (window.RosewoodLog) window.RosewoodLog.add(startSaved ? "Changed the grokCHAT opening page" : "Reset the grokCHAT opening page", { source: "Rosewood OS" });
-      return true;
-    }).catch(function () {
-      startMessage("Couldn't save the grokCHAT opening page. Please try again.", true);
+    }).then(function (r) {
+      if (r.status === 404 || r.status === 405) return restartNeeded();
+      return r.json().catch(function () { return {}; }).then(function (st) {
+        if (!r.ok || !st || !st.ok) {
+          var err = new Error((st && st.error) || "");
+          err.status = r.status;
+          throw err;
+        }
+        ++startSeq;
+        var editedMeanwhile = startInput.value.trim() !== beforeSave && startInput.value.trim() !== v;
+        var current = startInput.value;
+        acceptStart(st, true);
+        if (editedMeanwhile) {
+          startInput.value = current;
+          paintStartControls();
+        }
+        if (editedMeanwhile && startInput.value.trim().length > 2048) {
+          startMessage(LENGTH_ERROR, true);
+        } else if (editedMeanwhile) {
+          startMessage("", false);
+        } else {
+          startMessage(savedText(st), false);
+        }
+        if (window.RosewoodLog) window.RosewoodLog.add(startSaved ? "Changed the grokCHAT opening page" : "Reset the grokCHAT opening page", { source: "Rosewood OS" });
+        return true;
+      });
+    }).catch(function (err) {
+      startMessage(err && (err.status === 400 || err.status === 403) && err.message
+        ? err.message : "Couldn't save the grokCHAT opening page. Please try again.", true);
+      if (window.RosewoodRestart) {
+        return window.RosewoodRestart.stale().then(function (info) {
+          return info.needs ? restartNeeded() : false;
+        });
+      }
       return false;
-    }).then(function (ok) { startSaving = null; return ok; });
+    }).then(function (ok) { startSaving = null; savingValue = null; return ok; });
     return startSaving;
   }
+  function savedText(st) {
+    return st.url ? "Saved." : "Saved. grokCHAT will use the default page.";
+  }
+
+  function commitStart() {
+    if (!startInput || !startEditable) return Promise.resolve(true);
+    if (!startSaving) {
+      return startDirty() ? saveStart(startInput.value) : Promise.resolve(true);
+    }
+    var pending = savingValue;
+    return startSaving.then(function (ok) {
+      var now = startInput.value.trim();
+      if (!startDirty() && ok) return true;
+      if (!ok && now === pending) return false;
+      return startDirty() ? saveStart(now) : true;
+    });
+  }
+
   if (startInput && startDialog) {
-    startInput.addEventListener("input", function () { startMessage("", false); paintStartControls(); });
+    if (shell() && !window.__rosewoodShellHelper) {
+      // Older desktop shells inject their own windows unless the desk declares this marker.
+      // Use the desk's native grokCHAT, which reads the saved opening page.
+      window.__rosewoodShellHelper = {
+        native: true,
+        rescan: function () {},
+        openBrowser: function (url) {
+          if (!window.RosewoodWeb || !/^https?:\/\//i.test(String(url || ""))) return null;
+          var id = nextWebId();
+          window.RosewoodWeb.open(id, { url: url });
+          return id;
+        },
+        openGrok: function (url) {
+          if (!window.RosewoodWeb) return null;
+          var chosen = validGrokStart(startSaved);
+          window.RosewoodWeb.open("cc.grk", !chosen && url ? { url: validGrokStart(url) || undefined } : undefined);
+          return "cc.grk";
+        },
+        windows: function () { return window.RosewoodWeb ? window.RosewoodWeb.state() : []; }
+      };
+    }
+    startInput.addEventListener("input", function () {
+      var tooLong = startInput.value.trim().length > 2048;
+      startMessage(tooLong ? LENGTH_ERROR : "", tooLong);
+      paintStartControls();
+    });
+    startInput.addEventListener("paste", function (e) {
+      var data = e.clipboardData || window.clipboardData;
+      if (!data) return;
+      var pasted = data.getData("text");
+      var from = startInput.selectionStart, to = startInput.selectionEnd;
+      if (from == null) from = startInput.value.length;
+      if (to == null) to = from;
+      var next = startInput.value.slice(0, from) + pasted + startInput.value.slice(to);
+      if (next.trim().length > 2048) {
+        e.preventDefault();
+        // Keep the whole paste visible so it cannot be saved as a shortened address.
+        startInput.value = next;
+        startMessage(LENGTH_ERROR, true);
+        paintStartControls();
+      }
+    });
     startInput.addEventListener("keydown", function (e) {
+      if (e.key === "Tab" && startEditable && startDirty()) {
+        saveStart(startInput.value, true);
+        return;
+      }
       if (e.key === "Enter" || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s")) {
         e.preventDefault(); e.stopPropagation();
         if (startDirty()) saveStart(startInput.value);
       }
     });
+    startInput.addEventListener("change", function () {
+      if (startEditable && startDialog.open && startDirty() && !startSaving) saveStart(startInput.value, true);
+    });
     startSaveBtn.addEventListener("click", function () { saveStart(startInput.value); });
-    startResetBtn.addEventListener("click", function () { saveStart(""); });
+    startResetBtn.addEventListener("click", function () {
+      if (startSaving) {
+        startSaving.then(function () { saveStart(""); });
+      } else saveStart("");
+    });
     new MutationObserver(function (list) {
       if (startDialog.open && list.some(function (m) { return m.oldValue === null; })) {
         startMessage("", false);
@@ -134,13 +270,39 @@
         loadStart();
       }
     }).observe(startDialog, { attributes: true, attributeFilter: ["open"], attributeOldValue: true });
-    // Closing Settings with Done keeps an address the person just pasted in.
+
+    var leavingSettings = false;
+    function leaveSettings(after) {
+      if (leavingSettings) return;
+      leavingSettings = true;
+      commitStart().then(function (ok) {
+        leavingSettings = false;
+        if (ok && startInput && startDirty()) {
+          ok = false;
+        }
+        if (!ok) {
+          if (!startMsg.textContent || startMsg.hidden || !startMsg.classList.contains("is-error")) {
+            startMessage("The grokCHAT opening page has changed. Save it or correct it before closing Settings.", true);
+          }
+          startMsg.scrollIntoView({ block: "nearest" });
+          return;
+        }
+        if (startDialog.open) startDialog.close();
+        if (after) after();
+      }).catch(function () {
+        leavingSettings = false;
+        startMessage("Couldn't save the grokCHAT opening page. Please try again.", true);
+      });
+    }
+
+    // Clicking Done blurs the field and may save first. Always handle Done here so that
+    // closing Settings gives the same result whether or not a save is already running.
     var startForm = startDialog.querySelector("form");
     if (startForm) startForm.addEventListener("submit", function (e) {
-      if (!startEditable || (!startDirty() && !startSaving)) return;
       e.preventDefault();
-      saveStart(startInput.value).then(function (ok) { if (ok && startDialog.open) startDialog.close(); });
+      leaveSettings(null);
     });
+    window.RosewoodSettingsLeave = leaveSettings;
   }
 
   function h(tag, attrs, html) {
@@ -409,6 +571,50 @@
     }
     v.addEventListener("did-navigate", nav);
     v.addEventListener("did-navigate-in-page", nav);
+
+    // On opening a saved deep link, allow one recovery if Grok returns to its home page
+    // during startup. Later navigation by the person is left alone.
+    w.initialGrokGuardUntil = Date.now() + 20000;
+    var recovering = false, recovered = false, userInteracted = false;
+    if (w.kind === "grok") {
+      v.addEventListener("before-input-event", function () { userInteracted = true; });
+      v.addEventListener("input-event", function () { userInteracted = true; });
+      var checkInitial = function (e) {
+        if (e.isMainFrame === false || recovered || recovering || userInteracted) return;
+        var target = validGrokStart(w.startSetting);
+        if (!target || Date.now() > w.initialGrokGuardUntil) return;
+        var wanted, current;
+        try { wanted = new URL(target); current = new URL(e.url || v.getURL()); } catch (err) { return; }
+        if (wanted.pathname === "/" || current.origin !== "https://grok.com") return;
+        if (current.pathname !== "/" && current.pathname !== "") return;
+        recovering = true;
+        setTimeout(function () {
+          recovering = false;
+          if (recovered || userInteracted || !v.isConnected || validGrokStart(w.startSetting) !== target) return;
+          var now;
+          try { now = new URL(v.getURL()); } catch (err) { return; }
+          if (now.origin !== "https://grok.com" || (now.pathname !== "/" && now.pathname !== "")) return;
+          recovered = true;
+          var route = wanted.pathname + wanted.search + wanted.hash;
+          var js = "(function(){var p=" + JSON.stringify(route) + ";" +
+            "if(location.origin!=='https://grok.com')return false;" +
+            "if(window.next&&window.next.router&&typeof window.next.router.push==='function'){window.next.router.push(p);return true;}" +
+            "return false;})()";
+          Promise.resolve().then(function () { return v.executeJavaScript(js); }).then(function (done) {
+            if (!done && !userInteracted) return v.loadURL(target);
+            return new Promise(function (resolve) { setTimeout(resolve, 1500); }).then(function () {
+              try {
+                var after = new URL(v.getURL());
+                if (!userInteracted && after.origin === "https://grok.com" && (after.pathname === "/" || after.pathname === ""))
+                  return v.loadURL(target);
+              } catch (err) {}
+            });
+          }).catch(function () {});
+        }, 1200);
+      };
+      v.addEventListener("did-navigate", checkInitial);
+      v.addEventListener("did-navigate-in-page", checkInitial);
+    }
     v.addEventListener("page-title-updated", function (e) { w.pageTitle = e.title || ""; paintTitle(w); });
     v.addEventListener("did-fail-load", function (e) {
       if (!e.isMainFrame || e.errorCode === -3) return;

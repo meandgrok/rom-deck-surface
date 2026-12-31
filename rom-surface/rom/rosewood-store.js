@@ -490,11 +490,19 @@
   }
 
   function featuredRom(list) {
-    var spot = null;
-    list.forEach(function (r) { if (r.id === "cc.spt") spot = r; });
-    if (spot) return spot;
-    var upd = list.filter(hasUpdate)[0];
-    return upd || list[0] || null;
+    var published = list.filter(function (r) {
+      return r && r.id && r.latest && r.visibility === "public" &&
+        (r.download_url || r.asset_path) && r.published !== false;
+    });
+    if (!published.length) return null;
+    for (var i = 0; i < published.length; i++) {
+      if (published[i].id === state.featured) return published[i];
+    }
+    var choices = published.filter(function (r) { return r.id !== state.previousFeatured; });
+    if (!choices.length) choices = published;
+    var chosen = choices[Math.floor(Math.random() * choices.length)];
+    state.featured = chosen.id;
+    return chosen;
   }
   function heroArt(rom) {
     var c = copyOf(rom);
@@ -682,6 +690,26 @@
     else osEl.innerHTML = "";
     var html = state.view === "installed" ? renderInstalled() : state.view === "updates" ? renderUpdates() : state.view === "product" ? renderProduct() : renderDiscover();
     canvas.innerHTML = html;
+    var portWarnings = state.portWarnings || {};
+    var warningIds = Object.keys(portWarnings);
+    if (warningIds.length) {
+      var notices = document.createElement("div");
+      notices.className = "rw-port-warnings";
+      warningIds.forEach(function (id) {
+        var row = document.createElement("div");
+        row.className = "srf-port-warning";
+        row.setAttribute("role", "alert");
+        var text = document.createElement("span");
+        text.textContent = portWarnings[id];
+        var dismiss = document.createElement("button");
+        dismiss.type = "button";
+        dismiss.textContent = "Dismiss";
+        dismiss.addEventListener("click", function () { delete portWarnings[id]; render(); });
+        row.appendChild(text); row.appendChild(dismiss);
+        notices.appendChild(row);
+      });
+      canvas.insertBefore(notices, canvas.firstChild);
+    }
     paintDockBadge();
   }
 
@@ -697,6 +725,9 @@
       .then(function (res) {
         delete state.busy[rom.id];
         if (res && res.ok) {
+          state.portWarnings = state.portWarnings || {};
+          if (res.warning) state.portWarnings[rom.id] = res.warning;
+          else delete state.portWarnings[rom.id];
           if (!quiet) toast(nameOf(rom) + (res.action === "update" || updating ? " updated." : " installed."));
           return refreshTiles().then(function () { return loadCatalog(false); }).then(function () { render(); return true; });
         }
@@ -732,18 +763,27 @@
           render();
           return false;
         }
-        return !!j.changed;
+        state.osApplyResult = j;
+        return !!(j.changed || j.restart_required);
       })
       .catch(function () { state.osBusy = false; if (!quiet) toast("Couldn’t update Rosewood OS right now. Please try again in a moment.", true); render(); return false; });
   }
 
   function restartDesk() {
-    if (window.SRF_DOWN && typeof window.SRF_DOWN.hush === "function") window.SRF_DOWN.hush(5000);
-    if (window.RosewoodReloadDesk) window.RosewoodReloadDesk(); else location.reload();
+    window.RosewoodRestart.applied(state.osApplyResult);
   }
 
+  var allApproved = false;
   function updateAll() {
     if (state.allBusy) return;
+    if (!allApproved && osReady() && !osPaused()) {
+      window.RosewoodRestart.beforeUpdate().then(function (go) {
+        if (!go) return;
+        allApproved = true;
+        try { updateAll(); } finally { allApproved = false; }
+      });
+      return;
+    }
     state.allBusy = true;
     var list = pendingRoms();
     var i = 0, failed = 0;
@@ -768,7 +808,7 @@
       if (failed) toast(failed === 1 ? "One ROM couldn’t be updated right now." : failed + " ROMs couldn’t be updated right now.", true);
       else if (!osChanged) toast("Everything is up to date.");
       render();
-      if (osChanged) { toast("Rosewood OS updated. Restarting…"); setTimeout(restartDesk, 900); }
+      if (osChanged) restartDesk();
     });
   }
 
@@ -875,8 +915,8 @@
       if (a === "check") { checkAgain(); return; }
       if (a === "update-all") { updateAll(); return; }
       if (a === "os-update") {
-        applyOs(false).then(function (changed) {
-          if (changed) { toast("Rosewood OS updated. Restarting…"); setTimeout(restartDesk, 900); }
+        window.RosewoodRestart.beforeUpdate().then(function (go) { return go ? applyOs(false) : false; }).then(function (changed) {
+          if (changed) restartDesk();
           else loadOs(false).then(render);
         });
         return;
@@ -888,25 +928,32 @@
     if (prod) { openProduct(prod.getAttribute("data-product")); }
   });
 
-  // Clicking outside the Store window (on its backdrop) closes it. Both press and release
-  // must land on the backdrop, so a drag that starts inside the Store never closes it.
-  var storeBackdropDown = false;
-  function onStoreBackdrop(e) {
-    if (e.target !== dlg) return false;
-    var rc = win.getBoundingClientRect();
-    return !(e.clientX >= rc.left && e.clientX <= rc.right && e.clientY >= rc.top && e.clientY <= rc.bottom);
-  }
-  dlg.addEventListener("pointerdown", function (e) { storeBackdropDown = e.button === 0 && onStoreBackdrop(e); });
-  dlg.addEventListener("click", function (e) {
-    var outside = storeBackdropDown && onStoreBackdrop(e);
-    storeBackdropDown = false;
-    if (!outside) return;
-    var back = dlg.querySelector("#rwStoreModal");
-    if (back && !back.hidden) { back.hidden = true; return; }
-    var un = document.getElementById("uninstallAsk");
-    if (un && un.open) return;
-    closeMenus();
-    dlg.close();
+  // The same outside-click and Escape handling is used by the Start Menu.
+  // Both press and release must land outside, so a drag from inside never closes it.
+  window.RosewoodDismiss.register({
+    panel: function () { return win; },
+    dialog: function () { return dlg; },
+    opener: function () { return Array.prototype.slice.call(document.querySelectorAll('[data-act="store"], #storeBtn, #dockStore')); },
+    isOpen: function () { return !!dlg.open; },
+    close: function (restoreFocus) {
+      closeMenus();
+      dlg.close();
+      if (restoreFocus) {
+        var opener = document.getElementById("dockBurger");
+        if (opener) opener.focus();
+      }
+    },
+    dismissInside: function () {
+      var back = dlg.querySelector("#rwStoreModal");
+      if (back && !back.hidden) { back.hidden = true; return true; }
+      return false;
+    },
+    escapeInside: function () {
+      if (!cartMenu.hidden || !moreMenu.hidden) { closeMenus(); return true; }
+      var back = dlg.querySelector("#rwStoreModal");
+      if (back && !back.hidden) { back.hidden = true; return true; }
+      return false;
+    }
   });
 
   dlg.addEventListener("keydown", function (e) {
@@ -941,6 +988,10 @@
   });
 
   function open(shelf) {
+    if (!dlg.open) {
+      state.previousFeatured = state.featured || state.previousFeatured || null;
+      state.featured = null;
+    }
     var map = { "Catalogs, Media & Skins": "Media & Skins" };
     var s = map[shelf] || shelf;
     state.shelf = (typeof s === "string" && SHELVES.indexOf(s) >= 0) ? s : "All";

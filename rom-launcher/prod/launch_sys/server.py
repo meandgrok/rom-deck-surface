@@ -771,7 +771,181 @@ def _ensure_seated_manifest(folder: Path, suggested: str) -> dict[str, Any]:
     return man
 
 
+def cart_installer():
+    tools = DECK_ROOT / "tools"
+    if tools.is_dir() and str(tools) not in sys.path:
+        sys.path.insert(0, str(tools))
+    import rom_install
+    return rom_install
+
+
+def _upgrade_manual_cart(src: Path, folder_src: Path, tmp: Path, suggested: str) -> dict[str, Any] | None:
+    """Upgrade an already installed ROM in place, using the Store's installer."""
+    man = _manifest_in(folder_src)
+    ident = str(man.get("id") or man.get("sku") or "").strip()
+    try:
+        installer = cart_installer()
+    except ImportError:
+        return None
+    if not ident:
+        ident = slugify(suggested)
+    libraries = [primary_shelf()] + [p for p in shelf_dirs() if p.resolve() != primary_shelf().resolve()]
+    with installer._DUPLICATE_LOCK:
+        copies = installer.installed_copies(libraries, ident)
+        if not copies:
+            return None
+
+        formal = False
+        with zipfile.ZipFile(src) as zf:
+            formal = "rom-package.json" in zf.namelist()
+
+        package = src
+        package_dir = Path(tempfile.mkdtemp(prefix="upgrade-", dir=str(tmp)))
+        data_files: list[tuple[Path, str]] = []
+        if formal:
+            with zipfile.ZipFile(src) as zf:
+                meta = json.loads(zf.read("rom-package.json").decode("utf-8-sig"))
+            if not isinstance(meta, dict):
+                raise ValueError("Malformed rom-package.json")
+            package_id = str(meta.get("id") or "")
+            if not installer.rom_aliases({"id": package_id}) & installer.rom_aliases({"id": ident}):
+                raise ValueError("The ROM package and its manifest name different ROMs.")
+        else:
+            import hashlib
+            import stat
+
+            previous = installer.previous_package_info(copies[0]) or {}
+            nested = _json_legacy(folder_src / "rom-package.json")
+            if nested:
+                # A formal package inside a single top-level folder.
+                files_decl = nested.get("files")
+                if not isinstance(files_decl, dict):
+                    raise ValueError("Malformed rom-package.json")
+            data_paths = installer.normalize_data_paths(
+                [str(x) for x in (previous.get("data_paths") or [])]
+                + [str(x) for x in (nested.get("data_paths") or [])]
+                + ([] if nested else ["store/", "data/"])
+            )
+            package = package_dir / src.name
+            if package.suffix.lower() not in (".rom", ".zip"):
+                package = package_dir / "manual.rom"
+            package_id = slugify(ident)
+            files: dict[str, str] = {}
+            with zipfile.ZipFile(package, "w", zipfile.ZIP_DEFLATED) as out:
+                for base, dirs, names in os.walk(folder_src):
+                    # Do not descend into another temporary directory (none is created inside folder_src).
+                    dirs[:] = [d for d in dirs if d not in ("__pycache__", ".git", "node_modules", ".webview_profiles")]
+                    for name in names:
+                        f = Path(base) / name
+                        rel = f.relative_to(folder_src).as_posix()
+                        if rel in ("rom-package.json", ".rom-installed.json") or name.endswith(".pyc"):
+                            continue
+                        if installer.is_under_data_paths(rel, data_paths) is not None:
+                            data_files.append((f, rel))
+                            continue
+                        if installer._check_blocked_path(rel) is not None:
+                            if rel != "desk-server.log":
+                                data_files.append((f, rel))
+                            continue
+                        raw = f.read_bytes()
+                        if rel == "rom.manifest":
+                            updated = dict(man)
+                            updated["id"] = man.get("id") or package_id
+                            raw = (json.dumps(updated, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+                            if nested and isinstance(nested.get("files"), dict):
+                                raw = f.read_bytes()
+                        info = zipfile.ZipInfo(rel)
+                        mode = stat.S_IMODE(f.stat().st_mode)
+                        if nested:
+                            with zipfile.ZipFile(src) as original:
+                                original_name = (Path(folder_src).relative_to(tmp) / rel).as_posix()
+                                mode = (original.getinfo(original_name).external_attr >> 16) & 0o777
+                        info.external_attr = (stat.S_IFREG | mode) << 16
+                        info.compress_type = zipfile.ZIP_DEFLATED
+                        out.writestr(info, raw)
+                        files[rel] = hashlib.sha256(raw).hexdigest()
+                if "rom.manifest" not in files:
+                    # Legacy carts may contain only a server or an index page.
+                    raw = (json.dumps({"id": package_id, "title": suggested}, indent=2) + "\n").encode()
+                    # Keep the existing manifest choices where the legacy archive omits them.
+                    old_man = _manifest_in(copies[0])
+                    fallback = {k: v for k, v in old_man.items() if k in ("id", "title", "port")}
+                    fallback["id"] = package_id
+                    if (folder_src / "server.py").is_file():
+                        fallback["spawn"] = ["python", "server.py"]
+                    elif (folder_src / "rom" / "index.html").is_file():
+                        fallback["rom_dir"] = "rom"
+                    elif (folder_src / "index.html").is_file():
+                        fallback["rom_dir"] = "."
+                    raw = (json.dumps(fallback, indent=2) + "\n").encode()
+                    out.writestr("rom.manifest", raw)
+                    files["rom.manifest"] = hashlib.sha256(raw).hexdigest()
+                if nested:
+                    out.writestr("rom-package.json", json.dumps(nested))
+                else:
+                    out.writestr("rom-package.json", json.dumps({
+                        "rom_format": 1,
+                        "id": package_id,
+                        "version": str(man.get("version") or "unmanaged"),
+                        "data_paths": data_paths,
+                        "files": files,
+                    }))
+
+        # Verify before moving any existing duplicate copies.
+        existing_paths: list[str] = []
+        for c in copies:
+            prev = installer.previous_package_info(c) or {}
+            existing_paths.extend(str(x) for x in (prev.get("data_paths") or []))
+        installer.verify_package(package, require_sha256=False, extra_data_paths=existing_paths)
+
+        if len(copies) > 1 and len({c.parent.resolve() for c in copies}) > 1:
+            installer.repair_duplicate_installs(libraries, ident, auto_restart=True)
+            copies = installer.installed_copies(libraries, ident)
+        library = copies[0].parent
+        result = installer.install_rom(package, library, require_sha256=False)
+        dest = Path(result["install_dir"])
+        for f, rel in data_files:
+            target = dest / rel
+            if not target.exists():
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(f, target)
+        installed = _manifest_in(dest)
+        if not installed.get("port") and (installed.get("spawn") or (dest / "server.py").is_file()):
+            installed = _ensure_seated_manifest(dest, package_id)
+            rec = installer.read_installed(dest)
+            if rec is not None:
+                rec["port"] = installed["port"]
+                rec["port_auto_assigned"] = True
+                installer._atomic_write_bytes(
+                    dest / ".rom-installed.json",
+                    (json.dumps(rec, indent=2, sort_keys=True) + "\n").encode("utf-8"), False)
+        file_installed_rom(installed, dest)
+        out_result = {**result, "ok": True, "action": "update",
+                      "folder": str(dest), "title": installed.get("title") or installed.get("id"),
+                      "port": installed.get("port") or result.get("port")}
+        out_result["message"] = f"updated {out_result['title']} :{out_result['port']}"
+        return out_result
+
+
+def _json_legacy(path: Path) -> dict[str, Any]:
+    if not path.is_file():
+        return {}
+    value = json.loads(path.read_text(encoding="utf-8-sig"))
+    if not isinstance(value, dict):
+        raise ValueError("Malformed rom-package.json")
+    return value
+
+
 def install_cart(src: Path) -> dict[str, Any]:
+    # Serialize manual installs so two requests cannot create separate copies.
+    with _MANUAL_INSTALL_LOCK:
+        return _install_cart(src)
+
+
+_MANUAL_INSTALL_LOCK = threading.RLock()
+
+
+def _install_cart(src: Path) -> dict[str, Any]:
     src = src.expanduser().resolve()
     if not src.exists():
         return {"ok": False, "error": f"not found: {src}"}
@@ -791,6 +965,9 @@ def install_cart(src: Path) -> dict[str, Any]:
             return {"ok": False, "error": "choose a .rom cart (or a folder)"}
         else:
             return link_cart(src)
+        upgraded = _upgrade_manual_cart(src, folder_src, tmp, suggested)  # type: ignore[arg-type]
+        if upgraded is not None:
+            return upgraded
         slug = slugify(suggested)
         dest = shelf / slug
         n = 2

@@ -64,11 +64,14 @@ def main() -> int:
     signal.signal(signal.SIGTERM, request_stop)
     signal.signal(signal.SIGINT, request_stop)
 
-    env = dict(os.environ, SURFACE_PORT=PORT, PYTHONDONTWRITEBYTECODE="1")
+    restart_code = 75
+    env = dict(os.environ, SURFACE_PORT=PORT, PYTHONDONTWRITEBYTECODE="1", ROSEWOOD_SUPERVISOR="standalone")
+    launcher_env = dict(env)
+    launcher_env.pop("ROSEWOOD_SUPERVISOR", None)
     children: list[subprocess.Popen] = []
     launcher = None
     if LAUNCHER.is_file() and not launcher_up():
-        launcher = subprocess.Popen([sys.executable, str(LAUNCHER)], cwd=str(LAUNCHER.parent), env=env)
+        launcher = subprocess.Popen([sys.executable, str(LAUNCHER)], cwd=str(LAUNCHER.parent), env=launcher_env)
         children.append(launcher)
         for _ in range(100):
             if launcher_up() or launcher.poll() is not None:
@@ -88,8 +91,71 @@ def main() -> int:
                 time.sleep(0.2)
         threading.Thread(target=opener, daemon=True).start()
 
-    while proc.poll() is None and not _stop.is_set():
-        time.sleep(0.1)
+    def stop_child(child: subprocess.Popen) -> None:
+        if child.poll() is None:
+            child.terminate()
+            try:
+                child.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                child.kill()
+                child.wait()
+
+    supervisor_file = Path(__file__).resolve()
+    supervisor_bytes = supervisor_file.read_bytes()
+
+    while True:
+        while proc.poll() is None and not _stop.is_set():
+            time.sleep(0.1)
+        if _stop.is_set() or proc.returncode != restart_code:
+            break
+        # The Surface asked for a full restart. Keep ownership of both child processes.
+        print("Restarting Rosewood…", flush=True)
+        if launcher is not None:
+            stop_child(launcher)
+            children.remove(launcher)
+            launcher = None
+        children.remove(proc)
+        env["ROSEWOOD_RESTARTED"] = "1"
+        try:
+            new_supervisor = supervisor_file.read_bytes()
+        except OSError:
+            new_supervisor = supervisor_bytes
+        if new_supervisor != supervisor_bytes:
+            try:
+                compile(new_supervisor, str(supervisor_file), "exec")
+                argv = [sys.executable, str(supervisor_file), "--no-open"]
+                super_env = dict(os.environ, SURFACE_PORT=PORT, ROSEWOOD_RESTARTED="1")
+                if os.name != "nt":
+                    os.execve(sys.executable, argv, super_env)
+                # Windows exec starts a separate process; wait for it so run.bat keeps its console.
+                replacement = subprocess.Popen(argv, cwd=str(ROOT), env=super_env)
+                try:
+                    while replacement.poll() is None and not _stop.is_set():
+                        time.sleep(0.1)
+                    if _stop.is_set() and replacement.poll() is None:
+                        stop_child(replacement)
+                        return 0
+                    return replacement.returncode or 0
+                finally:
+                    if replacement.poll() is None:
+                        stop_child(replacement)
+            except (OSError, SyntaxError, ValueError):
+                supervisor_bytes = new_supervisor
+        try:
+            if LAUNCHER.is_file() and not launcher_up():
+                launcher = subprocess.Popen([sys.executable, str(LAUNCHER)], cwd=str(LAUNCHER.parent), env=launcher_env)
+                children.append(launcher)
+                for _ in range(100):
+                    if launcher_up() or launcher.poll() is not None or _stop.is_set():
+                        break
+                    time.sleep(0.1)
+            proc = subprocess.Popen([sys.executable, str(SERVER)], cwd=str(SERVER.parent), env=env)
+            children.append(proc)
+        except OSError as exc:
+            print(f"Rosewood could not restart: {exc}", file=sys.stderr, flush=True)
+            for child in children:
+                stop_child(child)
+            return 1
 
     if _stop.is_set():
         for child in children:

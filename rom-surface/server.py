@@ -44,6 +44,7 @@ import deskstyle  # deskstyle-p1: per-mindset design tokens (self-contained modu
 import tints  # mindset-tint 20261120: per-mindset colorway overrides (data/tints.json)
 import mira_sessions
 import mira_cli  # Mira Terminal sandboxed ROM CLI bridge (same folder)
+import surface_restart  # full process restart after an update
 import grokchat_settings  # per-install grokCHAT opening page
 import drive_surface  # Rosewood OS Drive-with-Grok host surface (loopback-only)
 import colorpick_favs  # colorpick-s1: read-only CLR CAT favorites for the desk-style picker
@@ -273,7 +274,7 @@ _HOP = {
     "connection", "keep-alive", "proxy-authenticate", "proxy-authorization",
     "te", "trailers", "transfer-encoding", "upgrade", "content-length",
 }
-PROXIES: dict[int, int] = {}  # rom port -> desk proxy port
+PROXIES: dict[tuple[int, str], int] = {}  # (rom port, rom id) -> desk proxy port
 _PROXY_LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
 
 
@@ -303,8 +304,9 @@ def proxy_for(target: int, rid: str) -> int:
     """A same-root reverse proxy for a port-served rom (paths stay as-is),
     so the desk can add its embed shim to HTML pages without touching the rom."""
     with LOCK:
-        if target in PROXIES:
-            return PROXIES[target]
+        key = (target, L.slugify(rid))
+        if key in PROXIES:
+            return PROXIES[key]
         up_host = f"{HOST}:{target}"
 
         class Proxy(BaseHTTPRequestHandler):
@@ -336,6 +338,18 @@ def proxy_for(target: int, rid: str) -> int:
                     hdrs[k] = v
                 hdrs["Host"] = up_host
                 hdrs["Accept-Encoding"] = "identity"
+                conflict = rom_port_conflict(rid, target)
+                if conflict:
+                    data, ctype = _conflict_body(conflict["error"], "text/html" in str(self.headers.get("Accept") or ""))
+                    self.send_response(409, "Conflict")
+                    self.send_header("Content-Type", ctype)
+                    self.send_header("Content-Length", str(len(data)))
+                    self.send_header("Cache-Control", "no-store")
+                    self.end_headers()
+                    if self.command != "HEAD":
+                        self.wfile.write(data)
+                    self.close_connection = True
+                    return
                 conn = http.client.HTTPConnection(HOST, target, timeout=300)
                 try:
                     conn.request(self.command, self.path, body=body, headers=hdrs)
@@ -383,8 +397,8 @@ def proxy_for(target: int, rid: str) -> int:
         srv = ThreadingHTTPServer((HOST, 0), Proxy)
         srv.daemon_threads = True
         threading.Thread(target=srv.serve_forever, daemon=True).start()
-        PROXIES[target] = srv.server_address[1]
-        return PROXIES[target]
+        PROXIES[key] = srv.server_address[1]
+        return PROXIES[key]
 
 
 def load_json(path: Path) -> dict[str, Any]:
@@ -1295,6 +1309,33 @@ def surface_update_apply() -> tuple[int, dict[str, Any]]:
                  "help_synced": bool(help_res.get("ok")),
                  "message": summary + " Restart Rosewood OS to run the new version."}
 
+BOOT_VERSION = surface_restart.read_git_version(_DECK) or ABOUT.get("commit", "")
+
+
+def surface_health(owner: bool = False) -> dict[str, Any]:
+    disk = surface_restart.read_git_version(_DECK)
+    stale = bool(BOOT_VERSION and disk and not (
+        BOOT_VERSION.startswith(disk) or disk.startswith(BOOT_VERSION)))
+    out: dict[str, Any] = {"ok": True, "sku": SKU, "service": "rom-surface",
+                           "boot_id": surface_restart.BOOT_ID, "version": BOOT_VERSION,
+                           "restart_required": stale or bool(surface_restart.STATE.get("feed_changed")),
+                           "restarting": bool(surface_restart.STATE["pending"])}
+    if surface_restart.STATE.get("shell_migration_skipped"):
+        # The server itself restarted; only the desktop shell still needs a full restart.
+        out["shell_restart_required"] = True
+    if owner:
+        out["owner"] = True
+        if surface_restart.STATE["error"]:
+            out["restart_error"] = surface_restart.STATE["error"]
+    return out
+
+
+def public_grokchat_start(handler: Any) -> dict[str, Any]:
+    if getattr(handler, "role", "owner") == "owner":
+        return grokchat_settings.read(DATA, True)
+    return grokchat_settings.hidden()
+
+
 def _kept_data_paths(folder: Path) -> list[str]:
     """User-data folders to keep on uninstall: the package's data_paths plus store/ (always treated as saved data)."""
     paths: list[str] = ["store/"]
@@ -1425,6 +1466,10 @@ def _store_uninstall(rid: str, keep_data: bool = True) -> dict[str, Any]:
 
 
 def _store_install_by_id(rid: str) -> dict[str, Any]:
+    return _with_install_warnings(_store_install_package(rid))
+
+
+def _store_install_package(rid: str) -> dict[str, Any]:
     if _rom_install is None:
         return {"ok": False, "error": "tools/rom_install.py is not available."}
     cat = _store_catalog(fresh=True)
@@ -1544,19 +1589,27 @@ def _rom_env() -> dict[str, str]:
     return env
 
 
-def _start_quiet(argv: list[str], cwd: Path, title: str) -> int | None:
+def _start_quiet(argv: list[str], cwd: Path, title: str, owner: str | None = None) -> int | None:
     DATA.mkdir(parents=True, exist_ok=True)
     log_f = open(LOG, "a", encoding="utf-8", errors="replace")
     log_f.write(f"\n--- surface start {title} ---\n{argv}  cwd={cwd}\n")
     log_f.flush()
-    kw: dict[str, Any] = {"cwd": str(cwd), "stdout": log_f, "stderr": subprocess.STDOUT, "env": _rom_env()}
+    env = _rom_env()
+    env.pop("ROSEWOOD_ROM_OWNER", None)
+    token = ""
+    if owner:
+        env, token = _owner_token(env)
+    kw: dict[str, Any] = {"cwd": str(cwd), "stdout": log_f, "stderr": subprocess.STDOUT, "env": env}
     if sys.platform == "win32":
         kw["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(
             subprocess, "CREATE_NEW_PROCESS_GROUP", 0
         )
     else:
         kw["start_new_session"] = True
-    return subprocess.Popen(argv, **kw).pid
+    pid = subprocess.Popen(argv, **kw).pid
+    if owner:
+        _remember_rom_pid(pid, owner, token)
+    return pid
 
 
 def _tile(rid: str) -> dict[str, Any]:
@@ -1741,10 +1794,726 @@ def open_external(rid: str, folder: Path, man: dict[str, Any]) -> dict[str, Any]
     return {"ok": True, "id": rid, "external": True, "title": title, "launched": bool(pid), "pid": pid}
 
 
+
+# ---------- ROM identity and port conflicts ----------
+STARTED_ROM_PIDS: dict[int, str] = {}
+
+
+class _NoHealthRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def _port_inventory() -> list[tuple[Path, dict[str, Any]]]:
+    out: list[tuple[Path, dict[str, Any]]] = []
+    try:
+        for folder, man in L.iter_seated():
+            out.append((Path(folder), man))
+    except Exception:
+        pass
+    try:
+        s = _find_server()
+        if s is not None:
+            f = s.parent.parent
+            man = L._manifest_in(f) or {}
+            out.append((f, {**man, "id": man.get("id") or "cc.fnd"}))
+        c = _cab_server()
+        if c is not None:
+            f = c.parent.parent
+            man = L._manifest_in(f) or {}
+            out.append((f, {**man, "id": man.get("id") or "cc.cab"}))
+    except Exception:
+        pass
+    # Older saved launch recipes can point outside the installed-ROM shelves.
+    try:
+        recipes = L.load_json(L.LAUNCHES).get("recipes") or {}
+        for key, rec in recipes.items():
+            if not isinstance(rec, dict) or not rec.get("run_script"):
+                continue
+            script = Path(L.ALICE) / str(rec["run_script"])
+            if not script.is_file():
+                continue
+            glass = L.shared_glass_spec(script, rec.get("port"), str(key))
+            folder = Path(glass["cwd"]) if glass else script.parent
+            root = folder
+            for candidate in (script.parent, *list(script.parent.parents)[:2]):
+                if (candidate / "rom.manifest").is_file():
+                    root = candidate
+                    break
+            man = L._manifest_in(root) or {}
+            if not any(Path(f).resolve() == root.resolve() for f, _ in out):
+                out.append((root, {**man, "id": man.get("id") or str(key)}))
+    except Exception:
+        pass
+    return out
+
+
+def _aliases(man: dict[str, Any], fallback: str = "") -> set[str]:
+    if _rom_install is not None:
+        return {L.slugify(x) for x in _rom_install.rom_aliases(man, fallback)}
+    return {L.slugify(str(x)) for x in (man.get("id"), man.get("sku"), fallback) if x}
+
+
+def _display(man: dict[str, Any], fallback: str = "") -> str:
+    if _rom_install is not None:
+        return _rom_install.rom_display_name(man, fallback)
+    return str(man.get("title") or fallback)
+
+
+def _port_is_listening(port: int) -> bool:
+    try:
+        with socket.create_connection((HOST, int(port)), timeout=0.25):
+            return True
+    except (OSError, ValueError, OverflowError):
+        return False
+
+
+def _health_identity(port: int) -> tuple[set[str], dict[str, Any]]:
+    try:
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoHealthRedirect())
+        with opener.open(f"http://{HOST}:{int(port)}/api/health", timeout=0.6) as resp:
+            data = json.loads(resp.read(65536).decode("utf-8"))
+    except Exception:
+        return set(), {}
+    if not isinstance(data, dict):
+        return set(), {}
+    ids: set[str] = set()
+    for key in ("rom", "sku", "id", "rom_id"):
+        v = data.get(key)
+        if isinstance(v, str) and v.strip():
+            ids.add(L.slugify(v.strip()))
+            if key in ("rom", "sku"):
+                # Keep collecting other explicit identity fields.
+                continue
+    return ids, data
+
+
+def _listener_pids(port: int) -> set[int]:
+    if os.name == "nt":
+        try:
+            out = subprocess.run(["netstat", "-ano"], capture_output=True, text=True, timeout=10,
+                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
+            found: set[int] = set()
+            for line in out.splitlines():
+                cols = line.split()
+                if len(cols) >= 5 and cols[0].upper() == "TCP" and cols[1].rsplit(":", 1)[-1] == str(port):
+                    if cols[2] in ("0.0.0.0:0", "[::]:0") and cols[-1].isdigit():
+                        found.add(int(cols[-1]))
+            if found:
+                return found
+        except (OSError, subprocess.SubprocessError):
+            pass
+    elif sys.platform.startswith("linux"):
+        got = rom_restart._owners_proc(int(port))
+        if got:
+            return got
+    try:
+        return set(rom_restart.listeners(int(port)))
+    except Exception:
+        try:
+            return set(_rom_install._pids_listening_on_port(int(port))) if _rom_install else set()
+        except Exception:
+            return set()
+
+
+def _windows_process(pid: int) -> dict[str, Any]:
+    """Windows process creation time, parent, working folder and command line."""
+    import ctypes
+    from ctypes import wintypes as w
+
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    n = ctypes.WinDLL("ntdll", use_last_error=True)
+    k.OpenProcess.argtypes = [w.DWORD, w.BOOL, w.DWORD]
+    k.OpenProcess.restype = w.HANDLE
+    k.CloseHandle.argtypes = [w.HANDLE]
+    k.GetProcessTimes.argtypes = [w.HANDLE] + [ctypes.POINTER(w.FILETIME)] * 4
+    k.GetProcessTimes.restype = w.BOOL
+    k.GetExitCodeProcess.argtypes = [w.HANDLE, ctypes.POINTER(w.DWORD)]
+    k.ReadProcessMemory.argtypes = [w.HANDLE, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_size_t,
+                                    ctypes.POINTER(ctypes.c_size_t)]
+    k.ReadProcessMemory.restype = w.BOOL
+    n.NtQueryInformationProcess.argtypes = [w.HANDLE, w.ULONG, ctypes.c_void_p, w.ULONG, ctypes.c_void_p]
+    n.NtQueryInformationProcess.restype = ctypes.c_long
+
+    class Basic(ctypes.Structure):
+        _fields_ = [("reserved1", ctypes.c_void_p), ("peb", ctypes.c_void_p),
+                    ("reserved2", ctypes.c_void_p * 2), ("pid", ctypes.c_size_t),
+                    ("parent", ctypes.c_size_t)]
+
+    out: dict[str, Any] = {}
+    handle = k.OpenProcess(0x0400 | 0x0010, False, int(pid))
+    if not handle:
+        handle = k.OpenProcess(0x1000, False, int(pid))
+    if not handle:
+        return out
+    try:
+        code = w.DWORD()
+        if k.GetExitCodeProcess(handle, ctypes.byref(code)) and code.value != 259:
+            return out
+        times = [w.FILETIME() for _ in range(4)]
+        if k.GetProcessTimes(handle, *[ctypes.byref(t) for t in times]):
+            ft = (times[0].dwHighDateTime << 32) | times[0].dwLowDateTime
+            out["started"] = f"windows:{ft}"
+            out["epoch"] = ft / 10000000 - 11644473600
+        basic = Basic()
+        if n.NtQueryInformationProcess(handle, 0, ctypes.byref(basic), ctypes.sizeof(basic), None) != 0:
+            return out
+        out["parent"] = int(basic.parent)
+
+        def mem(addr: int, size: int) -> bytes:
+            buf = ctypes.create_string_buffer(size)
+            read = ctypes.c_size_t()
+            if not addr or not k.ReadProcessMemory(handle, ctypes.c_void_p(addr), buf, size, ctypes.byref(read)):
+                raise OSError("cannot read process")
+            if read.value != size:
+                raise OSError("short process read")
+            return buf.raw
+
+        size = ctypes.sizeof(ctypes.c_void_p)
+        try:
+            params = int.from_bytes(mem(int(basic.peb or 0) + (0x20 if size == 8 else 0x10), size), "little")
+
+            def string(offset: int) -> str:
+                raw = mem(params + offset, 16 if size == 8 else 8)
+                length = int.from_bytes(raw[:2], "little")
+                if not length:
+                    return ""
+                ptr = int.from_bytes(raw[8:16] if size == 8 else raw[4:8], "little")
+                return mem(ptr, length).decode("utf-16-le", "replace")
+
+            cwd = string(0x38 if size == 8 else 0x24)
+            command = string(0x70 if size == 8 else 0x40)
+            if cwd:
+                out["cwd"] = Path(cwd)
+            if command:
+                shell32 = ctypes.WinDLL("shell32", use_last_error=True)
+                shell32.CommandLineToArgvW.argtypes = [w.LPCWSTR, ctypes.POINTER(ctypes.c_int)]
+                shell32.CommandLineToArgvW.restype = ctypes.POINTER(w.LPWSTR)
+                k.LocalFree.argtypes = [ctypes.c_void_p]
+                count = ctypes.c_int()
+                argv = shell32.CommandLineToArgvW(command, ctypes.byref(count))
+                if argv:
+                    try:
+                        out["args"] = [str(argv[i]) for i in range(count.value)]
+                    finally:
+                        k.LocalFree(ctypes.cast(argv, ctypes.c_void_p))
+                out.setdefault("args", [a.strip('"') for a in shlex.split(command, posix=False)])
+        except (OSError, ValueError):
+            pass
+        return out
+    finally:
+        k.CloseHandle(handle)
+
+
+def _process_info(pid: int) -> dict[str, Any]:
+    if pid <= 0:
+        return {}
+    if os.name == "nt":
+        try:
+            return _windows_process(pid)
+        except Exception:
+            return {}
+    out: dict[str, Any] = {}
+    base = Path(f"/proc/{pid}")
+    try:
+        fields = (base / "stat").read_text().rsplit(")", 1)[1].split()
+        if fields[0] in ("Z", "X"):
+            return {}
+        out["parent"] = int(fields[1])
+        out["session"] = int(fields[3])
+        boot = ""
+        try:
+            boot = Path("/proc/sys/kernel/random/boot_id").read_text().strip()
+        except OSError:
+            pass
+        out["started"] = f"{boot}:{fields[19]}"
+        try:
+            uptime = float(Path("/proc/uptime").read_text().split()[0])
+            out["epoch"] = time.time() - uptime + int(fields[19]) / os.sysconf("SC_CLK_TCK")
+        except (OSError, ValueError):
+            pass
+    except (OSError, ValueError, IndexError):
+        return {}
+    try:
+        cwd = os.readlink(base / "cwd")
+        if not cwd.endswith(" (deleted)"):
+            out["cwd"] = Path(cwd).resolve()
+    except OSError:
+        pass
+    try:
+        raw = (base / "cmdline").read_bytes()
+        args = [a.decode("utf-8", "replace") for a in raw.split(b"\0") if a]
+        if len(args) == 1 and " " in args[0] and not Path(args[0]).exists():
+            args = args[0].split()
+        out["args"] = args
+    except OSError:
+        pass
+    try:
+        with open(base / "environ", "rb") as f:
+            for entry in f.read(1024 * 1024).split(b"\0"):
+                if entry.startswith(b"ROSEWOOD_ROM_OWNER="):
+                    out["token"] = entry.split(b"=", 1)[1].decode("ascii", "replace")
+                    break
+    except OSError:
+        pass
+    return out
+
+
+_ROM_TRACK_LOCK = threading.RLock()
+_ROM_MEMORY_STARTS: dict[int, str] = {}
+
+
+def _rom_tracks() -> dict[str, dict[str, Any]]:
+    try:
+        data = json.loads((Path(DATA) / "rom-processes.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    return {str(k): v for k, v in data.items() if isinstance(v, dict) and v.get("id")}
+
+
+def _owner_token(env: dict[str, str]) -> tuple[dict[str, str], str]:
+    token = os.urandom(16).hex()
+    env = dict(env)
+    env["ROSEWOOD_ROM_OWNER"] = token
+    return env, token
+
+
+def _remember_rom_pid(pid: int, rid: str, token: str = "") -> None:
+    """Save which process the host started for a ROM, including across host restarts."""
+    pid = int(pid)
+    info = _process_info(pid)
+    with _ROM_TRACK_LOCK:
+        STARTED_ROM_PIDS[pid] = rid
+        if info.get("started"):
+            _ROM_MEMORY_STARTS[pid] = str(info["started"])
+        tracks = _rom_tracks()
+        # Keep dead launchers for a while: their detached children can inherit the launch token.
+        cutoff = time.time() - 30 * 24 * 3600
+        tracks = {k: v for k, v in tracks.items() if float(v.get("time") or 0) >= cutoff}
+        tracks[str(pid)] = {"id": rid, "started": str(info.get("started") or ""), "token": token,
+                            "time": time.time()}
+        if len(tracks) > 300:
+            ordered = sorted(tracks.items(), key=lambda kv: float(kv[1].get("time") or 0), reverse=True)
+            live = []
+            dead = []
+            for k, v in ordered:
+                cur = _process_info(int(k)) if k.isdigit() else {}
+                (live if cur and cur.get("started") == v.get("started") else dead).append((k, v))
+            tracks = dict(live + dead[:max(0, 300 - len(live))])
+        try:
+            Path(DATA).mkdir(parents=True, exist_ok=True)
+            surface_restart.atomic_write(Path(DATA) / "rom-processes.json",
+                                         json.dumps(tracks, indent=2).encode("utf-8"))
+        except OSError as exc:
+            _log(f"could not save ROM process record: {type(exc).__name__}")
+
+
+def _pid_chain(pid: int) -> list[int]:
+    chain = [pid]
+    cur = pid
+    for _ in range(12):
+        info = _process_info(cur)
+        parent = int(info.get("parent") or 0)
+        if parent <= 1 or parent in chain or parent == os.getpid():
+            break
+        if os.name == "nt":
+            pinfo = _process_info(parent)
+            if not pinfo or float(pinfo.get("epoch") or 0) > float(info.get("epoch") or 0):
+                break
+        chain.append(parent)
+        cur = parent
+    return chain
+
+
+def _tracked_owner(pid: int, chain: list[int]) -> str:
+    tracks = _rom_tracks()
+    first = _process_info(pid)
+
+    def tracked(p: int) -> str:
+        info = _process_info(p)
+        if not info:
+            return ""
+        rec = tracks.get(str(p))
+        if rec and rec.get("started") and rec.get("started") == info.get("started"):
+            return str(rec["id"])
+        rid = STARTED_ROM_PIDS.get(p)
+        if rid:
+            remembered = _ROM_MEMORY_STARTS.get(p)
+            if not remembered or remembered == info.get("started"):
+                if rec and rec.get("started") and rec.get("started") != info.get("started"):
+                    return ""
+                return rid
+        return ""
+
+    token = str(first.get("token") or "")
+    if token:
+        for rec in tracks.values():
+            if rec.get("token") == token:
+                return str(rec["id"])
+        # The installer and command-line updater identify their own installed folder.
+        if token.startswith("folder:"):
+            return ""
+    for p in chain:
+        rid = tracked(p)
+        if rid:
+            return rid
+    return ""
+
+
+def _command_paths(args: list[str], cwd: Path | None) -> list[Path]:
+    out: list[Path] = []
+    if not args:
+        return out
+    candidates = [args[0]]
+    exe = args[0].replace("\\", "/").rsplit("/", 1)[-1].lower()
+    inline = False
+    i = 1
+    while i < len(args):
+        a = args[i]
+        if a in ("-c", "-e", "--eval"):
+            inline = True
+            break
+        if a == "-m":
+            break
+        if a in ("-X", "-W") and "python" in exe:
+            i += 2
+            continue
+        if a.startswith("-"):
+            i += 1
+            continue
+        candidates.append(a)
+        break
+    if not inline:
+        for a in args[1:]:
+            value = a.split("=", 1)[1] if a.startswith("--") and "=" in a else a
+            if value.lower().endswith((".py", ".pyw", ".js", ".mjs", ".cjs")) and value not in candidates:
+                if Path(value).is_absolute() or a != value:
+                    candidates.append(value)
+    for index, a in enumerate(candidates):
+        if not a or "\n" in a or len(a) > 4096:
+            continue
+        try:
+            p = Path(a.replace("\\", "/") if os.name == "nt" else a)
+            if not p.is_absolute():
+                if cwd is None:
+                    continue
+                p = cwd / p
+                # A bare interpreter name such as "python" is found on PATH, not in cwd.
+                if not p.exists():
+                    continue
+            # Only executable files or scripts prove which program is running.
+            if index > 0 and not p.is_file() and not p.name.lower().endswith((".py", ".pyw", ".sh", ".bat", ".cmd", ".js", ".exe")):
+                continue
+            out.append(p.resolve())
+        except (OSError, ValueError, RuntimeError):
+            continue
+    return out
+
+
+def _inside(path: Path, folder: Path) -> bool:
+    if folder == Path(folder.anchor) or folder == Path.home():
+        return False
+    return path == folder or folder in path.parents
+
+
+def _match_path_owner(paths: list[Path], inventory: list[tuple[Path, dict[str, Any]]]) -> tuple[Path | None, dict[str, Any] | None]:
+    best: tuple[int, Path, dict[str, Any]] | None = None
+    for folder, man in inventory:
+        try:
+            f = Path(folder).resolve()
+        except OSError:
+            continue
+        for p in paths:
+            if _inside(p, f):
+                score = len(f.parts)
+                if best is None or score > best[0]:
+                    best = (score, Path(folder), man)
+    return (best[1], best[2]) if best else (None, None)
+
+
+def _inventory_owner(rid: str, inventory: list[tuple[Path, dict[str, Any]]]) -> tuple[Path | None, dict[str, Any] | None]:
+    want = _aliases({}, rid)
+    for folder, man in inventory:
+        if L.slugify(rid) in _aliases(man, folder.name) or want & _aliases(man):
+            return folder, man
+    return None, {"id": rid}
+
+
+def _rom_pidfile_owner(pid: int, chain: list[int], inventory: list[tuple[Path, dict[str, Any]]]) -> tuple[Path | None, dict[str, Any] | None]:
+    """A ROM's own pidfile, ignored when it predates the process now using that number."""
+    for folder, man in inventory:
+        files: list[Path] = []
+        try:
+            files = list(Path(folder).glob("*.pid"))
+            declared = man.get("pidfile")
+            if isinstance(declared, str) and declared.strip():
+                p = Path(declared)
+                files.append(p if p.is_absolute() else Path(folder) / p)
+        except OSError:
+            continue
+        for path in files:
+            try:
+                if not path.is_file() or path.stat().st_size > 4096:
+                    continue
+                text = path.read_text(encoding="utf-8-sig").strip()
+                if text.startswith("{"):
+                    doc = json.loads(text)
+                    value = doc.get("pid") if isinstance(doc, dict) else None
+                else:
+                    doc = {}
+                    value = text
+                recorded = int(str(value))
+                if recorded not in chain:
+                    continue
+                info = _process_info(recorded)
+                if not info:
+                    continue
+                if doc.get("started") and str(doc["started"]) != str(info.get("started")):
+                    continue
+                epoch = info.get("epoch")
+                if epoch is None or float(epoch) > path.stat().st_mtime + 1.0:
+                    continue
+                return Path(folder), man
+            except (OSError, ValueError, TypeError):
+                continue
+    return None, None
+
+
+def _owner_of_pid(pid: int, inventory: list[tuple[Path, dict[str, Any]]]) -> tuple[Path | None, dict[str, Any] | None]:
+    if pid == os.getpid():
+        return None, None
+    chain = _pid_chain(pid)
+    info = _process_info(pid)
+    rid = _tracked_owner(pid, chain)
+    if rid:
+        return _inventory_owner(rid, inventory)
+
+    token = str(info.get("token") or "")
+    if token.startswith("folder:"):
+        installed = Path(token[len("folder:"):])
+        for folder, man in inventory:
+            try:
+                if Path(folder).resolve() == installed.resolve():
+                    return Path(folder), man
+            except OSError:
+                pass
+
+    # The listener itself comes first. Ancestors help when a child worker changed folders.
+    all_paths: list[Path] = []
+    for index, p in enumerate(chain if len(chain) else [pid]):
+        proc = info if index == 0 else _process_info(p)
+        cwd = proc.get("cwd")
+        args = list(proc.get("args") or [])
+        command = _command_paths(args, cwd)
+        paths = command + ([cwd] if isinstance(cwd, Path) else [])
+        all_paths.extend(paths)
+        folder, man = _match_path_owner(paths, inventory)
+        if man is not None:
+            return folder, man
+        if index == 0:
+            folder, man = _rom_pidfile_owner(pid, chain, inventory)
+            if man is not None:
+                return folder, man
+
+    # Name another ROM when its manifest identifies it; this is only for the conflict message.
+    for p in all_paths[:8]:
+        cur = p if p.is_dir() else p.parent
+        for candidate in list((cur, *cur.parents))[:4]:
+            man = L._manifest_in(candidate)
+            if man:
+                return candidate, man
+    return None, None
+
+
+def _conflict_message(rid: str, requested: dict[str, Any], owner: dict[str, Any] | None, owner_id: str = "") -> str:
+    own = _display(requested, rid)
+    other = _display(owner or {}, owner_id) if (owner or owner_id) else ""
+    if not other or other == "This ROM":
+        return f"{own} can't open because another program is using its port."
+    return f"{own} can't open because {other} is using the same port."
+
+
+def rom_port_conflict(rid: str, port: int) -> dict[str, Any] | None:
+    """Return a refusal unless the server on the port is proven to belong to this ROM."""
+    if not port:
+        return None
+    rid = L.slugify(rid)
+    if not _port_is_listening(port):
+        return None
+    inventory = _port_inventory()
+    requested: dict[str, Any] = {}
+    mine = _aliases({}, rid)
+    for folder, man in inventory:
+        aliases = _aliases(man, folder.name if not man.get("id") else "")
+        if rid in aliases or aliases & mine:
+            if not requested:
+                requested = man
+            mine |= aliases
+
+    desk = int(globals().get("DESK_PORT") or 0)
+    if port == desk:
+        return {"ok": False, "conflict": True, "id": rid, "port": port,
+                "error": _conflict_message(rid, requested, {"title": "Rosewood"})}
+
+    identities, health = _health_identity(port)
+    if identities & mine:
+        return None
+
+    known_other: tuple[str, dict[str, Any]] | None = None
+    for ident in identities:
+        for folder, man in inventory:
+            if ident in _aliases(man):
+                known_other = (ident, man)
+                break
+        if known_other:
+            break
+        if _rom_install is not None and ident in _rom_install.DISPLAY_NAMES:
+            known_other = (ident, {"id": ident})
+            break
+
+    def refusal(owner: dict[str, Any] | None, owner_id: str = "") -> dict[str, Any]:
+        return {"ok": False, "conflict": True, "id": rid, "port": int(port),
+                "error": _conflict_message(rid, requested, owner, owner_id)}
+
+    if known_other:
+        return refusal(known_other[1], known_other[0])
+
+    pids = _listener_pids(port)
+    owned = False
+    unknown = False
+    for pid in pids:
+        folder, man = _owner_of_pid(pid, inventory)
+        if man is not None:
+            aliases = _aliases(man, Path(folder).name if folder is not None and not man.get("id") else "")
+            if aliases & mine:
+                # Only folders this host knows can prove ownership; other copies may still name a conflict.
+                if any(folder is not None and Path(folder).resolve() == Path(f).resolve() for f, _ in inventory):
+                    owned = True
+                    continue
+                unknown = True
+                continue
+            return refusal(man, str(man.get("id") or ""))
+        unknown = True
+    if owned and not unknown:
+        return None
+    if owned and unknown:
+        return refusal(None)
+
+    # Some ROMs report a friendly name in /api/health instead of their id.
+    friendly = {str(requested.get(k) or "").strip().lower() for k in ("title", "name")}
+    if identities and any(i in {L.slugify(x) for x in friendly if x} for i in identities):
+        return None
+
+    if not pids and not _port_is_listening(port):
+        return None
+
+    if identities:
+        explicit = str(health.get("sku") or health.get("rom_id") or health.get("id") or "").strip()
+        if explicit and re.fullmatch(r"[A-Za-z0-9]+[.-][A-Za-z0-9._-]+", explicit):
+            return refusal({"id": explicit, "title": str(health.get("title") or "")} if health.get("title") else {"id": explicit}, explicit)
+    return refusal(None)
+
+
+def _conflict_body(message: str, accept_html: bool) -> tuple[bytes, str]:
+    import html as _html
+    if accept_html:
+        body = ("<!doctype html><html><head><meta charset=\"utf-8\"><title>Can't open ROM</title>"
+                "<meta name=\"color-scheme\" content=\"light dark\"></head>"
+                "<body style=\"font:16px system-ui,sans-serif;display:grid;place-items:center;"
+                "min-height:90vh;margin:0\"><p role=\"alert\">" + _html.escape(message) + "</p></body></html>")
+        return body.encode("utf-8"), "text/html; charset=utf-8"
+    return json.dumps({"ok": False, "conflict": True, "error": message}).encode("utf-8"), "application/json; charset=utf-8"
+
+
+def _repair_for_launch(folder: Path) -> dict[str, Any]:
+    """Repair host-installed copies; leave linked development folders untouched."""
+    if _rom_install is None:
+        return {}
+    folder = Path(folder)
+    try:
+        managed = (folder / ".rom-installed.json").is_file()
+        shelves = {Path(p).resolve() for p in L.shelf_dirs()}
+        if not managed and folder.resolve().parent not in shelves:
+            return L._manifest_in(folder)
+        return _rom_install.repair_installed_port(folder)
+    except OSError as exc:
+        _log(f"port repair failed for {folder.name}: {exc}")
+        return L._manifest_in(folder)
+
+
+def _with_install_warnings(res: dict[str, Any]) -> dict[str, Any]:
+    if not res.get("ok") or _rom_install is None:
+        return res
+    rid = str(res.get("id") or "")
+    folder = res.get("install_dir") or res.get("folder")
+    man: dict[str, Any] = {}
+    inventory = _port_inventory()
+    if folder:
+        man = L._manifest_in(Path(str(folder))) or {}
+    if not man:
+        for f, m in inventory:
+            if L.slugify(rid) in _aliases(m):
+                folder, man = str(f), m
+                break
+    if not man:
+        return res
+    if not man.get("port") and res.get("port"):
+        man = {**man, "port": res.get("port")}
+    warnings = _rom_install.port_conflict_warnings(
+        [_store_library(), *L.shelf_dirs()], man, Path(str(folder)) if folder else None, extra=inventory)
+    if warnings:
+        res = {**res, "warnings": warnings, "warning": " ".join(warnings)}
+    if res.get("restarted_pid"):
+        _remember_rom_pid(int(res["restarted_pid"]), L.slugify(rid))
+    if res.get("action") in ("install", "update"):
+        # Drop cached addresses for this ROM so the next launch uses its current port.
+        key = L.slugify(rid)
+        new_port = _rom_install.as_port(res.get("port"))
+        old = OPEN.get(key)
+        if old and new_port and old != new_port:
+            OPEN.pop(key, None)
+        rec = RECIPE.get(key)
+        if rec and new_port and rec[0] != new_port:
+            RECIPE.pop(key, None)
+    return res
+
+
+def _repair_duplicate_roms(rid: str | None = None) -> list[dict[str, Any]]:
+    if _rom_install is None:
+        return []
+    try:
+        libraries = list(dict.fromkeys([_store_library(), *L.shelf_dirs()]))
+        owners: dict[int, str] = {}
+        # Only pass processes that are still the same ones the host recorded.
+        for pid, rec in _rom_tracks().items():
+            if pid.isdigit():
+                info = _process_info(int(pid)) if os.name == "nt" else {}
+                if info and info.get("started") == rec.get("started"):
+                    owners[int(pid)] = str(rec["id"])
+        results = _rom_install.repair_duplicate_installs(libraries, rid, owner_pids=owners)
+        for res in results:
+            key = L.slugify(str(res["id"]))
+            OPEN.pop(key, None)
+            RECIPE.pop(key, None)
+            if res.get("restarted_pid"):
+                _remember_rom_pid(int(res["restarted_pid"]), key)
+            _log(f"merged duplicate folders for {key}; previous copies saved in {res['archive']}")
+        return results
+    except (OSError, ValueError, RuntimeError) as exc:
+        _log(f"duplicate ROM repair failed: {exc}")
+        return []
+
+
 def open_spec(rid: str, start: bool = True) -> dict[str, Any]:
     """Where a rom lives on the surface: its server (started quietly if cold),
     its local URL and its normal deck-host window size."""
     rid = L.slugify(rid)
+    if _rom_install is not None:
+        libraries = [_store_library(), *L.shelf_dirs()]
+        if len(_rom_install.installed_copies(libraries, rid)) > 1:
+            _repair_duplicate_roms(rid)
     tile = _tile(rid)
     if tile.get("coming_soon") or tile.get("broken"):
         return {"ok": False, "error": "that rom is not launchable yet"}
@@ -1759,6 +2528,24 @@ def open_spec(rid: str, start: bool = True) -> dict[str, Any]:
     static_dir: Path | None = None
     if rec.get("run_script"):
         script = L.ALICE / rec["run_script"]
+        if not script.is_file():
+            current = L.find_seated(rid)
+            if current:
+                target = Path(current[0])
+                for library in [_store_library(), *L.shelf_dirs()]:
+                    try:
+                        parts = Path(script).relative_to(library).parts
+                    except ValueError:
+                        continue
+                    archive = Path(library) / ".retired-duplicates"
+                    if len(parts) >= 2 and archive.is_dir() and any(
+                        (batch / parts[0]).is_dir() for batch in archive.iterdir() if batch.is_dir()
+                    ):
+                        replacement = target.joinpath(*parts[1:])
+                        if replacement.is_file():
+                            script = replacement
+                            port = current[1].get("port") or port
+                            break
         if not script.is_file():
             return {"ok": False, "error": f"run script missing: {script}"}
         glass = L.shared_glass_spec(script, port, rid)
@@ -1781,11 +2568,29 @@ def open_spec(rid: str, start: bool = True) -> dict[str, Any]:
                 else:
                     return {"ok": False, "error": "this rom only opens in its own window", "own_window": True}
         port = port or man.get("port")
+        seated_update = L.find_seated(rid)
+        if seated_update and (Path(seated_update[0]) / ".rom-installed.json").is_file():
+            installed_folder, installed_man = seated_update
+            if _rom_install is not None:
+                installed_man = _repair_for_launch(installed_folder) or installed_man
+                # A saved recipe must not override the port of a Store-installed package.
+                if installed_man.get("port"):
+                    try:
+                        recipe_root = Path(script).resolve()
+                        base = Path(installed_folder).resolve()
+                        if base in recipe_root.parents:
+                            port = installed_man["port"]
+                    except OSError:
+                        pass
     else:
         seated = L.find_seated(rid)
         if not seated:
             return {"ok": False, "error": "no such rom on this deck"}
         folder, man = seated
+        original_port = man.get("port")
+        repaired = _repair_for_launch(folder)
+        if repaired and repaired.get("port") and repaired.get("port") != original_port:
+            man = {**man, "port": repaired["port"]}
         if str(man.get("window") or "").lower() == "external":
             return open_external(rid, folder, man) if start else {"ok": False, "error": "external window rom"}
         man = L._launch_view(folder, man)
@@ -1824,8 +2629,11 @@ def open_spec(rid: str, start: bool = True) -> dict[str, Any]:
         started = None
         if spawn:
             RECIPE[rid] = (port_i, list(spawn), Path(cwd or HERE))
+        conflict = rom_port_conflict(rid, port_i)
+        if conflict:
+            return {**conflict, "title": conflict["error"].split(" can't open", 1)[0], "width": w, "height": h}
         if start and not L.health_up(port_i):
-            started = _start_quiet(spawn, cwd or HERE, title)
+            started = _start_quiet(spawn, cwd or HERE, title, owner=rid)
             if started:
                 STARTED[port_i] = started
         if LAN_ON:  # lan-p1: one door; every rom window goes through /rom/<id>/ on the desk port
@@ -1862,6 +2670,9 @@ def rom_ready(rid: str) -> dict[str, Any]:
     502, and a refused connection is not ready either. Never starts the rom."""
     # ARS-233: the dock's FIND window loads FIND_PORT's proxy, so check that page, not a seated copy's port
     if L.slugify(rid) == L.slugify("cc.fnd"):
+        conflict = rom_port_conflict(L.slugify(rid), FIND_PORT)
+        if conflict:
+            return {**conflict, "ready": False}
         target = (f"http://{HOST}:{DESK_PORT}/rom/{L.slugify(rid)}/" if LAN_ON
                   else f"http://{HOST}:{proxy_for(FIND_PORT, L.slugify(rid))}/")
         status: int | None = None
@@ -2248,7 +3059,7 @@ _CSSURL_RE = re.compile(
     rb"""(url\(\s*["']?)/(?!/|skins/|fonts/|mypi/|__desk/|__lan/)""",
     re.I,
 )
-HOST_ONLY_POST = {"/api/settings/grokchat", "/api/install", "/api/store/install", "/api/store/uninstall", "/api/link", "/api/release", "/api/own-window", "/api/bye", "/api/grok", "/api/update/check", "/api/update/apply", "/api/surface/update-apply", "/api/window/leave-fullscreen"}
+HOST_ONLY_POST = {"/api/settings/grokchat", "/api/install", "/api/store/install", "/api/store/uninstall", "/api/link", "/api/release", "/api/own-window", "/api/bye", "/api/grok", "/api/update/check", "/api/update/apply", "/api/surface/update-apply", "/api/surface/restart", "/api/surface/desktop-shell", "/api/window/leave-fullscreen"}
 HOST_ONLY_RE = re.compile(r"^/api/rom/[^/]+/(restart|focus)$")
 
 
@@ -2326,6 +3137,19 @@ def forward(h: Any, port: int, upath: str, rid: str | None) -> None:
         hdrs[k] = v
     hdrs["Host"] = up_host
     hdrs["Accept-Encoding"] = "identity"
+    if rid:
+        conflict = rom_port_conflict(rid, port)
+        if conflict:
+            data, ctype = _conflict_body(conflict["error"], "text/html" in str(h.headers.get("Accept") or ""))
+            h.send_response(409, "Conflict")
+            h.send_header("Content-Type", ctype)
+            h.send_header("Content-Length", str(len(data)))
+            h.send_header("Cache-Control", "no-store")
+            h.end_headers()
+            if h.command != "HEAD":
+                h.wfile.write(data)
+            h.close_connection = True
+            return
     ident = getattr(h, "ident", None)
     if ACCOUNTS_ON and SESS_SECRET and ident is not None:
         hdrs.update(accounts.signed_headers(ident.account, ident.profile, ident.role, SESS_SECRET))
@@ -2674,9 +3498,16 @@ class Handler(SimpleHTTPRequestHandler):
             return
         if what == "apply":
             res["restarting"] = bool(res.get("changed"))
+            res["boot_id"] = surface_restart.BOOT_ID
             _log(f"update: {res.get('changed')} files, build {str(res.get('build'))[:12]}")
+            if res.get("changed") and not s["restart_cmd"].strip():
+                surface_restart.STATE["feed_changed"] = True
+                _, restart = surface_restart.schedule(sys.modules[__name__], delay=1.5)
+                res["restarting"] = bool(restart.get("restarting"))
+                if not res["restarting"]:
+                    res["restart_error"] = restart.get("error") or "Rosewood did not restart."
         self._json(200, res)
-        if what == "apply" and res.get("changed"):
+        if what == "apply" and res.get("changed") and s["restart_cmd"].strip():
             updater.restart(s)
 
     def _other(self) -> None:
@@ -2785,7 +3616,7 @@ class Handler(SimpleHTTPRequestHandler):
             self._json(200, {"ok": True, "path": str(folder_registry_path()), "connectors": rows, "removed": removed})
             return
         if path == "/api/health":
-            self._json(200, {"ok": True, "sku": SKU, "service": "rom-surface"})
+            self._json(200, surface_health(getattr(self, "role", "owner") == "owner"))
             return
         if path == "/api/ready":
             # cartridge boot: the window asks here until the rom's page answers healthy
@@ -2832,10 +3663,14 @@ class Handler(SimpleHTTPRequestHandler):
             if not self._rom_ok(rid):
                 self._json(200, {"ok": False, "blocked": True, "id": rid, "error": "cab is not on this desk's rom list"})
                 return
+            conflict = rom_port_conflict(rid, CAB_PORT)
+            if conflict:
+                self._json(200, conflict)
+                return
             up = bool(L.health_up(CAB_PORT))
             cab_srv = _cab_server()  # ARS-235: sibling checkout or seated sideCAB cartridge
             if not up and self.role == "owner" and cab_srv is not None:
-                _start_quiet([sys.executable, "server.py"], cab_srv, "CAB")
+                pid = _start_quiet([sys.executable, "server.py"], cab_srv, "CAB", owner=rid)
             if not up and cab_srv is None:
                 # CAB_MISSING 20261219: nothing to load; the desk shows a friendly note instead of a 502 page
                 self._json(200, {"ok": True, "id": rid, "installed": False, "up": False})
@@ -2850,6 +3685,10 @@ class Handler(SimpleHTTPRequestHandler):
             if not self._rom_ok(rid):
                 self._json(200, {"ok": False, "blocked": True, "id": rid, "error": "FIND is not on this desk's rom list"})
                 return
+            conflict = rom_port_conflict(rid, FIND_PORT)
+            if conflict:
+                self._json(200, conflict)
+                return
             up = bool(L.health_up(FIND_PORT))
             # ARS-233: fileFIND not on this desk -> say so; the desk shows an install note instead of a 502 page
             if not up and _find_server() is None and _find_seated_dir() is None:
@@ -2857,7 +3696,7 @@ class Handler(SimpleHTTPRequestHandler):
                 return
             srv = _find_server()
             if not up and self.role == "owner" and srv is not None:
-                _start_quiet([sys.executable, "server.py"], srv, "FIND")
+                pid = _start_quiet([sys.executable, "server.py"], srv, "FIND", owner=rid)
             url = f"/rom/{rid}/" if LAN_ON else f"http://{HOST}:{proxy_for(FIND_PORT, rid)}/"
             self._json(200, {"ok": True, "id": rid, "url": url, "up": up, "installed": True})
             return
@@ -2890,13 +3729,13 @@ class Handler(SimpleHTTPRequestHandler):
             return
         if path == "/api/layout":
             self._json(200, {"ok": True, **read_layout(self.who),
-                             "grokchatStart": grokchat_settings.read(DATA, getattr(self, "role", "owner") == "owner")})
+                             "grokchatStart": public_grokchat_start(self)})
             return
         if path == "/api/settings/grokchat":
             if not mira_cli.origin_ok(self.headers):
                 self._json(403, {"ok": False, "error": "This setting answers only the desk's own page."})
                 return
-            self._json(200, grokchat_settings.read(DATA, getattr(self, "role", "owner") == "owner"))
+            self._json(200, public_grokchat_start(self))
             return
         if path == "/api/events":
             self._events()
@@ -3107,7 +3946,7 @@ class Handler(SimpleHTTPRequestHandler):
         if not self._drive_allowed():
             return
         if path == "/api/drive/grokchat":
-            self._json(200, grokchat_settings.read(DATA, getattr(self, "role", "owner") == "owner"))
+            self._json(200, public_grokchat_start(self))
             return
         roms = self._drive_roms_list()
         if path == "/api/drive/status":
@@ -3520,12 +4359,18 @@ class Handler(SimpleHTTPRequestHandler):
                 self._json(400, {"ok": False, "old_pids": [], "new_pid": None, "message": f"{rid}: {msg}"})
                 return
             port, spawn, cwd = rec
+            conflict = rom_port_conflict(rid, port)
+            if conflict:
+                self._json(409, {**conflict, "old_pids": [], "new_pid": None, "message": conflict["error"]})
+                return
+            restart_env, restart_token = _owner_token(_rom_env())
             res = rom_restart.restart(port, spawn, cwd, f"http://{HOST}:{port}/", title=str(spec.get("title") or rid),
-                                     env=_rom_env())
+                                      env=restart_env)
             proc = res.pop("proc", None)
             if res.get("ok") and proc is not None:
                 with LOCK:
                     STARTED[port] = proc.pid
+                    _remember_rom_pid(proc.pid, rid, restart_token)
                     STAMP[rid] = time.time()
                 res["stamp"] = STAMP[rid]
             _log(res.get("message") or "")
@@ -3544,8 +4389,44 @@ class Handler(SimpleHTTPRequestHandler):
             self._json(200, {"ok": True})
             return
         if path == "/api/surface/update-apply":  # ARS-240: host-only, fast-forward only
+            if not mira_cli.origin_ok(self.headers):
+                self._json(403, {"ok": False, "error": "This update answers only the desk's own page."})
+                return
             code, res = surface_update_apply()
+            health = surface_health(True)
+            res["boot_id"] = surface_restart.BOOT_ID
+            if code == 200 and res.get("ok") and (res.get("changed") or health["restart_required"]):
+                res["restart_required"] = True
+                if data.get("defer_restart") is True:
+                    res["restarting"] = False
+                else:
+                    _, restart = surface_restart.schedule(sys.modules[__name__])
+                    res["restarting"] = bool(restart.get("restarting"))
+                    if not res["restarting"]:
+                        res["restart_error"] = restart.get("error") or "Rosewood did not restart."
+                    else:
+                        res["message"] = str(res.get("summary") or "Rosewood OS updated.") + " Restarting Rosewood…"
             self._json(code, res)
+            return
+        if path == "/api/surface/restart":
+            if getattr(self, "role", "owner") != "owner" or not mira_cli.origin_ok(self.headers):
+                self._json(403, {"ok": False, "restarting": False, "error": "Only the owner can restart Rosewood."})
+                return
+            requested = data.get("boot_id")
+            if requested and requested != surface_restart.BOOT_ID:
+                self._json(409, {"ok": False, "restarting": False, "already_restarted": True,
+                                 "error": "Rosewood has already restarted."})
+                return
+            code, res = surface_restart.schedule(sys.modules[__name__])
+            self._json(code, res)
+            return
+        if path == "/api/surface/desktop-shell":
+            if (getattr(self, "role", "owner") != "owner" or not lan_gate.is_local(self)
+                    or not mira_cli.origin_ok(self.headers) or self.headers.get("Origin")):
+                self._json(403, {"ok": False, "error": "this desktop app only"})
+                return
+            ok = surface_restart.register_shell(sys.modules[__name__], str(data.get("folder") or ""))
+            self._json(200 if ok else 400, {"ok": ok})
             return
         if path in ("/api/update/check", "/api/update/apply"):
             self._update(path.rsplit("/", 1)[1])
@@ -3588,14 +4469,14 @@ class Handler(SimpleHTTPRequestHandler):
             return
         if path == "/api/install":
             raw = str(data.get("path") or "").strip()
-            res = L.install_cart(Path(raw)) if raw else {"ok": False, "error": "path required"}
+            res = _with_install_warnings(L.install_cart(Path(raw))) if raw else {"ok": False, "error": "path required"}
             _sync_help_quietly()  # ARS-238
             sync_folder_registry()
             self._json(200 if res.get("ok") else 400, res)
             return
         if path == "/api/link":
             raw = str(data.get("path") or "").strip()
-            res = L.link_cart(Path(raw)) if raw else {"ok": False, "error": "path required"}
+            res = _with_install_warnings(L.link_cart(Path(raw))) if raw else {"ok": False, "error": "path required"}
             _sync_help_quietly()  # ARS-238
             sync_folder_registry()
             self._json(200 if res.get("ok") else 400, res)
@@ -3617,6 +4498,7 @@ def main() -> int:
     global DESK_PORT
     port = int(os.environ.get("SURFACE_PORT") or config().get("port") or 43177)
     DESK_PORT = port
+    _repair_duplicate_roms()
     os.environ["ROSEWOOD_HELP_DIR"] = str(help_binder_dir())  # ARS-238: children inherit the binder path
     os.environ["ROSEWOOD_MY_FILES_DIR"] = str(my_files_dir())  # ARS-241: Model 2 user files folder
     os.environ["ROSEWOOD_APP_DATA_DIR"] = str(app_data_dir())  # ARS-241: Model 2 per-ROM app-data folder
@@ -3628,6 +4510,10 @@ def main() -> int:
     # surface-fix: on Windows SO_REUSEADDR lets a second desk bind the same port silently
     ThreadingHTTPServer.allow_reuse_address = sys.platform != "win32"
     httpd = ThreadingHTTPServer((BIND, port), Handler)
+    surface_restart.HTTPD = httpd
+    surface_restart.STATE["active"] = True
+    surface_restart.finish_handoff(DATA, port)
+    surface_restart.start_legacy_migration(sys.modules[__name__])
     threading.Thread(target=_watchdog, daemon=True).start()
     dictation.prewarm()  # role server/client: load the local model in the background
     print(f"ROM Surface Desk · {SKU} · http://{HOST}:{port}/", flush=True)
@@ -3636,6 +4522,10 @@ def main() -> int:
         print(f"  LAN on (lan.local): bound {BIND}:{port}, {door} for other devices", flush=True)
     try:
         httpd.serve_forever()
+        if surface_restart.STATE["pending"]:
+            # The restart thread owns the process now; do not let main exit before it replaces it.
+            while surface_restart.STATE["pending"]:
+                time.sleep(0.1)
     except KeyboardInterrupt:
         print("\nstop", flush=True)
         shutdown("keyboard interrupt")

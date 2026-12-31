@@ -531,6 +531,7 @@
     if (ev.type.indexOf("touch") === 0) return true;
     return ev.pointerId === pid;
   }
+  document.addEventListener("pointerdown", function () { post("dismiss-pointer"); }, true);
   document.addEventListener("pointerdown", function (e) {
     var pinning = !!(document.body.classList.contains("is-pin") && e.target.closest && e.target.closest("img"));
     if (!pinning) post("focus", (e.shiftKey || e.ctrlKey) && e.button === 0 ? { mod: 1 } : null);

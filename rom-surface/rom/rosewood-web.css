@@ -129,15 +129,16 @@ body.is-busy .rws-page webview { pointer-events: none !important; }
 #settings .srf-grok-start b { font-weight: 600; }
 #settings .srf-grok-start input {
   box-sizing: border-box; width: 100%; min-width: 0;
-  padding: 8px 10px; border: 1px solid var(--dsc-border);
+  padding: 8px 10px; border: 1px solid var(--dsc-ink-muted);
   border-radius: var(--dsc-radius); background: var(--dsc-well);
   color: var(--dsc-ink); font: 13px var(--dsc-font-mono);
 }
 #settings .srf-grok-start input::placeholder { color: var(--dsc-ink-muted); opacity: 1; }
 #settings .srf-grok-start input:focus {
-  outline: 2px solid var(--dsc-accent); outline-offset: 1px; border-color: var(--dsc-accent);
+  outline: 2px solid var(--dsc-ink); outline-offset: 2px; border-color: var(--dsc-ink);
 }
-#settings .srf-grok-start input[aria-invalid="true"] { border-color: var(--dsc-ink); }
+#settings .srf-grok-start input[aria-invalid="true"] { border-color: var(--dsc-danger, var(--dex-danger, var(--dsc-ink))); }
+#settings .srf-grok-start input[aria-invalid="true"]:focus { outline-color: var(--dsc-danger, var(--dex-danger, var(--dsc-ink))); }
 .srf-grok-start-actions { display: flex; justify-content: flex-end; gap: 8px; }
 #settings .srf-grok-start-actions button {
   border: 1px solid transparent; border-radius: var(--dsc-radius);
@@ -145,9 +146,10 @@ body.is-busy .rws-page webview { pointer-events: none !important; }
   font: 13px var(--dsc-font); cursor: pointer;
 }
 #settings .srf-grok-start-actions button:hover { background: var(--dsc-hover); }
-#settings .srf-grok-start-actions button:focus-visible { outline: 2px solid var(--dsc-accent); outline-offset: 1px; }
+#settings .srf-grok-start-actions button:focus-visible { outline: 2px solid var(--dsc-ink); outline-offset: 1px; }
 #settings .srf-grok-start-actions #setGrokSave {
   border-color: var(--dsc-border); background: var(--dsc-surface-hi); font-weight: 600;
 }
 .srf-grok-start-msg { margin: 0; font-size: 12px; color: var(--dsc-ink-muted); }
-.srf-grok-start-msg.is-error { color: var(--dsc-ink); font-weight: 600; }
+.srf-grok-start-msg.is-error { color: var(--dsc-danger, var(--dex-danger, var(--dsc-ink))); font-weight: 600; }
+#settings #setGrokRestart { align-self: flex-start; }

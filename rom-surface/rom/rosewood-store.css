@@ -520,7 +520,7 @@
 #romStore h1, #romStore h2, #romStore h3, #romStore p, #romStore ul, #romStore ol, #romStore li, #romStore figure, #romStore dl, #romStore dd { margin: 0; padding: 0; }
 #romStore ul, #romStore ol { list-style: none; }
 #romStore .shot .frame .preview-card img { width: 64px; height: 64px; object-fit: contain; }
-#romStore .hero-art .preview-card img { width: 48px; height: 48px; object-fit: contain; }
+#romStore .hero-art .preview-card img { position: static; flex: 0 0 48px; width: 48px; height: 48px; object-fit: contain; border: 0; box-shadow: none; }
 
 /* Featured eyebrow sits on the hero warm gradient; deeper brass on light skins for >= 4.5:1. */
 :root[data-scheme="light"] #romStore .hero .eyebrow { color: var(--eyebrow-featured, #74551B); }
